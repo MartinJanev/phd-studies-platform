@@ -41,8 +41,26 @@ lists). Reuse the *conventions and the shared model*; re-derive the *domain*.
 | договор за студирање | `StudyContract` |
 | услов | `EligibilityCondition` (U1–U5) |
 | слободни места | `availableSlots` |
-| просек | `gpa` |
+| просек | `gpa` — **per prior study, never a single combined average** (see below) |
+| претходно завршено образование | `PriorEducation` |
 | рок | `deadline` |
+
+### `просек` is not one number (Art. 21)
+
+Verified against the Правилник. Art. 21 aggregates two thresholds **differently over
+the same prior studies**:
+
+- **ECTS — збирно.** *"најмалку 300 ЕКТС-кредити од првиот и вториот циклус студии
+  **збирно**"* → summed across cycles.
+- **Просек — посебно.** *"просечен успех … (прв и втор циклус студии **посебно**,
+  односно на интегрираните студии), од најмалку 8"* → **every cycle** must clear the
+  bar on its own.
+
+So `gpa` lives on `PriorEducation` (one row per completed prior study), and U2 is
+`MIN(gpa) >= gpa_min`, not `AVG(...)`. A single `gpa` field on `Application` cannot
+express this and **admits candidates the regulation excludes**: cycle I 7.90 +
+cycle II 9.10 averages 8.50 and passes a naive `gpa >= 8.00` check, while Art. 21
+takes 7.90 and rejects. Demonstrated in `src/test/resources/db/V1_constraint_tests.sql`.
 
 ## Domain rules that must never be violated
 
