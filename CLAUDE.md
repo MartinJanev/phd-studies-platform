@@ -437,9 +437,23 @@ then deploy by `curl -X POST` to a `$WEBHOOK_URL_DEV` / `$WEBHOOK_URL_PROD`
 webhook. Both Dockerfiles are the same two-stage `./mvnw install -DskipTests`
 build with `ENTRYPOINT java -jar -XX:+ExitOnOutOfMemoryError /app.jar`.
 
-**Branching: gitflow.** Per common-model's README — branch from `dev`, MR back into
-`dev` with the professor as reviewer, **max 30 changed files per MR**. This
-corroborates the "small, reviewable changes" rule already in this file.
+**Finding: the references use gitflow.** Per common-model's README — branch from
+`dev`, MR back into `dev` with the professor as reviewer, **max 30 changed files
+per MR**.
+
+**Decision: we work directly on `main`. Do not create a `dev` branch, and do not
+branch before committing.** Gitflow exists for multi-developer release flow; this
+is a solo project, so the ceremony buys nothing. Commit to `main`.
+
+This **overrides the general "if on the default branch, branch first" default** —
+that default does not apply in this repo. Do not propose a `dev` branch, a feature
+branch, or a merge flow again; this is settled.
+
+Two things from the reference's flow still stand on their own merits and are
+unaffected: keep changes **small and reviewable** (already a rule above — the
+30-file MR cap is a reasonable instinct even without the MR), and keep commit
+messages substantive enough that decisions survive outside the conversation that
+produced them.
 
 **Service registry:** `common-model/src/main/resources/registry/services.csv` is
 the tab-separated list of all FINKI services with assigned ports (magisterski =
