@@ -395,6 +395,15 @@ setup.
 
 ### Web and security
 
+**Decision: the deliverable is a working frontend+backend app, built as one
+server-rendered Spring Boot + Thymeleaf application — not a separate SPA + REST
+backend.** (Decided 2026-08-01.) The schema stays the primary/graded artifact, but a
+running app on top of it is required, not optional. Chosen because the team is five
+generalists: one Java + Maven stack and one build with no second (Node) toolchain, and
+the `reference/magisterski` repo is a worked example of exactly this shape (Spring MVC
+`@Controller` + Thymeleaf views, Spring Security). The frontend and backend live in the
+same project; there is no JSON API layer to design or a separate frontend to deploy.
+
 - Server-rendered **Thymeleaf** (77 templates, 18 static assets) with
   `thymeleaf-layout-dialect` 3.2.1 and `thymeleaf-extras-springsecurity6`. Spring
   MVC `@Controller` returning view names; no REST API layer.
@@ -459,19 +468,26 @@ build with `ENTRYPOINT java -jar -XX:+ExitOnOutOfMemoryError /app.jar`.
 `dev`, MR back into `dev` with the professor as reviewer, **max 30 changed files
 per MR**.
 
-**Decision: we work directly on `main`. Do not create a `dev` branch, and do not
-branch before committing.** Gitflow exists for multi-developer release flow; this
-is a solo project, so the ceremony buys nothing. Commit to `main`.
+**Decision: feature branches + pull requests into `main`. This is a five-person
+team.** (Superseded 2026-08-01. An earlier version of this decision said "work
+directly on `main`, solo project" — that premise is now false: the project is shared
+by five collaborators, and concurrent commits to `main` would conflict and clobber.)
 
-This **overrides the general "if on the default branch, branch first" default** —
-that default does not apply in this repo. Do not propose a `dev` branch, a feature
-branch, or a merge flow again; this is settled.
+The workflow:
 
-Two things from the reference's flow still stand on their own merits and are
-unaffected: keep changes **small and reviewable** (already a rule above — the
-30-file MR cap is a reasonable instinct even without the MR), and keep commit
-messages substantive enough that decisions survive outside the conversation that
-produced them.
+- **Branch before committing.** Short-lived feature branches off `main`, one per task
+  or workflow phase. Do not commit straight to `main`.
+- **Open a PR into `main`**, reviewed by at least one colleague before merge. The
+  general "if on the default branch, branch first" default now **applies** here —
+  including for the assistant's own commits.
+- Keep changes **small and reviewable** — the reference's 30-changed-files-per-MR cap
+  is a good instinct for this team too.
+- Keep commit messages substantive enough that decisions survive outside the
+  conversation that produced them.
+
+We do **not** adopt a separate long-lived `dev` branch (the reference's full gitflow)
+unless the course requires it — GitHub-flow (feature branch → PR → `main`) is enough
+for a team this size. Revisit if the professor mandates the `dev`-based flow.
 
 **Service registry:** `common-model/src/main/resources/registry/services.csv` is
 the tab-separated list of all FINKI services with assigned ports (magisterski =
