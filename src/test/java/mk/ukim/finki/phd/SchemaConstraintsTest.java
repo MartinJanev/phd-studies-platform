@@ -1,5 +1,6 @@
 package mk.ukim.finki.phd;
 
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -40,6 +41,19 @@ class SchemaConstraintsTest {
 
     @Autowired
     JdbcTemplate jdbc;
+
+    /**
+     * Testcontainers reuses one container for the whole class, so each test starts from
+     * a clean slate. Flyway's own history table is left untouched — only our tables are
+     * cleared, and the explicit ids in seed() are then collision-free.
+     */
+    @BeforeEach
+    void clean() {
+        jdbc.execute("""
+            TRUNCATE application, prior_education, call_study_program, candidate, call, study_program
+            RESTART IDENTITY CASCADE
+            """);
+    }
 
     /** One published конкурс with both FINKI programmes, and one candidate. */
     private void seed() {

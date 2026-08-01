@@ -26,6 +26,15 @@
 
     <properties>
         <java.version>17</java.version>
+        <!--
+          Override Spring Boot 3.3.5's managed Testcontainers (1.19.8). Docker Engine 29
+          dropped API versions below 1.44, and old docker-java clients default to 1.43,
+          so the daemon rejects /info with HTTP 400 ("Could not find a valid Docker
+          environment"). This 1.x line ships a docker-java new enough to negotiate a
+          supported API. Staying on 1.x deliberately — 2.x is a breaking major.
+          Bump if a future engine raises its floor again.
+        -->
+        <testcontainers.version>1.21.4</testcontainers.version>
     </properties>
 
     <dependencies>
