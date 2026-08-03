@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<!--
+  Shared fragments. We use plain Thymeleaf fragments (th:replace) rather than the
+  thymeleaf-layout-dialect the reference uses — no extra dependency, robust across
+  versions. Adopt layout-dialect later if we want the reference's exact pattern.
+-->
+<head th:fragment="head">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:text="#{app.title}">Doctoral Studies</title>
+    <link rel="stylesheet" th:href="@{/css/app.css}">
+</head>
+<body>
+<nav th:fragment="nav" class="nav">
+    <a class="brand" th:href="@{/}" th:text="#{app.title}">Doctoral Studies</a>
+    <span class="links">
+        <a th:href="@{/}" th:text="#{nav.home}">Home</a>
+        <a th:href="@{/study-programs}" th:text="#{nav.studyPrograms}">Study programmes</a>
+        <span class="lang">
+            <a th:href="@{(lang=mk)}">MK</a> ·
+            <a th:href="@{(lang=en)}">EN</a>
+        </span>
+    </span>
+</nav>
+</body>
+</html>

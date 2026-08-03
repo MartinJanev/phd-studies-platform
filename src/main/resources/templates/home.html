@@ -1,0 +1,12 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="mk">
+<head th:replace="~{fragments :: head}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container">
+    <h1 th:text="#{home.heading}">Doctoral studies system</h1>
+    <p class="lead" th:text="#{home.intro}">Managing the admission procedure.</p>
+    <a class="btn" th:href="@{/study-programs}" th:text="#{home.viewStudyPrograms}">View study programmes</a>
+</main>
+</body>
+</html>

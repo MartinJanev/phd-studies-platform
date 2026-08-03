@@ -1,0 +1,92 @@
+/*
+ * FINKI theme. Colours taken from the live FINKI sites:
+ *   - finki.ukim.mk primary brand blue      #185b8d
+ *   - lighter/darker blues from the portals  #186dc3 / #2d2f81 / #578abd
+ *   - light blue-gray surfaces               #f4f7fa / #d8e1e8
+ *   - orange accent (used sparingly)         #e68a00
+ */
+:root {
+    --brand: #185b8d;        /* FINKI blue — nav, buttons, headings accents */
+    --brand-dark: #134a73;   /* hover / depth */
+    --brand-2: #186dc3;      /* brighter blue for links */
+    --accent: #e68a00;       /* orange, used sparingly */
+    --page: #f4f7fa;         /* page background */
+    --surface: #ffffff;
+    --line: #d8e1e8;
+    --ink: #1f2933;
+    --muted: #64748b;
+}
+
+* { box-sizing: border-box; }
+
+body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    color: var(--ink);
+    line-height: 1.5;
+    background: var(--page);
+}
+
+a { color: var(--brand-2); }
+
+.nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 1rem;
+    padding: 0.75rem 1.5rem;
+    background: linear-gradient(180deg, var(--brand) 0%, var(--brand-dark) 100%);
+    color: #fff;
+    flex-wrap: wrap;
+    box-shadow: 0 2px 6px rgba(19, 74, 115, 0.25);
+}
+.nav a { color: #fff; text-decoration: none; }
+.nav a:hover { text-decoration: underline; }
+.nav .brand { font-weight: 700; letter-spacing: 0.01em; }
+.nav .links { display: flex; gap: 1.25rem; align-items: center; }
+.nav .lang { opacity: 0.85; font-size: 0.85rem; }
+
+.container {
+    max-width: 960px;
+    margin: 2rem auto;
+    padding: 1.75rem 2rem;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    box-shadow: 0 1px 3px rgba(19, 74, 115, 0.06);
+}
+
+h1 { margin-top: 0; color: var(--brand); }
+.lead { color: var(--muted); font-size: 1.1rem; }
+
+.btn {
+    display: inline-block;
+    margin-top: 0.5rem;
+    padding: 0.6rem 1.15rem;
+    background: var(--brand);
+    color: #fff;
+    text-decoration: none;
+    border-radius: 6px;
+    font-weight: 500;
+    transition: background 0.15s ease;
+}
+.btn:hover { background: var(--brand-dark); }
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-top: 1rem;
+}
+th, td {
+    text-align: left;
+    padding: 0.65rem 0.8rem;
+    border-bottom: 1px solid var(--line);
+}
+thead th {
+    font-size: 0.8rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--muted);
+    border-bottom: 2px solid var(--brand);
+}
+tbody tr:hover { background: #eef4f9; }
