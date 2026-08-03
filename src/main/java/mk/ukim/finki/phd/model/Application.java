@@ -57,6 +57,19 @@ public class Application {
 
     private Instant submittedAt;
 
+    /**
+     * Overall eligibility outcome (V4, decision D5): ELIGIBLE / ELIGIBLE_WITH_EXCEPTION /
+     * INELIGIBLE, or null until decided. status carries ELIGIBLE/INELIGIBLE; this keeps
+     * the exception nuance. The DB trigger requires it to agree with the per-condition
+     * results, and requires the evaluator + timestamp when set.
+     */
+    @Column(length = 24)
+    private String eligibilityOutcome;
+
+    private String eligibilityEvaluatedBy;
+
+    private Instant eligibilityEvaluatedAt;
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;
