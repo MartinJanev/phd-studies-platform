@@ -498,50 +498,59 @@ port must be requested/assigned before deployment.
 
 ## Commands
 
-All commands are `./mvnw` from a service directory; the wrapper is committed, so
-no local Maven install is needed.
-
-> **⚠️ Nothing below is a command for this repo.** The PhD service has no code yet,
-> so these are the **reference projects'** commands, recorded for reference only.
-> The database and migration commands in particular describe the shared-DB pattern
-> we have explicitly **rejected** (see the standalone-database decision above).
-> **Do not run the migration commands expecting them to migrate our schema — they
-> migrate `finki-services-db`, which is not ours.** Replace this section with real
-> commands once the service exists.
+All commands are `./mvnw` from the repo root (on Windows: `mvnw.cmd`, or `./mvnw` in Git
+Bash); the wrapper is committed (Maven 3.8.7), so no local Maven install is needed.
+**Java 17 is required** — the default JDK on a dev
+machine may be newer, so point the build at a JDK 17. The team is on mixed OSes, so set
+`JAVA_HOME` the way your platform expects:
 
 ```sh
-# Build (from reference/magisterski or reference/common-model)
-./mvnw clean install
-./mvnw clean install -DskipTests   # what the Dockerfiles do
-
-# Test — note: only generated contextLoads() stubs exist, and they need a
-# reachable database because both apps run ddl-auto=validate on startup.
-./mvnw test
-
-# Run
-./mvnw spring-boot:run
-./mvnw spring-boot:run -Dspring-boot.run.profiles=dev    # debug logging, email off
-./mvnw spring-boot:run -Dspring-boot.run.profiles=cas    # CAS auth instead of basic
-
-# Database — start Postgres 17 on host port 54322 (from reference/common-model)
-docker-compose up -d finki-db
-
-# Migrate — there is NO Maven Flyway goal. Migrations apply when the
-# common-model app boots. From reference/common-model:
-git pull && ./mvnw spring-boot:run
-# common-model/update-db.sh does: git pull; docker-compose --env-file ../.my-env up --build;
-# docker-compose --env-file ../.my-env up -d finki-db
-# (it expects a .my-env file one level ABOVE the repo, which is not committed)
-
-# Reset the database volume (destroys local data; fixes a PG-version mismatch)
-docker-compose down -v && docker-compose up -d finki-db
-
-# Docker image, as CI builds it
-docker build -t <name> .
+# macOS
+export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
+# Linux (adjust the path to your JDK 17 install; or use sdkman: `sdk use java 17...`)
+export JAVA_HOME=/usr/lib/jvm/java-17-openjdk
+# Windows PowerShell
+$env:JAVA_HOME = "C:\Program Files\Eclipse Adoptium\jdk-17"
 ```
 
-**Lint/format: none.** No Checkstyle, Spotless, SpotBugs, PMD, formatter config, or
-pre-commit hook exists in either reference. Match surrounding style by hand.
+```sh
+# Compile (fast feedback, no tests)
+./mvnw -q test-compile
+
+# The pure eligibility unit tests — no Docker, run in ~0.05s
+./mvnw -Dtest=EligibilityEvaluatorTest test
+
+# The full suite. SchemaConstraintsTest uses Testcontainers, so DOCKER MUST BE RUNNING:
+# it boots a real PostgreSQL 17, Flyway applies V1..Vn, then Hibernate ddl-auto=validate
+# checks the JPA entities against the schema.
+./mvnw test
+
+# Run the app (once there is a web layer + a reachable database)
+./mvnw spring-boot:run
+```
+
+**Docker / Testcontainers gotcha (already handled, but know it exists):** Docker Engine 29
+dropped API versions below 1.44, and Spring Boot's pinned Testcontainers (1.19.8) speaks
+1.43, so it fails with "Could not find a valid Docker environment" — which *looks* like a
+socket problem but is version skew. We override `testcontainers.version` to **1.21.4** in
+`pom.xml` to fix it. If a future engine raises its floor again, bump that property.
+
+**The interim SQL test files** (`src/test/resources/db/V*_tests.sql`) are run by hand
+against a throwaway container while iterating on a migration; they are being ported to
+JUnit + Testcontainers over time. To run one:
+
+```sh
+docker run -d --name phd-db -e POSTGRES_PASSWORD=test -e POSTGRES_DB=phd -p 55432:5432 postgres:17-alpine
+for f in src/main/resources/db/migration/V*.sql; do psql "postgresql://postgres:test@localhost:55432/phd" -f "$f"; done
+psql "postgresql://postgres:test@localhost:55432/phd" -f src/test/resources/db/V1_constraint_tests.sql
+docker rm -f phd-db
+```
+
+**Migrations** are plain Flyway files in `src/main/resources/db/migration` (`V1__`, `V2__`,
+…); Spring Boot applies them automatically on app/context start. There is no separate
+migrate goal, and nothing here touches FINKI's `finki-services-db` — we own our database.
+
+**Lint/format: none configured.** Match the surrounding style by hand.
 
 ## How to work in this repo
 

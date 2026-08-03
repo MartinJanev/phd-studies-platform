@@ -1,81 +1,65 @@
 # Where we are / what's next
 
-Last updated 2026-07-16. Living doc — update or delete as it goes stale.
+Last updated 2026-08-03. Living doc — update as it goes stale. For the full tour see
+`onboarding.md`.
 
 ## Done
 
-**Groundwork.** `CLAUDE.md` now records the stack and conventions read out of
-`reference/`, split into **Findings** (what the reference repos do) and **Decisions**
-(what we do). The load-bearing ones:
+**Database schema — complete.** Flyway V1–V8, the whole admissions lifecycle, each
+migration article-cited, each constraint tested against a real PostgreSQL 17:
 
-- We own a **standalone database** — no access to FINKI's, our own schema and Flyway
-  migrations. `common-model` is a modelling reference only.
-- Migrations are plain sequential: `V1__`, `V2__` (not common-model's `V1_<n>__`).
-- Layered packages like `magisterski`; PhD owns its own tables; work directly on `main`.
-- Testing: JUnit 5 + Spring Boot Test. Mandatory coverage of every eligibility rule,
-  every transition incl. rejection paths, every DB constraint.
+- V1 core (Call, StudyProgram, CallStudyProgram, Candidate, Application, PriorEducation)
+- V2 status machine: audit trail + unbypassable DB transition guard
+- V3 mentors, accredited-mentor slots, Art. 20(3) capacity
+- V4 eligibility evaluation (U1–U5, three outcomes)
+- V5 documents
+- V6 enrollment + study contract
+- V7 admission lists (anonymised, immutable)
+- V8 appeals
 
-**Two analysis notes** in `docs/notes/`:
-- `guard-bypass-in-magisterski.md` — why an app-layer guard alone is not enough
-  (magisterski has a good guard and one public method beside it that skips it).
-- `open-regulatory-questions.md` — four ambiguities for the professor.
+**Java — started.**
+- `eligibility/` — pure U1–U5 rule logic, no Spring/DB, 26 unit tests.
+- `model/` + `repository/` — JPA entities and repositories for the V1 core tables,
+  validated against the schema via `ddl-auto=validate` (Testcontainers boots a real
+  Postgres, Flyway migrates, Hibernate validates the mappings).
 
-**The schema.** `V1__initial_schema.sql` — six tables: `study_program`, `call`,
-`call_study_program`, `candidate`, `application`, `prior_education`. Article-cited
-throughout. Verified against real PostgreSQL 17: **40 constraint assertions, 0 failures**
-(`src/test/resources/db/V1_constraint_tests.sql`).
-
-Two tables beyond the four asked for, both forced by the Правилник: `call_study_program`
-(FINKI has two programmes under one UKIM конкурс) and `prior_education` (Art. 21 sums
-ECTS *збирно* but tests GPA *посебно*).
-
-## The one thing blocking Java
-
-**The groupId / base package is still undecided.** You said you'd pick a new one.
-Nothing Java can start without it — no `pom.xml`, so no entities, no JUnit,
-no Testcontainers.
-
-It does **not** block more SQL. Two tracks can run independently:
-
-- **Track A (needs the groupId):** `pom.xml` → entities → port the SQL constraint tests
-  to JUnit 5 + Testcontainers.
-- **Track B (unblocked):** keep writing migrations.
+**Skeleton:** Spring Boot 3.3.5, Java 17, `mvnw` wrapper, `SchemaConstraintsTest`
+(Testcontainers) green.
 
 ## Next steps, in order
 
-1. **Pick the groupId/base package.** One decision, unblocks everything Java.
-   Reference repos disagree (`mk.ukim.finki.wp` vs bare `vp`), so neither binds us.
+1. **Eligibility-to-persistence service.** Bridge the pure rules to the DB: read an
+   application's `PriorEducation` rows + the programme thresholds, run
+   `EligibilityEvaluator`, and record the result into `application_condition_result` and
+   `application.eligibility_outcome`. First place the pure domain and the persistence layer
+   meet. (In progress / next.)
 
-2. **`V2` — audit trail + transition guard.** The most urgent gap. Right now
-   `application.status` can be `UPDATE`d to anything legal-looking with **no audit row
-   and no guard** — that violates CLAUDE.md invariants 3 and 6 the moment status starts
-   moving. Wants:
-   - `application_status_change` (actor, timestamp, structured reason) as a real table;
-   - an allowed-transition table + trigger, i.e. the **unbypassable funnel** argued for
-     in `guard-bypass-in-magisterski.md`. This is the schema's most interesting piece
-     for a databases course — it's the whole thesis of that note, in DDL.
+2. **The transition-guard service, app-side.** A service that performs status changes and
+   sets the `app.actor_role` / `app.actor_user` session settings the V2 trigger reads. This
+   is how the app drives legal transitions; the DB still rejects illegal ones.
 
-3. **`V3` — mentors + Art. 20(3) capacity.** `Mentor`, accredited mentor list per
-   конкурс, initial/final consent (Art. 31), and the constraint that accepted candidates
-   never exceed mentor free slots. `application` currently has **no mentor FK** — it was
-   deferred and needs to land here.
+3. **Entities + repositories for the remaining tables** (mentors, consent, documents,
+   lists, appeals, contract, dossier) — as each area's screens need them.
 
-4. **`V4` — eligibility evaluation.** U1–U5 outcomes with `ELIGIBLE_WITH_EXCEPTION`, and
-   structured rejection reason codes as an FK to a reason table (invariant 5 — free text
-   alone is forbidden; magisterski's free-text `note` is the anti-pattern).
+4. **The first Thymeleaf screens.** Server-rendered, per actor (candidate, coordinator,
+   council, board). Start with конкурс setup (coordinator) or the application form
+   (candidate). Establish the entity → repository → service → controller → template pattern
+   the team copies.
 
-5. **Then:** documents (Art. 25), preliminary/final lists (Art. 26/27/29), appeals
-   (Art. 28), enrollment + `StudyContract` (Art. 32).
+5. **Spring Security** with roles per actor; **i18n** (Macedonian message keys).
 
-6. **Ask the professor** the four questions in `open-regulatory-questions.md`. The appeal
-   one blocks step 5 — Art. 28(1) grants appeal against *"листата"* (singular) from
-   Art. 27(2), which defines **two** lists. Art. 28(3) makes the decision конечна, so
-   guessing wrong is expensive.
+6. **Port the interim SQL test files to JUnit + Testcontainers** (the ~100 assertions in
+   `src/test/resources/db/V*_tests.sql`).
+
+## Open, for the professor
+
+The four questions in `open-regulatory-questions.md`. The appeal one (which of Art. 27(2)'s
+two lists is appealable) is encoded as a reversible default (D1) — cheap to change, but
+worth confirming before the lists/appeals UI is finalised.
 
 ## Housekeeping
 
-- **No git remote. The repo is local only.** If it should survive the laptop, push it.
-- `CLEANUP.txt` (gitignored, project root) lists everything installed on the machine and
-  how to remove it — ~950 MB, mostly poppler and the postgres:17 image.
-- Docker Desktop is running and auto-started your `vezilka-*` containers; `CLEANUP.txt`
-  says how to put that back.
+- **Git remote:** being set up now (private `phd-admissions` on GitHub). Team workflow is
+  feature branches + PRs into `main`.
+- `CLEANUP.txt` (gitignored, project root) lists everything installed locally and how to
+  remove it, if a machine needs cleaning up.
