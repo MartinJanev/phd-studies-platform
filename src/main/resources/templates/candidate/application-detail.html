@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="mk">
+<head th:replace="~{fragments :: head}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container">
+
+    <p class="error"  th:if="${error}"     th:text="${error}">error</p>
+    <p class="notice" th:if="${submitted}" th:text="#{my.application.submittedOk}">Submitted.</p>
+
+    <h1 th:text="${application.applicationCode} ?: #{my.applications.draft}">Draft</h1>
+    <p class="lead">
+        <span th:text="${application.callStudyProgram.studyProgram.name}">Информатика</span>
+        · <span th:text="${application.callStudyProgram.call.academicYear}">2026/2027</span>
+        · <strong th:text="#{'status.' + ${application.status}}">DRAFT</strong>
+    </p>
+
+    <h2 th:text="#{my.priorEducation.heading}">Prior education</h2>
+    <p th:if="${priorEducation.isEmpty()}" th:text="#{my.priorEducation.empty}">None added.</p>
+    <table th:unless="${priorEducation.isEmpty()}">
+        <thead>
+        <tr>
+            <th th:text="#{my.priorEducation.kind}">Kind</th>
+            <th th:text="#{my.priorEducation.institution}">Institution</th>
+            <th th:text="#{my.priorEducation.ects}">ECTS</th>
+            <th th:text="#{my.priorEducation.gpa}">GPA</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="pe : ${priorEducation}">
+            <td th:text="#{'studyKind.' + ${pe.kind}}">FIRST_CYCLE</td>
+            <td th:text="${pe.institution}">ФИНКИ</td>
+            <td th:text="${pe.ects}">180</td>
+            <td th:text="${pe.gpa}">8.50</td>
+        </tr>
+        </tbody>
+    </table>
+
+    <div th:if="${application.status == 'DRAFT'}">
+        <h3 th:text="#{my.priorEducation.addHeading}">Add prior education</h3>
+        <form method="post" th:action="@{/my/applications/{id}/prior-education(id=${application.id})}">
+            <label for="kind" th:text="#{my.priorEducation.kind}">Kind</label>
+            <select id="kind" name="kind" required>
+                <option th:each="k : ${ {'FIRST_CYCLE','SECOND_CYCLE','INTEGRATED','OLD_SYSTEM_POSTGRADUATE','REGULATED_PROFESSION','SPECIALIST'} }"
+                        th:value="${k}" th:text="#{'studyKind.' + ${k}}">FIRST_CYCLE</option>
+            </select>
+
+            <label for="institution" th:text="#{my.priorEducation.institution}">Institution</label>
+            <input type="text" id="institution" name="institution" required>
+
+            <label for="programName" th:text="#{my.priorEducation.programName}">Programme</label>
+            <input type="text" id="programName" name="programName" required>
+
+            <label for="ects" th:text="#{my.priorEducation.ects}">ECTS</label>
+            <input type="text" id="ects" name="ects" required>
+
+            <label for="gpa" th:text="#{my.priorEducation.gpa}">GPA</label>
+            <input type="text" id="gpa" name="gpa" required>
+
+            <label for="completedOn" th:text="#{my.priorEducation.completedOn}">Completed on</label>
+            <input type="date" id="completedOn" name="completedOn" required>
+
+            <label class="checkbox">
+                <input type="checkbox" name="taughtInEnglish" value="true">
+                <span th:text="#{my.priorEducation.taughtInEnglish}">Taught in English</span>
+            </label>
+
+            <button class="btn" type="submit" th:text="#{my.priorEducation.add}">Add</button>
+        </form>
+
+        <hr>
+        <form method="post" th:action="@{/my/applications/{id}/submit(id=${application.id})}">
+            <button class="btn" type="submit" th:text="#{my.application.submit}">Submit application</button>
+        </form>
+    </div>
+
+    <p><a th:href="@{/my/applications}" th:text="#{my.application.back}">Back</a></p>
+</main>
+</body>
+</html>

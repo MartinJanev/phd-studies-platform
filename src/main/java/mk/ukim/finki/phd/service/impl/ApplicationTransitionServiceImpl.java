@@ -98,9 +98,20 @@ public class ApplicationTransitionServiceImpl implements ApplicationTransitionSe
         }
     }
 
-    /** {@code set_config(key, value, true)} — the parameterisable form of SET LOCAL. */
+    /**
+     * {@code set_config(key, value, true)} — the parameterisable form of SET LOCAL.
+     *
+     * <p>FlushModeType.COMMIT is essential, not tidiness: Hibernate auto-flushes before a
+     * native query by default, which would push any pending entity changes to the
+     * database ahead of the status change. A caller that sets other columns first (the
+     * candidate service sets the шифра/код and submission instant before submitting)
+     * would then hit a half-updated row — e.g. a code assigned while the status is still
+     * DRAFT, which V1's shape constraint rightly rejects. Suppressing the flush keeps the
+     * whole submission in one UPDATE.
+     */
     private void setLocal(String key, String value) {
         em.createNativeQuery("SELECT set_config(?1, ?2, true)")
+                .setFlushMode(jakarta.persistence.FlushModeType.COMMIT)
                 .setParameter(1, key)
                 .setParameter(2, value)
                 .getSingleResult();

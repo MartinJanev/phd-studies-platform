@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="mk">
+<head th:replace="~{fragments :: head}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container">
+    <h1 th:text="#{my.applications.heading}">My applications</h1>
+
+    <p th:if="${applications.isEmpty()}" th:text="#{my.applications.empty}">You have no applications yet.</p>
+
+    <table th:unless="${applications.isEmpty()}">
+        <thead>
+        <tr>
+            <th th:text="#{my.applications.code}">Code</th>
+            <th th:text="#{my.applications.programme}">Programme</th>
+            <th th:text="#{my.applications.status}">Status</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="a : ${applications}">
+            <td>
+                <a th:href="@{/my/applications/{id}(id=${a.id})}"
+                   th:text="${a.applicationCode} ?: #{my.applications.draft}">code</a>
+            </td>
+            <td th:text="${a.callStudyProgram.studyProgram.name}">Информатика</td>
+            <td th:text="#{'status.' + ${a.status}}">DRAFT</td>
+        </tr>
+        </tbody>
+    </table>
+
+    <h2 th:text="#{my.applications.newHeading}">Apply</h2>
+    <form method="post" th:action="@{/my/applications}">
+        <label for="callStudyProgramId" th:text="#{my.applications.chooseProgramme}">Programme</label>
+        <select id="callStudyProgramId" name="callStudyProgramId" required>
+            <option th:each="p : ${openProgrammes}"
+                    th:value="${p.id}"
+                    th:text="|${p.studyProgram.name} — ${p.call.academicYear}|">INF</option>
+        </select>
+
+        <label for="researchInterest" th:text="#{my.applications.researchInterest}">Research interest</label>
+        <textarea id="researchInterest" name="researchInterest" rows="3"></textarea>
+
+        <button class="btn" type="submit" th:text="#{my.applications.create}">Create draft</button>
+    </form>
+</main>
+</body>
+</html>

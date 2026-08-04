@@ -18,6 +18,7 @@
     <span class="links">
         <a th:href="@{/}" th:text="#{nav.home}">Home</a>
         <a th:href="@{/study-programs}" th:text="#{nav.studyPrograms}">Study programmes</a>
+        <a sec:authorize="hasRole('CANDIDATE')" th:href="@{/my/applications}" th:text="#{nav.myApplications}">My applications</a>
         <span class="lang">
             <a th:href="@{(lang=mk)}">MK</a> ·
             <a th:href="@{(lang=en)}">EN</a>

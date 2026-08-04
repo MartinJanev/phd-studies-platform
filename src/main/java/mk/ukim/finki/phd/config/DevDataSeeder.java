@@ -1,0 +1,140 @@
+package mk.ukim.finki.phd.config;
+
+import mk.ukim.finki.phd.model.AppUser;
+import mk.ukim.finki.phd.model.Call;
+import mk.ukim.finki.phd.model.CallStudyProgram;
+import mk.ukim.finki.phd.model.Candidate;
+import mk.ukim.finki.phd.model.StudyProgram;
+import mk.ukim.finki.phd.repository.AppUserRepository;
+import mk.ukim.finki.phd.repository.CallRepository;
+import mk.ukim.finki.phd.repository.CallStudyProgramRepository;
+import mk.ukim.finki.phd.repository.CandidateRepository;
+import mk.ukim.finki.phd.repository.StudyProgramRepository;
+import org.springframework.boot.CommandLineRunner;
+import org.springframework.context.annotation.Profile;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.stereotype.Component;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.math.BigDecimal;
+import java.time.Instant;
+import java.time.LocalDate;
+
+/**
+ * Demo data for local development — {@code dev} profile only, never production.
+ *
+ * <p>Without this a fresh clone has no users, and since every screen is behind a login
+ * nobody could get in. Run with {@code --spring.profiles.active=dev} and sign in with any
+ * of the accounts below (all password {@code lozinka}).
+ *
+ * <p>Real конкурс data (actual slot counts, which programme grants the Art. 21 exception)
+ * comes from the published Конкурс — the numbers here are placeholders for demoing.
+ */
+@Component
+@Profile("dev")
+public class DevDataSeeder implements CommandLineRunner {
+
+    private static final String DEMO_PASSWORD = "lozinka";
+
+    private final StudyProgramRepository studyPrograms;
+    private final CallRepository calls;
+    private final CallStudyProgramRepository callStudyPrograms;
+    private final CandidateRepository candidates;
+    private final AppUserRepository users;
+    private final PasswordEncoder encoder;
+
+    public DevDataSeeder(StudyProgramRepository studyPrograms, CallRepository calls,
+                         CallStudyProgramRepository callStudyPrograms, CandidateRepository candidates,
+                         AppUserRepository users, PasswordEncoder encoder) {
+        this.studyPrograms = studyPrograms;
+        this.calls = calls;
+        this.callStudyPrograms = callStudyPrograms;
+        this.candidates = candidates;
+        this.users = users;
+        this.encoder = encoder;
+    }
+
+    @Override
+    @Transactional
+    public void run(String... args) {
+        if (users.count() > 0) {
+            return; // already seeded
+        }
+
+        StudyProgram inf = studyProgram("INF", "Информатика", "Informatics");
+        StudyProgram kni = studyProgram("KNI", "Компјутерски науки и инженерство",
+                "Computer Science and Engineering");
+
+        Call call = new Call();
+        call.setAcademicYear("2026/2027");
+        call.setName("Конкурс за запишување на трет циклус студии 2026/2027");
+        call.setNameEn("Call for third-cycle studies 2026/2027");
+        call.setStatus("PUBLISHED");
+        call.setPublishedOn(LocalDate.of(2026, 3, 1));
+        call.setTeachingStartsOn(LocalDate.of(2026, 10, 1));
+        call.setSubmissionDeadline(Instant.parse("2026-12-31T21:59:00Z"));
+        call.setPreliminaryListDate(Instant.parse("2027-01-15T10:00:00Z"));
+        call.setAppealDeadline(Instant.parse("2027-01-25T21:59:00Z"));
+        call.setFinalListDate(Instant.parse("2027-02-10T10:00:00Z"));
+        call.setEnrollmentDeadline(Instant.parse("2027-03-15T21:59:00Z"));
+        call = calls.save(call);
+
+        // INF grants the Art. 21 exception; KNI does not — so both paths are demoable.
+        callStudyProgram(call, inf, 10, new BigDecimal("7.50"));
+        callStudyProgram(call, kni, 15, null);
+
+        Candidate ana = new Candidate();
+        ana.setFirstName("Ана");
+        ana.setLastName("Стојанова");
+        ana.setEmail("ana@example.mk");
+        ana.setDateOfBirth(LocalDate.of(1998, 4, 12));
+        ana.setCitizenship("MK");
+        ana.setIdentityDocumentType("NATIONAL_ID");
+        ana.setIdentityDocumentNumber("1204998455012");
+        ana = candidates.save(ana);
+
+        user("ana", "Ана Стојанова", "ana@example.mk", "CANDIDATE", ana);
+        user("sluzba", "Студентска служба", "sluzba@finki.ukim.mk", "ADMIN_OFFICE", null);
+        user("koordinator", "Координатор", "koordinator@finki.ukim.mk", "COORDINATOR", null);
+        user("sovet", "Совет на студиската програма", "sovet@finki.ukim.mk", "SP_COUNCIL", null);
+        user("strucen", "Стручен совет", "strucen@ukim.mk", "DOCTORAL_BOARD", null);
+    }
+
+    private StudyProgram studyProgram(String code, String name, String nameEn) {
+        StudyProgram sp = new StudyProgram();
+        sp.setCode(code);
+        sp.setName(name);
+        sp.setNameEn(nameEn);
+        sp.setDurationYears((short) 3);
+        sp.setTotalEcts(new BigDecimal("180"));
+        sp.setActive(true);
+        return studyPrograms.save(sp);
+    }
+
+    private void callStudyProgram(Call call, StudyProgram sp, int slots, BigDecimal gpaException) {
+        CallStudyProgram csp = new CallStudyProgram();
+        csp.setCall(call);
+        csp.setStudyProgram(sp);
+        csp.setAvailableSlots(slots);
+        csp.setTuitionAmount(new BigDecimal("60000"));
+        csp.setTuitionCurrency("MKD");
+        csp.setEctsMin(new BigDecimal("300"));
+        csp.setEctsMinIntegrated(new BigDecimal("360"));
+        csp.setGpaMin(new BigDecimal("8.00"));
+        csp.setGpaMinException(gpaException);
+        csp.setEnglishLevelMin("B2");
+        callStudyPrograms.save(csp);
+    }
+
+    private void user(String username, String fullName, String email, String role, Candidate candidate) {
+        AppUser u = new AppUser();
+        u.setUsername(username);
+        u.setPasswordHash(encoder.encode(DEMO_PASSWORD));
+        u.setFullName(fullName);
+        u.setEmail(email);
+        u.setRole(role);
+        u.setCandidate(candidate);
+        u.setActive(true);
+        users.save(u);
+    }
+}
