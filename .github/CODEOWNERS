@@ -1,0 +1,4 @@
+# Every change to this repository requires review from the repository owner.
+# Combined with branch protection on `main` (require a PR + 1 code-owner approval),
+# this means: nobody merges to main without @avonamolos approving it.
+* @avonamolos
