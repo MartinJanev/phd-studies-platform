@@ -1,0 +1,54 @@
+package mk.ukim.finki.phd.config;
+
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.SecurityFilterChain;
+
+/**
+ * Form-login security.
+ *
+ * <p>The URL rules below are a COARSE OUTER GATE only. They cannot express "this role may
+ * make this transition from this state" — that is enforced in the domain and, ultimately,
+ * by the database guard (V2). CLAUDE.md records this explicitly: URL-level roles are not
+ * sufficient for our per-transition authorization requirement, so never treat a passing
+ * URL rule as proof that an action is allowed.
+ *
+ * <p>Local authentication against {@code app_user}. FINKI's CAS can replace the
+ * authentication mechanism later without touching the screens or the role vocabulary.
+ */
+@Configuration
+@EnableWebSecurity
+public class SecurityConfig {
+
+    @Bean
+    public PasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder();
+    }
+
+    @Bean
+    public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+        http
+            .authorizeHttpRequests(auth -> auth
+                .requestMatchers("/", "/login", "/css/**", "/js/**", "/images/**").permitAll()
+                .requestMatchers("/study-programs").permitAll()
+                // Candidate portal
+                .requestMatchers("/my/**").hasRole("CANDIDATE")
+                // Staff areas — coarse; the real check happens per transition
+                .requestMatchers("/review/**").hasAnyRole("ADMIN_OFFICE", "COORDINATOR", "SP_COUNCIL")
+                .requestMatchers("/council/**").hasAnyRole("COORDINATOR", "SP_COUNCIL")
+                .requestMatchers("/board/**").hasRole("DOCTORAL_BOARD")
+                .anyRequest().authenticated())
+            .formLogin(form -> form
+                .loginPage("/login")
+                .defaultSuccessUrl("/", true)
+                .permitAll())
+            .logout(logout -> logout
+                .logoutSuccessUrl("/")
+                .permitAll());
+        return http.build();
+    }
+}

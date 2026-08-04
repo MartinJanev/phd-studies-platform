@@ -1,5 +1,6 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org">
+<html xmlns:th="http://www.thymeleaf.org"
+      xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
 <!--
   Shared fragments. We use plain Thymeleaf fragments (th:replace) rather than the
   thymeleaf-layout-dialect the reference uses — no extra dependency, robust across
@@ -20,6 +21,15 @@
         <span class="lang">
             <a th:href="@{(lang=mk)}">MK</a> ·
             <a th:href="@{(lang=en)}">EN</a>
+        </span>
+        <span sec:authorize="isAnonymous()">
+            <a th:href="@{/login}" th:text="#{nav.login}">Sign in</a>
+        </span>
+        <span sec:authorize="isAuthenticated()" class="whoami">
+            <span sec:authentication="name">user</span>
+            <form method="post" th:action="@{/logout}" class="inline">
+                <button type="submit" th:text="#{nav.logout}">Sign out</button>
+            </form>
         </span>
     </span>
 </nav>
