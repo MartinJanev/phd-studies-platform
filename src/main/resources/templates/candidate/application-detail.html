@@ -8,11 +8,11 @@
     <p class="error"  th:if="${error}"     th:text="${error}">error</p>
     <p class="notice" th:if="${submitted}" th:text="#{my.application.submittedOk}">Submitted.</p>
 
-    <h1 th:text="${application.applicationCode} ?: #{my.applications.draft}">Draft</h1>
+    <h1 th:text="${app.applicationCode} ?: #{my.applications.draft}">Draft</h1>
     <p class="lead">
-        <span th:text="${application.callStudyProgram.studyProgram.name}">Информатика</span>
-        · <span th:text="${application.callStudyProgram.call.academicYear}">2026/2027</span>
-        · <strong th:text="#{'status.' + ${application.status}}">DRAFT</strong>
+        <span th:text="${app.callStudyProgram.studyProgram.name}">Информатика</span>
+        · <span th:text="${app.callStudyProgram.call.academicYear}">2026/2027</span>
+        · <strong th:text="#{'status.' + ${app.status}}">DRAFT</strong>
     </p>
 
     <h2 th:text="#{my.priorEducation.heading}">Prior education</h2>
@@ -36,9 +36,9 @@
         </tbody>
     </table>
 
-    <div th:if="${application.status == 'DRAFT'}">
+    <div th:if="${app.status == 'DRAFT'}">
         <h3 th:text="#{my.priorEducation.addHeading}">Add prior education</h3>
-        <form method="post" th:action="@{/my/applications/{id}/prior-education(id=${application.id})}">
+        <form method="post" th:action="@{/my/applications/{id}/prior-education(id=${app.id})}">
             <label for="kind" th:text="#{my.priorEducation.kind}">Kind</label>
             <select id="kind" name="kind" required>
                 <option th:each="k : ${ {'FIRST_CYCLE','SECOND_CYCLE','INTEGRATED','OLD_SYSTEM_POSTGRADUATE','REGULATED_PROFESSION','SPECIALIST'} }"
@@ -69,7 +69,7 @@
         </form>
 
         <hr>
-        <form method="post" th:action="@{/my/applications/{id}/submit(id=${application.id})}">
+        <form method="post" th:action="@{/my/applications/{id}/submit(id=${app.id})}">
             <button class="btn" type="submit" th:text="#{my.application.submit}">Submit application</button>
         </form>
     </div>

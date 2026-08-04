@@ -9,5 +9,12 @@ public enum ActorRole {
     ADMIN_OFFICE,
     COORDINATOR,
     SP_COUNCIL,
-    DOCTORAL_BOARD
+    DOCTORAL_BOARD,
+
+    /**
+     * Unrestricted: may perform any transition (V10). For administration and demos —
+     * notably resetting an application to an earlier state, which no ordinary role can do
+     * because the regulations contain no such move. Still audited like any other role.
+     */
+    SYSTEM_ADMIN
 }

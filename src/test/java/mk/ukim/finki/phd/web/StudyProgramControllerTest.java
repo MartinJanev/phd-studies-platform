@@ -32,6 +32,10 @@ class StudyProgramControllerTest {
     @Autowired
     MockMvc mvc;
 
+    // The global @ControllerAdvice needs it; a web-only slice has no repositories.
+    @MockBean
+    mk.ukim.finki.phd.service.CurrentUser currentUser;
+
     @MockBean
     StudyProgramRepository studyPrograms;
 

@@ -22,9 +22,11 @@ import java.util.Optional;
 public class CurrentUser {
 
     private final AppUserRepository users;
+    private final ActingRole actingRole;
 
-    public CurrentUser(AppUserRepository users) {
+    public CurrentUser(AppUserRepository users, ActingRole actingRole) {
         this.users = users;
+        this.actingRole = actingRole;
     }
 
     public Optional<String> username() {
@@ -40,10 +42,24 @@ public class CurrentUser {
         return username().flatMap(users::findByUsernameIgnoreCase);
     }
 
-    /** The acting role, for handing to the transition guard. */
+    /**
+     * The role to act as when calling the transition guard. For an account allowed to
+     * switch (V10), this is whatever it has switched to; otherwise the account's own role.
+     * The guard still validates the move for that role — switching grants no extra power.
+     */
     @Transactional(readOnly = true)
     public Optional<ActorRole> role() {
-        return user().map(AppUser::actorRole);
+        return user().map(u -> {
+            ActorRole chosen = actingRole.get();
+            boolean maySwitch = Boolean.TRUE.equals(u.getCanActAsAnyRole());
+            return (maySwitch && chosen != null) ? chosen : u.actorRole();
+        });
+    }
+
+    /** True when this account may switch roles (shows the switcher in the nav). */
+    @Transactional(readOnly = true)
+    public boolean maySwitchRole() {
+        return user().map(u -> Boolean.TRUE.equals(u.getCanActAsAnyRole())).orElse(false);
     }
 
     /** The username, or a failure — for paths that must not proceed anonymously. */

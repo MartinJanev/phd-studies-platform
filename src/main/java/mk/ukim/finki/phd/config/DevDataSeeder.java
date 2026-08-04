@@ -98,6 +98,20 @@ public class DevDataSeeder implements CommandLineRunner {
         user("koordinator", "Координатор", "koordinator@finki.ukim.mk", "COORDINATOR", null);
         user("sovet", "Совет на студиската програма", "sovet@finki.ukim.mk", "SP_COUNCIL", null);
         user("strucen", "Стручен совет", "strucen@ukim.mk", "DOCTORAL_BOARD", null);
+
+        // The demo account: may switch to any role, and reach the administration screen.
+        // It has its own candidate record so it can also act as a candidate and apply.
+        Candidate adminAsCandidate = new Candidate();
+        adminAsCandidate.setFirstName("Демо");
+        adminAsCandidate.setLastName("Администратор");
+        adminAsCandidate.setEmail("admin@finki.ukim.mk");
+        adminAsCandidate.setDateOfBirth(LocalDate.of(1990, 1, 1));
+        adminAsCandidate.setCitizenship("MK");
+        adminAsCandidate.setIdentityDocumentType("NATIONAL_ID");
+        adminAsCandidate.setIdentityDocumentNumber("0101990000000");
+        adminAsCandidate = candidates.save(adminAsCandidate);
+
+        user("admin", "Демо администратор", "admin@finki.ukim.mk", "CANDIDATE", adminAsCandidate, true);
     }
 
     private StudyProgram studyProgram(String code, String name, String nameEn) {
@@ -127,6 +141,11 @@ public class DevDataSeeder implements CommandLineRunner {
     }
 
     private void user(String username, String fullName, String email, String role, Candidate candidate) {
+        user(username, fullName, email, role, candidate, false);
+    }
+
+    private void user(String username, String fullName, String email, String role,
+                      Candidate candidate, boolean canActAsAnyRole) {
         AppUser u = new AppUser();
         u.setUsername(username);
         u.setPasswordHash(encoder.encode(DEMO_PASSWORD));
@@ -135,6 +154,7 @@ public class DevDataSeeder implements CommandLineRunner {
         u.setRole(role);
         u.setCandidate(candidate);
         u.setActive(true);
+        u.setCanActAsAnyRole(canActAsAnyRole);
         users.save(u);
     }
 }

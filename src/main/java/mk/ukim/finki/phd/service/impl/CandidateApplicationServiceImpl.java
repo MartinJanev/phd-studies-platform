@@ -10,6 +10,7 @@ import mk.ukim.finki.phd.repository.CallStudyProgramRepository;
 import mk.ukim.finki.phd.repository.PriorEducationRepository;
 import mk.ukim.finki.phd.service.ApplicationTransitionService;
 import mk.ukim.finki.phd.service.CandidateApplicationService;
+import mk.ukim.finki.phd.service.DuplicateApplicationException;
 import mk.ukim.finki.phd.workflow.ActorRole;
 import mk.ukim.finki.phd.workflow.ApplicationStatus;
 import org.springframework.security.access.AccessDeniedException;
@@ -50,13 +51,15 @@ public class CandidateApplicationServiceImpl implements CandidateApplicationServ
     @Override
     @Transactional(readOnly = true)
     public List<Application> myApplications(String username) {
-        return applications.findByCandidateId(requireCandidateUser(username).getCandidate().getId());
+        return applications.findByCandidateIdForDisplay(requireCandidateUser(username).getCandidate().getId());
     }
 
     @Override
     @Transactional(readOnly = true)
     public Application myApplication(Long applicationId, String username) {
-        return requireOwned(applicationId, username);
+        requireOwned(applicationId, username);
+        // Re-read with the associations the detail template renders (open-in-view is off).
+        return applications.findByIdForDisplay(applicationId).orElseThrow();
     }
 
     @Override
@@ -65,6 +68,14 @@ public class CandidateApplicationServiceImpl implements CandidateApplicationServ
         AppUser user = requireCandidateUser(username);
         CallStudyProgram csp = callStudyPrograms.findById(callStudyProgramId)
                 .orElseThrow(() -> new IllegalArgumentException("no programme " + callStudyProgramId));
+
+        // One application per candidate per programme (V1 UNIQUE). Check first so the user
+        // gets a message rather than a constraint-violation stack trace.
+        boolean already = applications.findByCandidateId(user.getCandidate().getId()).stream()
+                .anyMatch(existing -> existing.getCallStudyProgram().getId().equals(callStudyProgramId));
+        if (already) {
+            throw new DuplicateApplicationException();
+        }
 
         Application a = new Application();
         a.setCandidate(user.getCandidate());

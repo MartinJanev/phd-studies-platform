@@ -3,6 +3,7 @@ package mk.ukim.finki.phd.web.candidate;
 import mk.ukim.finki.phd.repository.CallStudyProgramRepository;
 import mk.ukim.finki.phd.service.CandidateApplicationService;
 import mk.ukim.finki.phd.service.CurrentUser;
+import mk.ukim.finki.phd.service.DuplicateApplicationException;
 import mk.ukim.finki.phd.workflow.TransitionNotAllowedException;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -39,7 +40,7 @@ public class CandidateApplicationController {
     @GetMapping("/applications")
     public String list(Model model) {
         model.addAttribute("applications", service.myApplications(currentUser.requireUsername()));
-        model.addAttribute("openProgrammes", callStudyPrograms.findAll());
+        model.addAttribute("openProgrammes", callStudyPrograms.findAllForDisplay());
         return "candidate/applications";
     }
 
@@ -47,14 +48,21 @@ public class CandidateApplicationController {
     public String create(@RequestParam Long callStudyProgramId,
                          @RequestParam(required = false) String researchInterest,
                          RedirectAttributes redirect) {
-        var created = service.createDraft(currentUser.requireUsername(), callStudyProgramId, researchInterest);
-        return "redirect:/my/applications/" + created.getId();
+        try {
+            var created = service.createDraft(currentUser.requireUsername(), callStudyProgramId, researchInterest);
+            return "redirect:/my/applications/" + created.getId();
+        } catch (DuplicateApplicationException e) {
+            redirect.addFlashAttribute("errorKey", "my.applications.duplicate");
+            return "redirect:/my/applications";
+        }
     }
 
     @GetMapping("/applications/{id}")
     public String detail(@PathVariable Long id, Model model) {
         String username = currentUser.requireUsername();
-        model.addAttribute("application", service.myApplication(id, username));
+        // NOTE: not "application" — that is a reserved Thymeleaf implicit variable
+        // (the servlet context), which silently shadows a model attribute of that name.
+        model.addAttribute("app", service.myApplication(id, username));
         model.addAttribute("priorEducation", service.priorEducation(id, username));
         return "candidate/application-detail";
     }

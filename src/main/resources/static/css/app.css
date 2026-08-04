@@ -118,3 +118,12 @@ form label.checkbox { display: flex; align-items: center; gap: 0.5rem; font-weig
 form label.checkbox input { width: auto; margin: 0; }
 hr { border: 0; border-top: 1px solid var(--line); margin: 1.75rem 0; }
 h2, h3 { color: var(--brand); }
+.btn.small { padding: 0.3rem 0.6rem; font-size: 0.85rem; margin-top: 0; }
+.btn.danger { background: #b00020; }
+.btn.danger:hover { background: #8a0018; }
+.actions { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; }
+.inline-form { display: inline-flex; gap: 0.3rem; align-items: center; margin: 0; }
+.inline-form select { width: auto; margin: 0; padding: 0.3rem; font-size: 0.85rem; }
+.nav .roleswitch select { padding: 0.2rem 0.4rem; font-size: 0.85rem; border-radius: 5px; border: 1px solid rgba(255,255,255,0.35); background: rgba(255,255,255,0.15); color: #fff; }
+.nav .roleswitch select option { color: #1f2933; }
+.hint { color: var(--muted); font-size: 0.9rem; margin-top: 1.5rem; }

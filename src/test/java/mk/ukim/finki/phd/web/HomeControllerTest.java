@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import mk.ukim.finki.phd.config.SecurityConfig;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
+import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.annotation.Import;
 import org.springframework.test.web.servlet.MockMvc;
 
@@ -19,6 +20,10 @@ class HomeControllerTest {
 
     @Autowired
     MockMvc mvc;
+
+    // The global @ControllerAdvice needs it; a web-only slice has no repositories.
+    @MockBean
+    mk.ukim.finki.phd.service.CurrentUser currentUser;
 
     @Test
     void home_page_renders() throws Exception {

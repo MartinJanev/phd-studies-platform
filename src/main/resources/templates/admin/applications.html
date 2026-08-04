@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="mk">
+<head th:replace="~{fragments :: head}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container">
+    <h1 th:text="#{admin.heading}">Administration</h1>
+    <p class="lead" th:text="#{admin.intro}">Demo and administration tools.</p>
+
+    <p class="notice" th:if="${notice}" th:text="${notice}"></p>
+    <p class="error"  th:if="${error}"  th:text="${error}"></p>
+
+    <p th:if="${applications.isEmpty()}" th:text="#{admin.empty}">No applications.</p>
+
+    <table th:unless="${applications.isEmpty()}">
+        <thead>
+        <tr>
+            <th>#</th>
+            <th th:text="#{admin.candidate}">Candidate</th>
+            <th th:text="#{my.applications.programme}">Programme</th>
+            <th th:text="#{my.applications.status}">Status</th>
+            <th th:text="#{admin.actions}">Actions</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="a : ${applications}">
+            <td th:text="${a.applicationCode} ?: ${a.id}">1</td>
+            <td th:text="|${a.candidate.firstName} ${a.candidate.lastName}|">Ана</td>
+            <td th:text="${a.callStudyProgram.studyProgram.code}">INF</td>
+            <td th:text="#{'status.' + ${a.status}}">DRAFT</td>
+            <td class="actions">
+                <form method="post" th:action="@{/admin/applications/{id}/status(id=${a.id})}" class="inline-form">
+                    <select name="status">
+                        <option th:each="s : ${statuses}" th:value="${s}"
+                                th:text="#{'status.' + ${s}}" th:selected="${s.name() == a.status}">X</option>
+                    </select>
+                    <button class="btn small" type="submit" th:text="#{admin.setStatus}">Set</button>
+                </form>
+                <form method="post" th:action="@{/admin/applications/{id}/delete(id=${a.id})}" class="inline-form"
+                      th:attr="onsubmit=|return confirm('#{admin.confirmDelete}')|">
+                    <button class="btn small danger" type="submit" th:text="#{admin.delete}">Delete</button>
+                </form>
+            </td>
+        </tr>
+        </tbody>
+    </table>
+
+    <p class="hint" th:text="#{admin.note}">Forced changes are recorded in the audit trail as SYSTEM_ADMIN.</p>
+</main>
+</body>
+</html>

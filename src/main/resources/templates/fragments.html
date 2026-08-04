@@ -20,12 +20,20 @@
         <a th:href="@{/study-programs}" th:text="#{nav.studyPrograms}">Study programmes</a>
         <a sec:authorize="hasRole('CANDIDATE')" th:href="@{/my/applications}" th:text="#{nav.myApplications}">My applications</a>
         <span class="lang">
-            <a th:href="@{(lang=mk)}">MK</a> ·
-            <a th:href="@{(lang=en)}">EN</a>
+            <a th:href="@{''(lang=mk)}">MK</a> ·
+            <a th:href="@{''(lang=en)}">EN</a>
         </span>
         <span sec:authorize="isAnonymous()">
             <a th:href="@{/login}" th:text="#{nav.login}">Sign in</a>
         </span>
+        <form sec:authorize="hasRole('SYSTEM_ADMIN')" method="post" th:action="@{/switch-role}" class="inline roleswitch">
+            <select name="role" onchange="this.form.submit()">
+                <option th:each="r : ${T(mk.ukim.finki.phd.workflow.ActorRole).values()}"
+                        th:value="${r}" th:text="#{'role.' + ${r}}"
+                        th:selected="${actingRoleNow == r.name()}">role</option>
+            </select>
+        </form>
+        <a sec:authorize="hasRole('SYSTEM_ADMIN')" th:href="@{/admin/applications}" th:text="#{nav.admin}">Admin</a>
         <span sec:authorize="isAuthenticated()" class="whoami">
             <span sec:authentication="name">user</span>
             <form method="post" th:action="@{/logout}" class="inline">

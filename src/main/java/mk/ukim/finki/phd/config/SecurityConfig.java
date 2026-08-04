@@ -41,6 +41,8 @@ public class SecurityConfig {
                 .requestMatchers("/review/**").hasAnyRole("ADMIN_OFFICE", "COORDINATOR", "SP_COUNCIL")
                 .requestMatchers("/council/**").hasAnyRole("COORDINATOR", "SP_COUNCIL")
                 .requestMatchers("/board/**").hasRole("DOCTORAL_BOARD")
+                // Administration/demo tooling
+                .requestMatchers("/admin/**", "/switch-role").hasRole("SYSTEM_ADMIN")
                 .anyRequest().authenticated())
             .formLogin(form -> form
                 .loginPage("/login")

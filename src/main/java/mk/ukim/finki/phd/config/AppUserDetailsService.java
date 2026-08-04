@@ -32,9 +32,19 @@ public class AppUserDetailsService implements UserDetailsService {
         AppUser user = users.findByUsernameIgnoreCase(username)
                 .orElseThrow(() -> new UsernameNotFoundException("no user " + username));
 
+        // An account allowed to switch roles gets every role's authority, so the URL rules
+        // let it reach each area. Which role it ACTS as per transition is decided by
+        // ActingRole and still validated by the database guard.
+        List<SimpleGrantedAuthority> authorities =
+                Boolean.TRUE.equals(user.getCanActAsAnyRole())
+                        ? java.util.Arrays.stream(mk.ukim.finki.phd.workflow.ActorRole.values())
+                                .map(r -> new SimpleGrantedAuthority("ROLE_" + r.name()))
+                                .toList()
+                        : List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole()));
+
         return User.withUsername(user.getUsername())
                 .password(user.getPasswordHash())
-                .authorities(List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole())))
+                .authorities(authorities)
                 .disabled(!Boolean.TRUE.equals(user.getActive()))
                 .build();
     }

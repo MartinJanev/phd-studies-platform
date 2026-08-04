@@ -54,6 +54,11 @@ public class AppUser {
     @Column(nullable = false)
     private Boolean active;
 
+    /** Demo/administration: may switch acting role at runtime. See V10. */
+    /** Defaults to false so existing code and tests need not set it explicitly. */
+    @Column(name = "can_act_as_any_role", nullable = false)
+    private Boolean canActAsAnyRole = false;
+
     public ActorRole actorRole() {
         return ActorRole.valueOf(role);
     }
