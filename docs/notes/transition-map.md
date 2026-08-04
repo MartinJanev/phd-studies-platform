@@ -1,4 +1,4 @@
-# V2 — application status machine: transition map
+# Application status machine — the transition map
 
 **Status: BUILT (V2__status_machine_audit_and_guard.sql), on reversible defaults.**
 D1–D6 below were resolved with the most logical option for each and marked as

@@ -27,13 +27,16 @@ A system for third-cycle (doctoral / PhD) admissions at FINKI, UKIM — from ope
 existing FINKI systems for other study cycles. Source of truth is `docs/` (the Правилник
 and the professor's specification); when code and those disagree, the documents win.
 
-## Current state (2026-08-03)
+## Current state (2026-08-04)
 
-**Database schema — complete.** Flyway migrations V1–V8 cover the whole admissions
-lifecycle, each citing the regulation article it enforces, each constraint-tested against a
-real PostgreSQL 17:
+**This file is the single source of truth for project state.** Other notes link here
+rather than restating it — if you update the state, update it here only.
+
+**Database — complete for admissions.** Flyway V1–V9, each migration citing the regulation
+article it enforces, each constraint tested against a real PostgreSQL 17:
 
 | V1 | core: Call, StudyProgram, CallStudyProgram, Candidate, Application, PriorEducation |
+|----|---|
 | V2 | application status machine: audit trail + unbypassable DB transition guard |
 | V3 | mentors, accredited-mentor slots, Art. 20(3) capacity |
 | V4 | eligibility evaluation (U1–U5, three outcomes) |
@@ -41,14 +44,24 @@ real PostgreSQL 17:
 | V6 | enrollment + study contract |
 | V7 | admission lists (anonymised, immutable) |
 | V8 | appeals |
+| V9 | app_user — the people who log in |
 
-**Java — started.** A Spring Boot app (`mk.ukim.finki.phd`):
-- `eligibility/` — the pure U1–U5 rule logic (no Spring/DB), unit-tested in isolation.
-- `model/` + `repository/` — JPA entities and repositories for the V1 core tables,
-  validated against the schema via `ddl-auto=validate`.
+**Java — the foundation and one full slice.**
+- `eligibility/` — pure U1–U5 rules, no Spring or database, unit-tested in isolation.
+- `workflow/` — the status-machine vocabulary and the transition exception.
+- `model/` + `repository/` — entities for the core tables, validated against the schema.
+- `service/` — `EligibilityService` (runs the rules, records the result),
+  `ApplicationTransitionService` (the only legal way to change status),
+  `CandidateApplicationService` (Slice 1), `CurrentUser`.
+- `config/` — Spring Security form login with five roles, i18n, dev demo data.
+- `web/` + `templates/` — home, study programmes, login, and the candidate portal.
 
-**Next:** an eligibility-to-persistence service (bridge the pure rules to the DB), then the
-first Thymeleaf screens. See `next-steps.md`.
+**Roughly half the app.** The database, the hard domain logic and security are done; what
+remains is mostly screens, which is the parallelisable part — see
+[`work-split.md`](work-split.md).
+
+**What's next:** slices 2–5 in `work-split.md`. Within Slice 1, document upload and appeal
+filing are still open.
 
 ## How we work (the conventions worth internalising)
 
@@ -81,11 +94,11 @@ tests don't: `./mvnw -Dtest=EligibilityEvaluatorTest test`.
 - `open-regulatory-questions.md` — four ambiguities for the professor. The appeal one
   (which of Art. 27(2)'s two lists is appealable) blocks nothing built so far but should be
   answered before that area is finalised.
-- `v2-transition-map-DRAFT.md` — the status machine, its edges, and decisions D1–D6
-  (reversible defaults, several pending the professor).
+- `transition-map.md` — the status machine, its edges, and decisions D1–D6 (reversible
+  defaults, several pending the professor).
 - `guard-bypass-in-magisterski.md` — why guards live in the database, traced through the
   reference repo.
-- `next-steps.md` — the running build order.
+- `work-split.md` — who builds what, in detail. The build order lives there.
 
 ## Reference repos
 

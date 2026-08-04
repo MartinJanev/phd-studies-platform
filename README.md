@@ -12,7 +12,7 @@ Spring Boot 3.3 · Java 17 · PostgreSQL 17 · Thymeleaf · Flyway
 | Understand the project and pick up the work | [`docs/notes/onboarding.md`](docs/notes/onboarding.md) |
 | Know which slice is yours to build | [`docs/notes/work-split.md`](docs/notes/work-split.md) |
 | Know the conventions and decisions | [`CLAUDE.md`](CLAUDE.md) |
-| See what's next | [`docs/notes/next-steps.md`](docs/notes/next-steps.md) |
+| Know which slice is yours | [`docs/notes/work-split.md`](docs/notes/work-split.md) |
 
 `CLAUDE.md` is loaded automatically by Claude Code, so an AI session in this repo already
 has the conventions, decisions and glossary.
