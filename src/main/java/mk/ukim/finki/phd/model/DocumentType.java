@@ -25,4 +25,8 @@ public class DocumentType {
 
     @Column(nullable = false)
     private String description;
+
+    /** Display order on the upload form and the checklist (V14). */
+    @Column(name = "sort_order", nullable = false)
+    private Short sortOrder;
 }

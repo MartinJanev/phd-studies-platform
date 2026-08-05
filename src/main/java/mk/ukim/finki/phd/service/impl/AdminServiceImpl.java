@@ -16,10 +16,16 @@ public class AdminServiceImpl implements AdminService {
 
     private final ApplicationRepository applications;
     private final ApplicationTransitionService transitions;
+    private final mk.ukim.finki.phd.repository.ApplicationDocumentRepository documents;
+    private final mk.ukim.finki.phd.service.DocumentStorage storage;
 
-    public AdminServiceImpl(ApplicationRepository applications, ApplicationTransitionService transitions) {
+    public AdminServiceImpl(ApplicationRepository applications, ApplicationTransitionService transitions,
+                            mk.ukim.finki.phd.repository.ApplicationDocumentRepository documents,
+                            mk.ukim.finki.phd.service.DocumentStorage storage) {
         this.applications = applications;
         this.transitions = transitions;
+        this.documents = documents;
+        this.storage = storage;
     }
 
     @Override
@@ -40,6 +46,11 @@ public class AdminServiceImpl implements AdminService {
     @Override
     @Transactional
     public void deleteApplication(Long applicationId) {
+        // The stored bytes live outside the database, so ON DELETE CASCADE cannot reach
+        // them: without this the files would be orphaned on every admin delete.
+        documents.findByApplicationIdOrderByUploadedAtDesc(applicationId)
+                .forEach(d -> storage.delete(d.getStorageRef()));
+
         // prior education, documents, condition results, audit rows and list entries are
         // ON DELETE CASCADE, so the row and its dependents go together.
         applications.deleteById(applicationId);

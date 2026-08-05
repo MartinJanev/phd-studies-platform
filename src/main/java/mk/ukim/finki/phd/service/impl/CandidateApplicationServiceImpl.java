@@ -42,6 +42,7 @@ public class CandidateApplicationServiceImpl implements CandidateApplicationServ
     private final ApplicationTransitionService transitions;
     private final ApplicationDocumentRepository documents;
     private final CallStudyProgramRequiredDocumentRepository requiredDocuments;
+    private final mk.ukim.finki.phd.repository.DocumentTypeRepository documentTypes;
     private final DocumentStorage storage;
 
     public CandidateApplicationServiceImpl(ApplicationRepository applications,
@@ -51,6 +52,7 @@ public class CandidateApplicationServiceImpl implements CandidateApplicationServ
                                            ApplicationTransitionService transitions,
                                            ApplicationDocumentRepository documents,
                                            CallStudyProgramRequiredDocumentRepository requiredDocuments,
+                                           mk.ukim.finki.phd.repository.DocumentTypeRepository documentTypes,
                                            DocumentStorage storage) {
         this.applications = applications;
         this.priorEducations = priorEducations;
@@ -59,6 +61,7 @@ public class CandidateApplicationServiceImpl implements CandidateApplicationServ
         this.transitions = transitions;
         this.documents = documents;
         this.requiredDocuments = requiredDocuments;
+        this.documentTypes = documentTypes;
         this.storage = storage;
     }
 
@@ -173,7 +176,16 @@ public class CandidateApplicationServiceImpl implements CandidateApplicationServ
         var attached = documents.findByApplicationIdOrderByUploadedAtDesc(applicationId).stream()
                 .map(ApplicationDocument::getDocumentTypeCode)
                 .collect(java.util.stream.Collectors.toSet());
+        // Same order as the upload dropdown (document_type.sort_order, V14), so the
+        // checklist and the picker below it read alike.
+        var order = documentTypes.findAllByOrderBySortOrderAsc().stream()
+                .collect(java.util.stream.Collectors.toMap(
+                        mk.ukim.finki.phd.model.DocumentType::getCode,
+                        mk.ukim.finki.phd.model.DocumentType::getSortOrder));
+
         return requiredDocuments.findByCallStudyProgramId(a.getCallStudyProgram().getId()).stream()
+                .sorted(java.util.Comparator.comparing(
+                        rd -> order.getOrDefault(rd.getDocumentTypeCode(), Short.MAX_VALUE)))
                 .map(rd -> new RequiredDocumentStatus(
                         rd.getDocumentTypeCode(),
                         Boolean.TRUE.equals(rd.getMandatory()),

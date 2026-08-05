@@ -75,7 +75,7 @@ public class CandidateApplicationController {
         model.addAttribute("priorEducation", service.priorEducation(id, username));
         model.addAttribute("documents", service.documents(id, username));
         model.addAttribute("requiredDocuments", service.requiredDocuments(id, username));
-        model.addAttribute("documentTypes", documentTypes.findAll());
+        model.addAttribute("documentTypes", documentTypes.findAllByOrderBySortOrderAsc());
         return "candidate/application-detail";
     }
 
