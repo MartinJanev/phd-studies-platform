@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="mk">
+<head th:replace="~{fragments :: head}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container">
+
+    <p class="error"  th:if="${error}"     th:text="${error}">error</p>
+    <p class="notice" th:if="${submitted}" th:text="#{my.application.submittedOk}">Submitted.</p>
+
+    <p class="error" th:if="${missingDocuments}">
+        <span th:text="#{my.documents.missingError}">Please attach the required documents:</span>
+        <span th:each="c,i : ${missingDocuments}"
+              th:text="#{'docType.' + ${c}} + (${i.last} ? '' : ', ')">CV</span>
+    </p>
+
+    <h1 th:text="${app.applicationCode} ?: #{my.applications.draft}">Draft</h1>
+    <p class="lead">
+        <span th:text="${app.callStudyProgram.studyProgram.name}">Информатика</span>
+        · <span th:text="${app.callStudyProgram.call.academicYear}">2026/2027</span>
+        · <strong th:text="#{'status.' + ${app.status}}">DRAFT</strong>
+    </p>
+
+    <h2 th:text="#{my.priorEducation.heading}">Prior education</h2>
+    <p th:if="${priorEducation.isEmpty()}" th:text="#{my.priorEducation.empty}">None added.</p>
+    <table th:unless="${priorEducation.isEmpty()}">
+        <thead>
+        <tr>
+            <th th:text="#{my.priorEducation.kind}">Kind</th>
+            <th th:text="#{my.priorEducation.institution}">Institution</th>
+            <th th:text="#{my.priorEducation.ects}">ECTS</th>
+            <th th:text="#{my.priorEducation.gpa}">GPA</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="pe : ${priorEducation}">
+            <td th:text="#{'studyKind.' + ${pe.kind}}">FIRST_CYCLE</td>
+            <td th:text="${pe.institution}">ФИНКИ</td>
+            <td th:text="${pe.ects}">180</td>
+            <td th:text="${pe.gpa}">8.50</td>
+        </tr>
+        </tbody>
+    </table>
+
+    <h2 th:text="#{my.mentor.heading}">Proposed mentor</h2>
+    <p th:if="${availableMentors.isEmpty()}" th:text="#{my.mentor.noneAccredited}">
+        No accredited mentors for this programme yet.</p>
+    <form th:unless="${availableMentors.isEmpty()}" method="post"
+          th:action="@{/my/applications/{id}/mentor(id=${app.id})}">
+        <label for="mentorId" th:text="#{my.mentor.choose}">Choose a mentor</label>
+        <select id="mentorId" name="mentorId" th:disabled="${app.status != 'DRAFT'}">
+            <option value="" th:text="#{my.mentor.none}">— none —</option>
+            <option th:each="m : ${availableMentors}" th:value="${m.mentorId}"
+                    th:selected="${m.mentorId == app.proposedMentorId}"
+                    th:text="${m.mentor.displayName()}">проф. д-р Име Презиме</option>
+        </select>
+        <p class="hint" th:text="#{my.mentor.hint}">Only mentors accredited for this programme can be proposed.</p>
+        <button th:if="${app.status == 'DRAFT'}" class="btn" type="submit"
+                th:text="#{my.mentor.save}">Save</button>
+    </form>
+
+    <h2 th:text="#{my.documents.heading}">Documents</h2>
+
+    <p th:if="${requiredDocuments.isEmpty()}" th:text="#{my.documents.noneRequired}">
+        This call requires no documents.</p>
+    <table th:unless="${requiredDocuments.isEmpty()}">
+        <thead>
+        <tr>
+            <th th:text="#{my.documents.type}">Document</th>
+            <th th:text="#{my.documents.status}">Status</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="r : ${requiredDocuments}">
+            <td>
+                <span th:text="#{'docType.' + ${r.documentTypeCode}}">CV</span>
+                <span th:if="${r.mandatory}" class="req">*</span>
+            </td>
+            <td>
+                <span th:if="${r.attached}" class="ok" th:text="#{my.documents.attached}">attached</span>
+                <span th:unless="${r.attached}" class="missing" th:text="#{my.documents.missing}">missing</span>
+            </td>
+        </tr>
+        </tbody>
+    </table>
+    <p class="hint" th:text="#{my.documents.legend}">* required for this call</p>
+
+    <h3 th:text="#{my.documents.uploaded}">Uploaded files</h3>
+    <p th:if="${documents.isEmpty()}" th:text="#{my.documents.noneUploaded}">Nothing uploaded yet.</p>
+    <table th:unless="${documents.isEmpty()}">
+        <tr th:each="d : ${documents}">
+            <td th:text="#{'docType.' + ${d.documentTypeCode}}">CV</td>
+            <td><a th:href="@{/my/documents/{id}(id=${d.id})}" th:text="${d.fileName}">cv.pdf</a></td>
+            <td th:text="${#numbers.formatInteger(d.sizeBytes / 1024, 1)} + ' KB'">12 KB</td>
+            <td th:if="${app.status == 'DRAFT'}">
+                <form method="post" class="inline-form"
+                      th:action="@{/my/applications/{id}/documents/{docId}/delete(id=${app.id},docId=${d.id})}">
+                    <button class="btn small danger" type="submit" th:text="#{admin.delete}">Delete</button>
+                </form>
+            </td>
+        </tr>
+    </table>
+
+    <div th:if="${app.status == 'DRAFT'}">
+        <h3 th:text="#{my.documents.uploadHeading}">Upload a document</h3>
+        <form method="post" enctype="multipart/form-data"
+              th:action="@{/my/applications/{id}/documents(id=${app.id})}">
+            <label for="documentTypeCode" th:text="#{my.documents.type}">Type</label>
+            <select id="documentTypeCode" name="documentTypeCode" required>
+                <option th:each="t : ${documentTypes}" th:value="${t.code}"
+                        th:text="#{'docType.' + ${t.code}}">CV</option>
+            </select>
+
+            <label for="file" th:text="#{my.documents.file}">File</label>
+            <input type="file" id="file" name="file" accept=".pdf,.jpg,.jpeg,.png" required>
+
+            <p class="hint" th:text="#{my.documents.formats}">Allowed: PDF, JPEG, PNG.</p>
+            <button class="btn" type="submit" th:text="#{my.documents.upload}">Upload</button>
+        </form>
+
+        <hr>
+        <h3 th:text="#{my.priorEducation.addHeading}">Add prior education</h3>
+        <form method="post" th:action="@{/my/applications/{id}/prior-education(id=${app.id})}">
+            <label for="kind" th:text="#{my.priorEducation.kind}">Kind</label>
+            <select id="kind" name="kind" required>
+                <option th:each="k : ${ {'FIRST_CYCLE','SECOND_CYCLE','INTEGRATED','OLD_SYSTEM_POSTGRADUATE','REGULATED_PROFESSION','SPECIALIST'} }"
+                        th:value="${k}" th:text="#{'studyKind.' + ${k}}">FIRST_CYCLE</option>
+            </select>
+
+            <label for="institution" th:text="#{my.priorEducation.institution}">Institution</label>
+            <input type="text" id="institution" name="institution" required>
+
+            <label for="programName" th:text="#{my.priorEducation.programName}">Programme</label>
+            <input type="text" id="programName" name="programName" required>
+
+            <label for="ects" th:text="#{my.priorEducation.ects}">ECTS</label>
+            <input type="text" id="ects" name="ects" required>
+
+            <label for="gpa" th:text="#{my.priorEducation.gpa}">GPA</label>
+            <input type="text" id="gpa" name="gpa" required>
+
+            <label for="completedOn" th:text="#{my.priorEducation.completedOn}">Completed on</label>
+            <input type="date" id="completedOn" name="completedOn" required>
+
+            <label class="checkbox">
+                <input type="checkbox" name="taughtInEnglish" value="true">
+                <span th:text="#{my.priorEducation.taughtInEnglish}">Taught in English</span>
+            </label>
+
+            <button class="btn" type="submit" th:text="#{my.priorEducation.add}">Add</button>
+        </form>
+
+        <hr>
+        <div class="actions">
+            <form method="post" th:action="@{/my/applications/{id}/submit(id=${app.id})}" class="inline-form">
+                <button class="btn" type="submit" th:text="#{my.application.submit}">Submit application</button>
+            </form>
+            <form method="post" th:action="@{/my/applications/{id}/delete(id=${app.id})}" class="inline-form"
+                  th:attr="onsubmit=|return confirm('#{my.application.confirmDelete}')|">
+                <button class="btn danger" type="submit" th:text="#{my.application.deleteDraft}">Delete draft</button>
+            </form>
+        </div>
+    </div>
+
+    <p><a th:href="@{/my/applications}" th:text="#{my.application.back}">Back</a></p>
+</main>
+</body>
+</html>

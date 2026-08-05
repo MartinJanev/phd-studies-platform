@@ -1,0 +1,351 @@
+# Step by step — from a fresh clone to your first merged slice
+
+**This is the "what do I type" file.** Follow it top to bottom the first time; after that
+you'll only need §7 onward.
+
+It is deliberately *not* a description of the project. For those, read:
+
+| You want | Read |
+|---|---|
+| What the project is, and where it stands | [`docs/notes/onboarding.md`](docs/notes/onboarding.md) |
+| **What you are building** — the five slices | [`docs/notes/work-split.md`](docs/notes/work-split.md) |
+| What is built vs. missing, per spec line | [`docs/notes/spec-coverage.md`](docs/notes/spec-coverage.md) |
+| The conventions and the decisions behind them | [`CLAUDE.md`](CLAUDE.md) |
+
+By the end of §6 you will have the app running with demo data and will have clicked
+through a complete candidate application. That takes about 30 minutes, most of it
+downloads.
+
+---
+
+## 1. Install the three things you need
+
+| | Why |
+|---|---|
+| **Java 17** — exactly 17 | The build refuses anything else |
+| **Docker Desktop** | The tests boot a real PostgreSQL 17; the app needs a database |
+| **Git** | — |
+
+Optional: `poppler` (`brew install poppler`, or `apt install poppler-utils`) — only if you
+want to read the PDFs in `docs/` yourself. They are the legal source of truth, and they are
+scanned text, so you need `pdftotext` to search them.
+
+Check what you have:
+
+```sh
+java -version      # want 17.x
+docker ps          # want a table, not "Cannot connect to the Docker daemon"
+```
+
+If `docker ps` errors, Docker Desktop isn't running. Start it and wait for the whale icon
+to settle before continuing — half the confusing failures below are just Docker not up yet.
+
+## 2. Clone it
+
+```sh
+git clone https://github.com/avonamolos/phd-admissions.git
+cd phd-admissions
+```
+
+## 3. Point the build at Java 17
+
+Your machine's default JDK is probably newer. This must be set in **every terminal** you
+build from, so consider putting it in your shell profile.
+
+```sh
+# macOS
+export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
+
+# Linux — adjust to your install, or use sdkman: sdk use java 17.0.x-tem
+export JAVA_HOME=/usr/lib/jvm/java-17-openjdk
+
+# Windows PowerShell
+$env:JAVA_HOME = "C:\Program Files\Eclipse Adoptium\jdk-17"
+```
+
+Verify it took:
+
+```sh
+./mvnw -version    # "Java version: 17.x" — on Windows use mvnw.cmd, or ./mvnw in Git Bash
+```
+
+You do **not** need to install Maven. The wrapper (`./mvnw`) is committed and downloads
+the right version itself, so the first command you run will be slow.
+
+## 4. Prove your setup works — the fast tests
+
+These are the pure eligibility rules (U1–U5). No Spring, no database, no Docker. They run
+in well under a second.
+
+```sh
+./mvnw -Dtest=EligibilityEvaluatorTest test
+```
+
+Green? Java is set up correctly. If not, it's almost always `JAVA_HOME` — go back to §3.
+
+## 5. Start a database
+
+The app's defaults in `src/main/resources/application.properties` expect a database called
+`phd`, user `phd`, password `phd`, on the standard port **5432**. This command creates
+exactly that, so you won't have to pass any overrides:
+
+```sh
+docker run -d --name phd-db \
+  -e POSTGRES_USER=phd -e POSTGRES_PASSWORD=phd -e POSTGRES_DB=phd \
+  -p 5432:5432 postgres:17-alpine
+```
+
+**If port 5432 is already taken** (you have another Postgres), map a different port and
+tell the app about it:
+
+```sh
+docker run -d --name phd-db \
+  -e POSTGRES_USER=phd -e POSTGRES_PASSWORD=phd -e POSTGRES_DB=phd \
+  -p 5544:5432 postgres:17-alpine
+
+# then add this to the run command in §6:
+#   -Dspring-boot.run.arguments="--spring.datasource.url=jdbc:postgresql://localhost:5544/phd"
+```
+
+Useful later:
+
+```sh
+docker start phd-db     # after a reboot — your data is still there
+docker rm -f phd-db     # throw the database away and start clean
+```
+
+## 6. Run the app
+
+```sh
+./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
+```
+
+The `dev` profile is what seeds the demo data — without it the database is empty, every
+screen is behind a login, and there are no accounts, so you cannot get in.
+
+Flyway builds the whole schema on startup (V1 through V14). Watch for
+`Successfully applied 13 migrations` the first time.
+
+Open **http://localhost:8080**.
+
+### The demo accounts
+
+Every one uses the password **`lozinka`**:
+
+| Username | Role | What they can do |
+|---|---|---|
+| `ana` | Кандидат | Apply, add prior education, upload documents, submit |
+| `sluzba` | Административна служба | (transitions exist; screens are Slice 2) |
+| `koordinator` | Координатор | Create and publish конкурси |
+| `sovet` | Совет на студиската програма | (transitions exist; screens are Slice 3) |
+| `strucen` | Стручен совет за докторски студии | (transitions exist; screens are Slice 4) |
+| `mentor` | Ментор | See proposed candidates, grant Art. 31 consent |
+| `admin` | Систем администратор | Switch into any role, force a status, edit/delete |
+
+`admin` is the one to use while developing: it can switch roles from the nav bar, so you
+don't have to log out and back in to see another actor's view.
+
+The interface is Macedonian by default. Add `?lang=en` to any URL for English, `?lang=mk`
+to switch back.
+
+### Click through this before writing any code
+
+**This is Slice 1, and it is the worked example you will copy.** Fifteen minutes here
+saves you an afternoon later.
+
+1. Log in as `ana`.
+2. **Мои пријави** → create a draft application. Pick a study programme.
+3. Add a **prior education** row — one per completed cycle. Note that the просек (GPA) is
+   per cycle, not one combined number. That is Art. 21 and it matters; see the glossary in
+   `CLAUDE.md`.
+4. **Propose a mentor.** Only mentors accredited for that конкурс appear.
+5. **Upload a document.** The checklist shows what this конкурс requires and what is still
+   missing.
+6. **Submit.** If a required document is missing, the submit is refused and the message
+   names which one — that refusal comes from the *database*, not from the form.
+7. Log out, log in as `mentor`, and grant consent for the candidate who just proposed you.
+
+Then read the code you just used, in this order — about 20 minutes:
+
+```
+src/main/java/mk/ukim/finki/phd/web/candidate/CandidateApplicationController.java
+src/main/java/mk/ukim/finki/phd/service/impl/CandidateApplicationServiceImpl.java
+src/main/resources/templates/candidate/application-detail.html
+```
+
+## 7. Run the whole test suite
+
+Now that Docker is up, run everything. This boots a throwaway PostgreSQL 17 via
+Testcontainers, applies every migration, and checks the JPA entities against the result.
+
+```sh
+./mvnw test
+```
+
+Expect a couple of minutes on the first run. **Do this before every push.**
+
+---
+
+# Building your slice
+
+## 8. Pick one
+
+Go to [`work-split.md`](docs/notes/work-split.md) §5 and claim a slice in the group chat.
+Slice 1 is done and is your reference. If you want the shortest path to something visible,
+[`spec-coverage.md`](docs/notes/spec-coverage.md) ends with a ranked list of what would help
+the demo most.
+
+## 9. Branch
+
+```sh
+git checkout main
+git pull
+git checkout -b feature/short-name
+```
+
+**Never commit to `main`.** One branch per task.
+
+## 10. Build it — the six files, in this order
+
+A slice is one feature cut through every layer. Work bottom-up; each step compiles before
+you start the next.
+
+| # | What | Where | Copy from |
+|---|---|---|---|
+| 1 | Entity | `model/Thing.java` | `model/ApplicationDocument.java` |
+| 2 | Repository | `repository/ThingRepository.java` | `repository/ApplicationDocumentRepository.java` |
+| 3 | Service interface | `service/ThingService.java` | `service/CandidateApplicationService.java` |
+| 4 | Implementation | `service/impl/ThingServiceImpl.java` | `service/impl/CandidateApplicationServiceImpl.java` |
+| 5 | Controller | `web/<area>/ThingController.java` | `web/candidate/CandidateApplicationController.java` |
+| 6 | Template | `templates/<area>/screen.html` | `templates/candidate/application-detail.html` |
+
+`work-split.md` §6 has the actual code for each of these six. Don't retype it from memory —
+copy the shape.
+
+**Own your folder.** Your controllers go in `web/<yourarea>/`, your templates in
+`templates/<yourarea>/`. The files everyone collides on are `fragments.html`, `app.css`,
+`messages*.properties` and `SecurityConfig.java` — keep edits there small and say so in the
+group chat.
+
+After each step:
+
+```sh
+./mvnw -q test-compile
+```
+
+If an entity disagrees with the database by so much as a column type, the app refuses to
+start. That is intentional — fix the entity, **never** edit an applied migration.
+
+### If you need a new table
+
+New schema goes in a **new** migration file — never edit one that has been applied, because
+Flyway checksums them and will refuse to start.
+
+```
+src/main/resources/db/migration/V15__what_it_does.sql
+```
+
+**The next free number is V15.** (V13 does not exist and never did — it was skipped while
+numbering. Nothing is missing.) **Claim your number in the group chat** before you write it,
+so two people don't both create a V15.
+
+Every migration cites the article of the Правилник it enforces, in a comment at the top.
+Copy that habit from any existing file.
+
+### Getting the state you need
+
+Blocked because the slice before yours isn't built? Don't wait. Log in as `admin`, use
+**force status** to push an application into the state you need, and carry on. Failing
+that, edit the row directly:
+
+```sh
+docker exec -it phd-db psql -U phd -d phd
+```
+
+## 11. Test it
+
+Two kinds, and you need both:
+
+```sh
+# the screen — fast, no database. Copy: src/test/java/.../web/StudyProgramControllerTest.java
+# the rules  — real Postgres.    Copy: src/test/java/.../service/CandidateApplicationServiceTest.java
+./mvnw test
+```
+
+**Test the rejections, not just the happy path.** An untested rejection path is a defect
+here — rejections are the thing that gets audited, and they are legal acts.
+
+## 12. Check yourself before you push
+
+- [ ] `./mvnw test` is green
+- [ ] No user-visible string is hardcoded — every one is a key present in **all three** of
+      `messages.properties`, `messages_en.properties`, `messages_mk.properties`
+- [ ] No status is changed with `save()` — every one goes through
+      `ApplicationTransitionService`
+- [ ] No role is hardcoded — it comes from `CurrentUser`. (The only two exceptions:
+      `CANDIDATE` acting on their own application, and `SYSTEM_ADMIN`. `work-split.md` §3
+      explains why this one matters more than it looks.)
+- [ ] No legal number is hardcoded — GPA 8.00/7.50, ECTS 300/360 and every deadline are
+      configured per Call or per StudyProgram
+- [ ] Nothing invented. If the Правилник was unclear, the question went into
+      `open-regulatory-questions.md` rather than into your code as a guess
+
+## 13. Open the PR
+
+```sh
+git push -u origin feature/short-name
+gh pr create --base main --fill      # or open it on github.com
+```
+
+**Review goes to @avonamolos — always.** `.github/CODEOWNERS` is `* @avonamolos`, so every
+PR requests her review automatically; you don't need to pick a reviewer, and no PR merges
+without her approval. If it's urgent, chase her in the group chat rather than merging around
+it.
+
+Keep it under ~30 changed files — bigger than that and it doesn't get read properly. Write
+commit messages that say *why*; the history is this project's memory.
+
+---
+
+## If you're using Claude Code
+
+`CLAUDE.md` loads automatically at the start of every session, so the conventions, glossary
+and decisions are already in context — don't paste them.
+
+What it does *not* know is which slice is yours. Open with something like:
+
+> Read `docs/notes/work-split.md` and `docs/notes/spec-coverage.md`. I'm building Slice 3
+> (academic review, `SP_COUNCIL`). Start with the review queue screen. Follow Slice 1 as
+> the pattern.
+
+Two things worth telling it explicitly, because they are the mistakes that cost the most to
+undo: **take the actor's role from `CurrentUser`, never hardcode it**, and **never change a
+status with `save()`**.
+
+---
+
+## When it goes wrong
+
+**`Could not find a valid Docker environment`** — usually not a Docker problem. If Docker
+Desktop *is* running, it's version skew between Docker Engine and Testcontainers; we pin
+`testcontainers.version` to 1.21.4 in `pom.xml` to fix it. If a future engine breaks it
+again, bump that property. See CLAUDE.md → Commands.
+
+**The app won't start: `Schema-validation: missing column ...`** — an entity and the schema
+disagree. Fix the **entity**. Do not edit the migration.
+
+**`Migration checksum mismatch`** — someone edited a migration that had already run. Restore
+the file to what it was and put the change in a new `V15__…` instead. To recover locally:
+`docker rm -f phd-db` and go back to §5.
+
+**Port 8080 already in use** — another copy of the app is still running.
+`./mvnw spring-boot:run -Dspring-boot.run.arguments="--server.port=8081"`.
+
+**A test that expects a failure passes, but for the wrong reason** — this has bitten us. If
+an assertion of rejection goes green, check *which* rejection you got. See `work-split.md`
+§7, which lists the four pitfalls that have already cost us time, including the
+`@Transactional` self-invocation one.
+
+**Your change to a service silently isn't in a transaction** — you probably called one
+public method of a service from another public method of the *same* service. Spring's proxy
+doesn't intercept that. Move the shared code into a `private` method.

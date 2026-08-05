@@ -1,0 +1,98 @@
+-- Constraint tests for V6__enrollment_and_contract.sql. Fresh DB, V1..V6 applied.
+-- Enrollment threads through three guards: V2 (edge+audit), V3 (final consent),
+-- V6 (fully-signed contract). The seed builds a FINAL_ACCEPTED application.
+
+CREATE OR REPLACE FUNCTION expect_reject(p_label text, p_sql text)
+RETURNS text LANGUAGE plpgsql AS $$
+BEGIN
+    BEGIN EXECUTE p_sql; EXCEPTION WHEN others THEN RETURN 'PASS   ' || p_label; END;
+    RETURN 'FAIL   ' || p_label || '   <-- ACCEPTED but must be REJECTED';
+END; $$;
+
+CREATE OR REPLACE FUNCTION expect_accept(p_label text, p_sql text)
+RETURNS text LANGUAGE plpgsql AS $$
+BEGIN
+    BEGIN EXECUTE p_sql; EXCEPTION WHEN others THEN
+        RETURN 'FAIL   ' || p_label || '   <-- REJECTED (' || SQLERRM || ')'; END;
+    RETURN 'PASS   ' || p_label;
+END; $$;
+
+-- ---------------------------------------------------------------- seed
+INSERT INTO study_program (id, code, name, name_en, duration_years, total_ects)
+VALUES (1, 'INF', 'Информатика', 'Informatics', 3, 180);
+INSERT INTO call (id, academic_year, name, name_en, status, published_on, teaching_starts_on,
+                  submission_deadline, preliminary_list_date, appeal_deadline, final_list_date, enrollment_deadline)
+VALUES (1, '2026/2027', 'Конкурс', 'Call', 'PUBLISHED', DATE '2026-03-01', DATE '2026-10-01',
+        TIMESTAMPTZ '2026-04-30 23:59+02', TIMESTAMPTZ '2026-05-15 12:00+02', TIMESTAMPTZ '2026-05-25 23:59+02',
+        TIMESTAMPTZ '2026-06-10 12:00+02', TIMESTAMPTZ '2026-09-15 23:59+02');
+INSERT INTO call_study_program (id, call_id, study_program_id, available_slots, tuition_amount,
+                                ects_min, ects_min_integrated, gpa_min, english_level_min)
+VALUES (1, 1, 1, 10, 60000, 300, 360, 8.00, 'B2');
+INSERT INTO mentor (id, first_name, last_name, email) VALUES (1,'Билјана','Тојтовска','b@finki.mk');
+SELECT setval(pg_get_serial_sequence('mentor','id'), 1);
+INSERT INTO call_study_program_mentor (call_study_program_id, mentor_id, slots) VALUES (1,1,5);
+INSERT INTO candidate (id, first_name, last_name, email, date_of_birth, citizenship, identity_document_type, identity_document_number)
+VALUES (1,'Ана','С','ana@e.mk',DATE '1998-04-12','MK','NATIONAL_ID','120'),
+       (2,'Бен','П','ben@e.mk',DATE '1997-01-01','MK','NATIONAL_ID','130');
+SELECT setval(pg_get_serial_sequence('candidate','id'), 2);
+-- app1: FINAL_ACCEPTED with mentor 1 (insert passes V3 capacity: mentor accredited, slots free)
+INSERT INTO application (id, candidate_id, call_study_program_id, application_code, status, submitted_at, proposed_mentor_id)
+VALUES (1, 1, 1, 'INF-0001', 'FINAL_ACCEPTED', TIMESTAMPTZ '2026-04-20 10:00+02', 1);
+-- app2: a plain DRAFT (for the "contract only for accepted" test)
+INSERT INTO application (id, candidate_id, call_study_program_id, status) VALUES (2, 2, 1, 'DRAFT');
+SELECT setval(pg_get_serial_sequence('application','id'), 2);
+-- final mentor consent for app1 (V3 gate for ENROLLED)
+INSERT INTO mentor_consent (application_id, mentor_id, stage, granted) VALUES (1, 1, 'FINAL', TRUE);
+
+\echo ''
+\echo '=================== a contract is only for an accepted application ==================='
+SELECT expect_reject('generate a contract for a DRAFT application rejected (Art 32)',
+  $$INSERT INTO study_contract (application_id, contract_number) VALUES (2, 'C-DRAFT')$$);
+SELECT expect_accept('generate a contract for the FINAL_ACCEPTED application accepted',
+  $$INSERT INTO study_contract (application_id, contract_number) VALUES (1, 'C-2026-0001')$$);
+SELECT expect_reject('a second contract for the same application rejected (1:1)',
+  $$INSERT INTO study_contract (application_id, contract_number) VALUES (1, 'C-2026-0002')$$);
+
+\echo ''
+\echo '=================== enrollment needs all three signatures (Art 32(2)) ==================='
+SET app.actor_role='CANDIDATE'; SET app.actor_user='ana';
+-- no signatures yet
+SELECT expect_reject('enrol with an unsigned contract rejected',
+  $$UPDATE application SET status='ENROLLED' WHERE id=1$$);
+-- student + head only (2 of 3)
+INSERT INTO study_contract_signature (study_contract_id, signatory_role, signed_by)
+  SELECT id, 'STUDENT', 'ana' FROM study_contract WHERE application_id=1;
+INSERT INTO study_contract_signature (study_contract_id, signatory_role, signed_by)
+  SELECT id, 'HEAD', 'rakovoditel' FROM study_contract WHERE application_id=1;
+SELECT expect_reject('enrol with only 2 of 3 signatures rejected',
+  $$UPDATE application SET status='ENROLLED' WHERE id=1$$);
+SELECT expect_reject('an unknown signatory role rejected',
+  $$INSERT INTO study_contract_signature (study_contract_id, signatory_role, signed_by)
+    SELECT id, 'RECTOR', 'x' FROM study_contract WHERE application_id=1$$);
+SELECT expect_reject('a duplicate signatory role rejected',
+  $$INSERT INTO study_contract_signature (study_contract_id, signatory_role, signed_by)
+    SELECT id, 'HEAD', 'again' FROM study_contract WHERE application_id=1$$);
+-- add the dean -> 3 of 3
+INSERT INTO study_contract_signature (study_contract_id, signatory_role, signed_by)
+  SELECT id, 'DEAN', 'dekan' FROM study_contract WHERE application_id=1;
+SELECT expect_accept('enrol with all three signatures succeeds',
+  $$UPDATE application SET status='ENROLLED' WHERE id=1$$);
+-- the enrollment was audited (V2)
+SELECT CASE WHEN EXISTS(SELECT 1 FROM application_status_change WHERE application_id=1 AND to_status='ENROLLED')
+            THEN 'PASS   enrollment audited' ELSE 'FAIL   enrollment not audited' END;
+
+\echo ''
+\echo '=================== the student dossier (студентско досие) ==================='
+SELECT expect_reject('open a dossier for a non-ENROLLED application rejected',
+  $$INSERT INTO doctoral_student (application_id, matriculation_number) VALUES (2, 'M-0002')$$);
+SELECT expect_accept('open the dossier for the ENROLLED application accepted',
+  $$INSERT INTO doctoral_student (application_id, matriculation_number) VALUES (1, 'M-2026-0001')$$);
+SELECT expect_reject('duplicate matriculation number rejected',
+  $$INSERT INTO doctoral_student (application_id, matriculation_number) VALUES (1, 'M-2026-0001')$$);
+SELECT expect_reject('duplicate dossier for the same application rejected (1:1)',
+  $$INSERT INTO doctoral_student (application_id, matriculation_number) VALUES (1, 'M-2026-9999')$$);
+
+\echo ''
+\echo '=================== the dossier links programme, mentor, конкурс (spec) ==================='
+SELECT matriculation_number, academic_status, study_program_name, mentor_id, academic_year
+FROM doctoral_student_full WHERE application_id = 1;

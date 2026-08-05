@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="mk">
+<head th:replace="~{fragments :: head}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container narrow">
+    <h1 th:text="#{register.heading}">Register</h1>
+    <p class="error" th:if="${errorKey}" th:text="#{${errorKey}}"></p>
+
+    <form method="post" th:action="@{/register}">
+        <label for="username" th:text="#{login.username}">Username</label>
+        <input type="text" id="username" name="username" required autofocus>
+
+        <label for="password" th:text="#{login.password}">Password</label>
+        <input type="password" id="password" name="password" required>
+
+        <label for="firstName" th:text="#{register.firstName}">First name</label>
+        <input type="text" id="firstName" name="firstName" required>
+
+        <label for="lastName" th:text="#{register.lastName}">Last name</label>
+        <input type="text" id="lastName" name="lastName" required>
+
+        <label for="email" th:text="#{register.email}">E-mail</label>
+        <input type="email" id="email" name="email" required>
+
+        <label for="phone" th:text="#{register.phone}">Phone</label>
+        <input type="text" id="phone" name="phone">
+
+        <label for="dateOfBirth" th:text="#{register.dateOfBirth}">Date of birth</label>
+        <input type="date" id="dateOfBirth" name="dateOfBirth" required>
+
+        <label for="citizenship" th:text="#{register.citizenship}">Citizenship</label>
+        <select id="citizenship" name="citizenship" required>
+            <option value="MK">Македонија (MK)</option>
+            <option value="AL">Albania (AL)</option>
+            <option value="RS">Srbija (RS)</option>
+            <option value="BG">България (BG)</option>
+            <option value="GR">Ελλάδα (GR)</option>
+            <option value="DE">Deutschland (DE)</option>
+            <option value="SE">Sverige (SE)</option>
+            <option value="US">United States (US)</option>
+        </select>
+
+        <label for="identityDocumentType" th:text="#{register.documentType}">Identity document</label>
+        <select id="identityDocumentType" name="identityDocumentType" required>
+            <option value="NATIONAL_ID" th:text="#{register.nationalId}">ЕМБГ</option>
+            <option value="PASSPORT" th:text="#{register.passport}">Passport</option>
+        </select>
+
+        <label for="identityDocumentNumber" th:text="#{register.documentNumber}">Document number</label>
+        <input type="text" id="identityDocumentNumber" name="identityDocumentNumber" required>
+
+        <p class="hint" th:text="#{register.hint}">Foreign nationals may enrol (Art. 24) — use a passport number.</p>
+        <button class="btn" type="submit" th:text="#{register.submit}">Register</button>
+    </form>
+
+    <p><a th:href="@{/login}" th:text="#{register.haveAccount}">Already have an account? Sign in</a></p>
+</main>
+</body>
+</html>

@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="mk">
+<head th:replace="~{fragments :: head}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container">
+    <h1 th:text="#{mentor.heading}">Candidates for supervision</h1>
+    <p class="lead" th:text="#{mentor.intro}">Candidates who proposed you as mentor.</p>
+
+    <p class="notice" th:if="${notice}" th:text="${notice}"></p>
+    <p class="error"  th:if="${error}"  th:text="${error}"></p>
+
+    <p class="notice" th:if="${notAMentor}" th:text="#{mentor.notAMentor}">
+        This account is not a mentor.</p>
+
+    <p th:if="${applications.isEmpty() and !notAMentor}" th:text="#{mentor.empty}">Nobody has proposed you yet.</p>
+
+    <table th:unless="${applications.isEmpty()}">
+        <thead>
+        <tr>
+            <th th:text="#{my.applications.code}">Code</th>
+            <th th:text="#{admin.candidate}">Candidate</th>
+            <th th:text="#{my.applications.status}">Status</th>
+            <th th:text="#{mentor.consent}">Consent</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="a : ${applications}">
+            <td th:text="${a.applicationCode} ?: '—'">INF-…</td>
+            <td th:text="|${a.candidate.firstName} ${a.candidate.lastName}|">Ана</td>
+            <td th:text="#{'status.' + ${a.status}}">SUBMITTED</td>
+            <td class="actions">
+                <form method="post" th:action="@{/mentor/candidates/{id}/consent(id=${a.id})}" class="inline-form">
+                    <select name="stage">
+                        <option value="INITIAL"  th:text="#{mentor.initial}">Initial</option>
+                        <option value="FINAL"    th:text="#{mentor.final}">Final</option>
+                    </select>
+                    <button class="btn small" name="granted" value="true"  type="submit" th:text="#{mentor.grant}">Grant</button>
+                    <button class="btn small danger" name="granted" value="false" type="submit" th:text="#{mentor.refuse}">Refuse</button>
+                </form>
+            </td>
+        </tr>
+        </tbody>
+    </table>
+
+    <h2 th:text="#{mentor.recorded}">Recorded consents</h2>
+    <p th:if="${consents.isEmpty()}" th:text="#{mentor.noConsents}">None yet.</p>
+    <table th:unless="${consents.isEmpty()}">
+        <tr th:each="c : ${consents}">
+            <td th:text="#{'mentor.' + ${c.stage}}">INITIAL</td>
+            <td th:text="${c.granted} ? #{mentor.granted} : #{mentor.refused}">granted</td>
+            <td th:text="${#temporals.format(c.decidedAt, 'dd.MM.yyyy')}">01.01.2026</td>
+        </tr>
+    </table>
+</main>
+</body>
+</html>

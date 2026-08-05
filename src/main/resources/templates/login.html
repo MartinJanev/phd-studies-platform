@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="mk">
+<head th:replace="~{fragments :: head}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container narrow">
+    <h1 th:text="#{login.heading}">Sign in</h1>
+
+    <p class="error" th:if="${param.error}" th:text="#{login.failed}">Bad credentials.</p>
+    <p class="notice" th:if="${registered}" th:text="#{register.done}">Registered.</p>
+    <p class="notice" th:if="${param.logout}" th:text="#{login.loggedOut}">Signed out.</p>
+
+    <form method="post" th:action="@{/login}">
+        <label for="username" th:text="#{login.username}">Username</label>
+        <input type="text" id="username" name="username" required autofocus>
+
+        <label for="password" th:text="#{login.password}">Password</label>
+        <input type="password" id="password" name="password" required>
+
+        <button class="btn" type="submit" th:text="#{login.submit}">Sign in</button>
+    </form>
+
+    <p><a th:href="@{/register}" th:text="#{login.register}">Register as a candidate</a></p>
+</main>
+</body>
+</html>

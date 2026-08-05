@@ -1,0 +1,124 @@
+package mk.ukim.finki.phd.service.impl;
+
+import mk.ukim.finki.phd.eligibility.ConditionOutcome;
+import mk.ukim.finki.phd.eligibility.ConditionResult;
+import mk.ukim.finki.phd.eligibility.EligibilityEvaluation;
+import mk.ukim.finki.phd.eligibility.EligibilityEvaluator;
+import mk.ukim.finki.phd.eligibility.EligibilityInputs;
+import mk.ukim.finki.phd.eligibility.EligibilityOutcome;
+import mk.ukim.finki.phd.eligibility.EnglishProofStatus;
+import mk.ukim.finki.phd.eligibility.HumanDecision;
+import mk.ukim.finki.phd.eligibility.PriorStudy;
+import mk.ukim.finki.phd.eligibility.ProgrammeThresholds;
+import mk.ukim.finki.phd.eligibility.StudyKind;
+import mk.ukim.finki.phd.model.Application;
+import mk.ukim.finki.phd.model.ApplicationConditionResult;
+import mk.ukim.finki.phd.model.CallStudyProgram;
+import mk.ukim.finki.phd.repository.ApplicationConditionResultRepository;
+import mk.ukim.finki.phd.repository.ApplicationRepository;
+import mk.ukim.finki.phd.repository.PriorEducationRepository;
+import mk.ukim.finki.phd.service.EligibilityService;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+
+@Service
+public class EligibilityServiceImpl implements EligibilityService {
+
+    private final ApplicationRepository applications;
+    private final PriorEducationRepository priorEducations;
+    private final ApplicationConditionResultRepository conditionResults;
+
+    // Stateless and Spring-free by design (CLAUDE.md keeps the rules pure).
+    private final EligibilityEvaluator evaluator = new EligibilityEvaluator();
+
+    public EligibilityServiceImpl(ApplicationRepository applications,
+                                  PriorEducationRepository priorEducations,
+                                  ApplicationConditionResultRepository conditionResults) {
+        this.applications = applications;
+        this.priorEducations = priorEducations;
+        this.conditionResults = conditionResults;
+    }
+
+    @Override
+    @Transactional
+    public EligibilityEvaluation evaluateAndRecord(
+            Long applicationId,
+            EnglishProofStatus externalEnglishProof,
+            HumanDecision appropriateness,
+            HumanDecision additionalConditions,
+            String evaluatedBy) {
+
+        Application application = applications.findById(applicationId)
+                .orElseThrow(() -> new IllegalArgumentException("no application " + applicationId));
+
+        EligibilityInputs inputs = new EligibilityInputs(
+                loadPriorStudies(applicationId),
+                thresholdsOf(application.getCallStudyProgram()),
+                externalEnglishProof, appropriateness, additionalConditions);
+
+        EligibilityEvaluation evaluation = evaluator.evaluate(inputs);
+
+        Instant now = Instant.now();
+        recordConditionResults(application, evaluation, evaluatedBy, now);
+        // Flush the per-condition rows first: the application-outcome trigger (V4) checks
+        // them, so they must be in the DB before the outcome update runs.
+        conditionResults.flush();
+
+        recordOverallOutcome(application, evaluation, evaluatedBy, now);
+        return evaluation;
+    }
+
+    private List<PriorStudy> loadPriorStudies(Long applicationId) {
+        return priorEducations.findByApplicationId(applicationId).stream()
+                .map(pe -> new PriorStudy(
+                        StudyKind.valueOf(pe.getKind()),
+                        pe.getEcts(),
+                        pe.getGpa(),
+                        Boolean.TRUE.equals(pe.getTaughtInEnglish())))
+                .toList();
+    }
+
+    private ProgrammeThresholds thresholdsOf(CallStudyProgram csp) {
+        return new ProgrammeThresholds(
+                csp.getEctsMin(),
+                csp.getEctsMinIntegrated(),
+                csp.getGpaMin(),
+                Optional.ofNullable(csp.getGpaMinException()),
+                csp.getEnglishLevelMin());
+    }
+
+    private void recordConditionResults(Application application, EligibilityEvaluation evaluation,
+                                        String evaluatedBy, Instant now) {
+        for (ConditionResult cr : evaluation.results()) {
+            String code = cr.condition().name();
+            ApplicationConditionResult row = conditionResults
+                    .findByApplicationIdAndConditionCode(application.getId(), code)
+                    .orElseGet(ApplicationConditionResult::new);
+
+            boolean pending = cr.outcome() == ConditionOutcome.PENDING;
+            row.setApplication(application);
+            row.setConditionCode(code);
+            row.setOutcome(cr.outcome().name());
+            row.setReasonCode(cr.reason() == null ? null : cr.reason().name());
+            row.setEvaluatedBy(pending ? null : evaluatedBy);
+            row.setEvaluatedAt(pending ? null : now);
+            conditionResults.save(row);
+        }
+    }
+
+    private void recordOverallOutcome(Application application, EligibilityEvaluation evaluation,
+                                      String evaluatedBy, Instant now) {
+        Optional<EligibilityOutcome> outcome = evaluation.outcome();
+        if (outcome.isEmpty()) {
+            return; // still undecided (a condition is PENDING) — leave the outcome unset
+        }
+        application.setEligibilityOutcome(outcome.get().name());
+        application.setEligibilityEvaluatedBy(evaluatedBy);
+        application.setEligibilityEvaluatedAt(now);
+        applications.save(application);
+    }
+}

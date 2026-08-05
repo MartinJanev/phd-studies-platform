@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="mk">
+<head th:replace="~{fragments :: head}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container">
+    <p class="notice" th:if="${notice}" th:text="${notice}"></p>
+    <p class="error"  th:if="${error}"  th:text="${error}"></p>
+
+    <h1 th:text="${call.name}">Конкурс</h1>
+    <p class="lead">
+        <span th:text="${call.academicYear}">2026/2027</span> ·
+        <strong th:text="#{'callStatus.' + ${call.status}}">DRAFT</strong>
+    </p>
+
+    <form th:if="${call.status == 'DRAFT'}" method="post" th:action="@{/calls/{id}/publish(id=${call.id})}">
+        <button class="btn" type="submit" th:text="#{calls.publish}">Publish</button>
+    </form>
+
+    <h2 th:text="#{calls.programmes}">Study programmes</h2>
+    <p th:if="${programmes.isEmpty()}" th:text="#{calls.noProgrammes}">None added.</p>
+    <table th:unless="${programmes.isEmpty()}">
+        <thead>
+        <tr>
+            <th th:text="#{my.applications.programme}">Programme</th>
+            <th th:text="#{calls.slots}">Places</th>
+            <th th:text="#{calls.gpaMin}">Min GPA</th>
+            <th th:text="#{calls.gpaException}">Exception</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="p : ${programmes}">
+            <td th:text="${p.studyProgram.name}">Информатика</td>
+            <td th:text="${p.availableSlots}">10</td>
+            <td th:text="${p.gpaMin}">8.00</td>
+            <td th:text="${p.gpaMinException} ?: '—'">7.50</td>
+        </tr>
+        </tbody>
+    </table>
+
+    <h3 th:text="#{calls.addProgramme}">Add a study programme</h3>
+    <form method="post" th:action="@{/calls/{id}/programmes(id=${call.id})}">
+        <label for="studyProgramId" th:text="#{my.applications.programme}">Programme</label>
+        <select id="studyProgramId" name="studyProgramId" required>
+            <option th:each="sp : ${allStudyPrograms}" th:value="${sp.id}" th:text="${sp.name}">INF</option>
+        </select>
+
+        <label for="availableSlots" th:text="#{calls.slots}">Free places</label>
+        <input type="number" id="availableSlots" name="availableSlots" min="1" value="10" required>
+
+        <label for="tuitionAmount" th:text="#{calls.tuition}">Tuition</label>
+        <input type="text" id="tuitionAmount" name="tuitionAmount" value="60000" required>
+
+        <label for="ectsMin" th:text="#{calls.ectsMin}">Min ECTS (cycles I+II)</label>
+        <input type="text" id="ectsMin" name="ectsMin" value="300" required>
+
+        <label for="ectsMinIntegrated" th:text="#{calls.ectsMinIntegrated}">Min ECTS (integrated)</label>
+        <input type="text" id="ectsMinIntegrated" name="ectsMinIntegrated" value="360" required>
+
+        <label for="gpaMin" th:text="#{calls.gpaMin}">Min GPA</label>
+        <input type="text" id="gpaMin" name="gpaMin" value="8.00" required>
+
+        <label for="gpaMinException" th:text="#{calls.gpaException}">Exception floor (blank = none)</label>
+        <input type="text" id="gpaMinException" name="gpaMinException" placeholder="7.50">
+
+        <p class="hint" th:text="#{calls.thresholdHint}">Thresholds are per programme (Art. 23(2)); leave the exception blank if this programme grants none.</p>
+        <button class="btn" type="submit" th:text="#{calls.add}">Add</button>
+    </form>
+
+    <p><a th:href="@{/calls}" th:text="#{calls.back}">Back</a></p>
+</main>
+</body>
+</html>

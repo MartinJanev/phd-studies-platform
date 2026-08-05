@@ -1,0 +1,61 @@
+package mk.ukim.finki.phd.config;
+
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.SecurityFilterChain;
+
+/**
+ * Form-login security.
+ *
+ * <p>The URL rules below are a COARSE OUTER GATE only. They cannot express "this role may
+ * make this transition from this state" — that is enforced in the domain and, ultimately,
+ * by the database guard (V2). CLAUDE.md records this explicitly: URL-level roles are not
+ * sufficient for our per-transition authorization requirement, so never treat a passing
+ * URL rule as proof that an action is allowed.
+ *
+ * <p>Local authentication against {@code app_user}. FINKI's CAS can replace the
+ * authentication mechanism later without touching the screens or the role vocabulary.
+ */
+@Configuration
+@EnableWebSecurity
+public class SecurityConfig {
+
+    @Bean
+    public PasswordEncoder passwordEncoder() {
+        return new BCryptPasswordEncoder();
+    }
+
+    @Bean
+    public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+        http
+            .authorizeHttpRequests(auth -> auth
+                .requestMatchers("/", "/login", "/register", "/css/**", "/js/**", "/images/**").permitAll()
+                .requestMatchers("/study-programs").permitAll()
+                // Candidate portal
+                .requestMatchers("/my/**").hasRole("CANDIDATE")
+                // Staff areas — coarse; the real check happens per transition
+                .requestMatchers("/review/**").hasAnyRole("ADMIN_OFFICE", "COORDINATOR", "SP_COUNCIL")
+                .requestMatchers("/council/**").hasAnyRole("COORDINATOR", "SP_COUNCIL")
+                // Управување со конкурс. The spec is ambiguous about the owner: the use-case
+                // list gives it to the COORDINATOR, workflow Фаза 1 to the СОВЕТ. Both are
+                // allowed until the professor settles it.
+                .requestMatchers("/calls/**").hasAnyRole("COORDINATOR", "SP_COUNCIL")
+                .requestMatchers("/mentor/**").hasRole("MENTOR")
+                .requestMatchers("/board/**").hasRole("DOCTORAL_BOARD")
+                // Administration/demo tooling
+                .requestMatchers("/admin/**", "/switch-role").hasRole("SYSTEM_ADMIN")
+                .anyRequest().authenticated())
+            .formLogin(form -> form
+                .loginPage("/login")
+                .defaultSuccessUrl("/", true)
+                .permitAll())
+            .logout(logout -> logout
+                .logoutSuccessUrl("/")
+                .permitAll());
+        return http.build();
+    }
+}
