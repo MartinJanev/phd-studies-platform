@@ -127,3 +127,7 @@ h2, h3 { color: var(--brand); }
 .nav .roleswitch select { padding: 0.2rem 0.4rem; font-size: 0.85rem; border-radius: 5px; border: 1px solid rgba(255,255,255,0.35); background: rgba(255,255,255,0.15); color: #fff; }
 .nav .roleswitch select option { color: #1f2933; }
 .hint { color: var(--muted); font-size: 0.9rem; margin-top: 1.5rem; }
+.ok { color: #14532d; font-weight: 500; }
+.missing { color: #b00020; font-weight: 500; }
+.req { color: #b00020; }
+form input[type=file] { margin-top: 0.35rem; }

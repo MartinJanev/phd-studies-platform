@@ -1,10 +1,15 @@
 package mk.ukim.finki.phd.web.candidate;
 
 import mk.ukim.finki.phd.repository.CallStudyProgramRepository;
+import mk.ukim.finki.phd.repository.DocumentTypeRepository;
 import mk.ukim.finki.phd.service.CandidateApplicationService;
 import mk.ukim.finki.phd.service.CurrentUser;
 import mk.ukim.finki.phd.service.DuplicateApplicationException;
 import mk.ukim.finki.phd.workflow.TransitionNotAllowedException;
+import org.springframework.core.io.InputStreamResource;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -12,6 +17,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 import java.math.BigDecimal;
@@ -27,13 +33,16 @@ public class CandidateApplicationController {
 
     private final CandidateApplicationService service;
     private final CallStudyProgramRepository callStudyPrograms;
+    private final DocumentTypeRepository documentTypes;
     private final CurrentUser currentUser;
 
     public CandidateApplicationController(CandidateApplicationService service,
                                           CallStudyProgramRepository callStudyPrograms,
+                                          DocumentTypeRepository documentTypes,
                                           CurrentUser currentUser) {
         this.service = service;
         this.callStudyPrograms = callStudyPrograms;
+        this.documentTypes = documentTypes;
         this.currentUser = currentUser;
     }
 
@@ -64,7 +73,65 @@ public class CandidateApplicationController {
         // (the servlet context), which silently shadows a model attribute of that name.
         model.addAttribute("app", service.myApplication(id, username));
         model.addAttribute("priorEducation", service.priorEducation(id, username));
+        model.addAttribute("documents", service.documents(id, username));
+        model.addAttribute("requiredDocuments", service.requiredDocuments(id, username));
+        model.addAttribute("documentTypes", documentTypes.findAll());
         return "candidate/application-detail";
+    }
+
+    @PostMapping("/applications/{id}/delete")
+    public String deleteDraft(@PathVariable Long id, RedirectAttributes redirect) {
+        try {
+            service.deleteDraft(id, currentUser.requireUsername());
+            redirect.addFlashAttribute("notice", "Нацртот е избришан.");
+            return "redirect:/my/applications";
+        } catch (RuntimeException e) {
+            redirect.addFlashAttribute("error", rootMessage(e));
+            return "redirect:/my/applications/" + id;
+        }
+    }
+
+    @PostMapping("/applications/{id}/documents")
+    public String upload(@PathVariable Long id,
+                         @RequestParam String documentTypeCode,
+                         @RequestParam MultipartFile file,
+                         RedirectAttributes redirect) {
+        try {
+            service.uploadDocument(id, currentUser.requireUsername(), documentTypeCode, file);
+            redirect.addFlashAttribute("notice", "Документот е прикачен.");
+        } catch (RuntimeException e) {
+            // A disallowed format is refused by the database (FK to allowed_document_format).
+            redirect.addFlashAttribute("error", rootMessage(e));
+        }
+        return "redirect:/my/applications/" + id;
+    }
+
+    @PostMapping("/applications/{id}/documents/{docId}/delete")
+    public String deleteDocument(@PathVariable Long id, @PathVariable Long docId,
+                                 RedirectAttributes redirect) {
+        try {
+            service.deleteDocument(docId, currentUser.requireUsername());
+            redirect.addFlashAttribute("notice", "Документот е избришан.");
+        } catch (RuntimeException e) {
+            redirect.addFlashAttribute("error", rootMessage(e));
+        }
+        return "redirect:/my/applications/" + id;
+    }
+
+    @GetMapping("/documents/{docId}")
+    public ResponseEntity<InputStreamResource> download(@PathVariable Long docId) {
+        var doc = service.download(docId, currentUser.requireUsername());
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        "attachment; filename=\"" + doc.fileName() + "\"")
+                .contentType(MediaType.parseMediaType(doc.contentType()))
+                .body(new InputStreamResource(doc.content()));
+    }
+
+    private static String rootMessage(Throwable t) {
+        Throwable root = t;
+        while (root.getCause() != null && root.getCause() != root) root = root.getCause();
+        return root.getMessage() == null ? t.toString() : root.getMessage().strip();
     }
 
     @PostMapping("/applications/{id}/prior-education")

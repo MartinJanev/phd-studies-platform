@@ -1,7 +1,9 @@
 package mk.ukim.finki.phd.service;
 
 import mk.ukim.finki.phd.model.Application;
+import mk.ukim.finki.phd.model.ApplicationDocument;
 import mk.ukim.finki.phd.model.PriorEducation;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
@@ -30,4 +32,34 @@ public interface CandidateApplicationService {
      * window, the document checklist and code immutability.
      */
     void submit(Long applicationId, String username);
+
+    /**
+     * Discard a draft. Only while it is still a DRAFT: once submitted it has a шифра/код
+     * and is part of the конкурс, so a candidate may withdraw it but not erase it.
+     */
+    void deleteDraft(Long applicationId, String username);
+
+    // ---- documents (Art. 25) ----------------------------------------------
+
+    /** Documents attached to this application. */
+    List<ApplicationDocument> documents(Long applicationId, String username);
+
+    /**
+     * What this конкурс requires, and whether each is attached — the checklist the
+     * candidate sees, and the same rule the database enforces at submission.
+     */
+    List<RequiredDocumentStatus> requiredDocuments(Long applicationId, String username);
+
+    void uploadDocument(Long applicationId, String username, String documentTypeCode, MultipartFile file);
+
+    void deleteDocument(Long documentId, String username);
+
+    /** Open a document for download, checking it belongs to this candidate. */
+    Download download(Long documentId, String username);
+
+    /** One row of the checklist. */
+    record RequiredDocumentStatus(String documentTypeCode, boolean mandatory, boolean attached) {}
+
+    /** A document ready to stream back to the browser. */
+    record Download(String fileName, String contentType, java.io.InputStream content) {}
 }

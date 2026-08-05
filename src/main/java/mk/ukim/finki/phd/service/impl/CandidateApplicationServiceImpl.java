@@ -2,20 +2,25 @@ package mk.ukim.finki.phd.service.impl;
 
 import mk.ukim.finki.phd.model.AppUser;
 import mk.ukim.finki.phd.model.Application;
+import mk.ukim.finki.phd.model.ApplicationDocument;
 import mk.ukim.finki.phd.model.CallStudyProgram;
 import mk.ukim.finki.phd.model.PriorEducation;
 import mk.ukim.finki.phd.repository.AppUserRepository;
+import mk.ukim.finki.phd.repository.ApplicationDocumentRepository;
 import mk.ukim.finki.phd.repository.ApplicationRepository;
 import mk.ukim.finki.phd.repository.CallStudyProgramRepository;
+import mk.ukim.finki.phd.repository.CallStudyProgramRequiredDocumentRepository;
 import mk.ukim.finki.phd.repository.PriorEducationRepository;
 import mk.ukim.finki.phd.service.ApplicationTransitionService;
 import mk.ukim.finki.phd.service.CandidateApplicationService;
+import mk.ukim.finki.phd.service.DocumentStorage;
 import mk.ukim.finki.phd.service.DuplicateApplicationException;
 import mk.ukim.finki.phd.workflow.ActorRole;
 import mk.ukim.finki.phd.workflow.ApplicationStatus;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.math.BigDecimal;
 import java.security.SecureRandom;
@@ -35,17 +40,26 @@ public class CandidateApplicationServiceImpl implements CandidateApplicationServ
     private final CallStudyProgramRepository callStudyPrograms;
     private final AppUserRepository users;
     private final ApplicationTransitionService transitions;
+    private final ApplicationDocumentRepository documents;
+    private final CallStudyProgramRequiredDocumentRepository requiredDocuments;
+    private final DocumentStorage storage;
 
     public CandidateApplicationServiceImpl(ApplicationRepository applications,
                                            PriorEducationRepository priorEducations,
                                            CallStudyProgramRepository callStudyPrograms,
                                            AppUserRepository users,
-                                           ApplicationTransitionService transitions) {
+                                           ApplicationTransitionService transitions,
+                                           ApplicationDocumentRepository documents,
+                                           CallStudyProgramRequiredDocumentRepository requiredDocuments,
+                                           DocumentStorage storage) {
         this.applications = applications;
         this.priorEducations = priorEducations;
         this.callStudyPrograms = callStudyPrograms;
         this.users = users;
         this.transitions = transitions;
+        this.documents = documents;
+        this.requiredDocuments = requiredDocuments;
+        this.storage = storage;
     }
 
     @Override
@@ -127,6 +141,97 @@ public class CandidateApplicationServiceImpl implements CandidateApplicationServ
         a.setSubmittedAt(Instant.now());
 
         transitions.transition(applicationId, ApplicationStatus.SUBMITTED, ActorRole.CANDIDATE, username);
+    }
+
+    @Override
+    @Transactional
+    public void deleteDraft(Long applicationId, String username) {
+        Application a = requireOwned(applicationId, username);
+        requireDraft(a);
+
+        // Remove the stored files too — the metadata rows go by ON DELETE CASCADE, but
+        // the bytes live outside the database and would otherwise be orphaned.
+        documents.findByApplicationIdOrderByUploadedAtDesc(applicationId)
+                .forEach(d -> storage.delete(d.getStorageRef()));
+
+        applications.delete(a);
+    }
+
+    // ---- documents (Art. 25) ----------------------------------------------
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ApplicationDocument> documents(Long applicationId, String username) {
+        requireOwned(applicationId, username);
+        return documents.findByApplicationIdOrderByUploadedAtDesc(applicationId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<RequiredDocumentStatus> requiredDocuments(Long applicationId, String username) {
+        Application a = requireOwned(applicationId, username);
+        var attached = documents.findByApplicationIdOrderByUploadedAtDesc(applicationId).stream()
+                .map(ApplicationDocument::getDocumentTypeCode)
+                .collect(java.util.stream.Collectors.toSet());
+        return requiredDocuments.findByCallStudyProgramId(a.getCallStudyProgram().getId()).stream()
+                .map(rd -> new RequiredDocumentStatus(
+                        rd.getDocumentTypeCode(),
+                        Boolean.TRUE.equals(rd.getMandatory()),
+                        attached.contains(rd.getDocumentTypeCode())))
+                .toList();
+    }
+
+    @Override
+    @Transactional
+    public void uploadDocument(Long applicationId, String username, String documentTypeCode, MultipartFile file) {
+        Application a = requireOwned(applicationId, username);
+        requireDraft(a);
+        if (file == null || file.isEmpty()) {
+            throw new IllegalArgumentException("no file was chosen");
+        }
+
+        ApplicationDocument doc = new ApplicationDocument();
+        doc.setApplication(a);
+        doc.setDocumentTypeCode(documentTypeCode);
+        doc.setFileName(file.getOriginalFilename() == null ? "document" : file.getOriginalFilename());
+        // FK to allowed_document_format: the database refuses a disallowed type, so the
+        // "дозволен формат" rule holds even if the form is bypassed.
+        doc.setContentType(file.getContentType());
+        doc.setSizeBytes(file.getSize());
+
+        String ref = storage.store(file);
+        doc.setStorageRef(ref);
+        try {
+            documents.saveAndFlush(doc);
+        } catch (RuntimeException e) {
+            // The bytes are written before the row is validated, so a rejected upload —
+            // a disallowed format, say — would otherwise leave the file behind. The
+            // transaction rolls the row back; this rolls the file back too.
+            storage.delete(ref);
+            throw e;
+        }
+    }
+
+    @Override
+    @Transactional
+    public void deleteDocument(Long documentId, String username) {
+        ApplicationDocument doc = documents.findById(documentId)
+                .orElseThrow(() -> new IllegalArgumentException("no document " + documentId));
+        Application a = requireOwned(doc.getApplication().getId(), username);
+        requireDraft(a);
+        String ref = doc.getStorageRef();
+        documents.delete(doc);
+        storage.delete(ref);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Download download(Long documentId, String username) {
+        ApplicationDocument doc = documents.findById(documentId)
+                .orElseThrow(() -> new IllegalArgumentException("no document " + documentId));
+        // Ownership check: a candidate may only download their own documents.
+        requireOwned(doc.getApplication().getId(), username);
+        return new Download(doc.getFileName(), doc.getContentType(), storage.read(doc.getStorageRef()));
     }
 
     // ---- helpers ----------------------------------------------------------

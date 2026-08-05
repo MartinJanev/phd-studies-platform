@@ -3,6 +3,7 @@ package mk.ukim.finki.phd.config;
 import mk.ukim.finki.phd.model.AppUser;
 import mk.ukim.finki.phd.model.Call;
 import mk.ukim.finki.phd.model.CallStudyProgram;
+import mk.ukim.finki.phd.model.CallStudyProgramRequiredDocument;
 import mk.ukim.finki.phd.model.Candidate;
 import mk.ukim.finki.phd.model.Mentor;
 import mk.ukim.finki.phd.model.StudyProgram;
@@ -44,17 +45,20 @@ public class DevDataSeeder implements CommandLineRunner {
     private final CandidateRepository candidates;
     private final AppUserRepository users;
     private final MentorRepository mentors;
+    private final mk.ukim.finki.phd.repository.CallStudyProgramRequiredDocumentRepository requiredDocuments;
     private final PasswordEncoder encoder;
 
     public DevDataSeeder(StudyProgramRepository studyPrograms, CallRepository calls,
                          CallStudyProgramRepository callStudyPrograms, CandidateRepository candidates,
-                         AppUserRepository users, MentorRepository mentors, PasswordEncoder encoder) {
+                         AppUserRepository users, MentorRepository mentors, PasswordEncoder encoder,
+                         mk.ukim.finki.phd.repository.CallStudyProgramRequiredDocumentRepository requiredDocuments) {
         this.studyPrograms = studyPrograms;
         this.calls = calls;
         this.callStudyPrograms = callStudyPrograms;
         this.candidates = candidates;
         this.users = users;
         this.mentors = mentors;
+        this.requiredDocuments = requiredDocuments;
         this.encoder = encoder;
     }
 
@@ -84,8 +88,13 @@ public class DevDataSeeder implements CommandLineRunner {
         call = calls.save(call);
 
         // INF grants the Art. 21 exception; KNI does not — so both paths are demoable.
-        callStudyProgram(call, inf, 10, new BigDecimal("7.50"));
-        callStudyProgram(call, kni, 15, null);
+        CallStudyProgram infCsp = callStudyProgram(call, inf, 10, new BigDecimal("7.50"));
+        CallStudyProgram kniCsp = callStudyProgram(call, kni, 15, null);
+
+        // The specification's minimal required-document list (Art. 25). Only a couple are
+        // mandatory in the demo, so submitting is quick but the checklist is real.
+        requiredDocuments(infCsp);
+        requiredDocuments(kniCsp);
 
         Candidate ana = new Candidate();
         ana.setFirstName("Ана");
@@ -139,7 +148,24 @@ public class DevDataSeeder implements CommandLineRunner {
         return studyPrograms.save(sp);
     }
 
-    private void callStudyProgram(Call call, StudyProgram sp, int slots, BigDecimal gpaException) {
+    /** The minimal list from the specification; two mandatory so the demo stays quick. */
+    private void requiredDocuments(CallStudyProgram csp) {
+        required(csp, "APPLICATION_FORM", true);
+        required(csp, "CV", true);
+        required(csp, "DIPLOMA", false);
+        required(csp, "TRANSCRIPT", false);
+        required(csp, "ENGLISH_PROOF", false);
+    }
+
+    private void required(CallStudyProgram csp, String documentTypeCode, boolean mandatory) {
+        CallStudyProgramRequiredDocument rd = new CallStudyProgramRequiredDocument();
+        rd.setCallStudyProgramId(csp.getId());
+        rd.setDocumentTypeCode(documentTypeCode);
+        rd.setMandatory(mandatory);
+        requiredDocuments.save(rd);
+    }
+
+    private CallStudyProgram callStudyProgram(Call call, StudyProgram sp, int slots, BigDecimal gpaException) {
         CallStudyProgram csp = new CallStudyProgram();
         csp.setCall(call);
         csp.setStudyProgram(sp);
@@ -151,7 +177,7 @@ public class DevDataSeeder implements CommandLineRunner {
         csp.setGpaMin(new BigDecimal("8.00"));
         csp.setGpaMinException(gpaException);
         csp.setEnglishLevelMin("B2");
-        callStudyPrograms.save(csp);
+        return callStudyPrograms.save(csp);
     }
 
     private void mentorUser(String username, Mentor mentor) {
