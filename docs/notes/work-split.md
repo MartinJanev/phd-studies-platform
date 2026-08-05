@@ -78,6 +78,8 @@ folder**. That is the whole reason we can work in parallel.
 - **Never change an application's status with `save()`.** Always
   `ApplicationTransitionService`. The database will reject anything else anyway, and the
   service writes the audit row for you.
+- **Never hardcode a role. Take it from `CurrentUser`.** This one matters more than it
+  looks — read the box below.
 - **Never invent a rule.** If the Правилник is unclear, add the question to
   `open-regulatory-questions.md` and ask the professor. Do not guess — these are legal acts.
 
@@ -87,6 +89,50 @@ folder**. That is the whole reason we can work in parallel.
   start.
 - **Claim your number in the group chat** before you write it, so two people don't both
   create `V10`.
+
+### ⚠️ The rule that keeps us un-stuck: never hardcode a role
+
+```java
+// ✅ DO THIS — adapts automatically if we change who is responsible
+transitions.transition(id, ApplicationStatus.ELIGIBLE,
+                       currentUser.role().orElseThrow(),
+                       currentUser.requireUsername());
+
+// ❌ NOT THIS — freezes the decision into your code
+transitions.transition(id, ApplicationStatus.ELIGIBLE, ActorRole.SP_COUNCIL, user);
+```
+
+**Why.** The professor's document is genuinely contradictory about who performs the
+academic review. The validation section gives *соодветност, просек, дополнителни
+критериуми* to the **КООРДИНАТОР**; the use-case list gives *академска проверка, оцена на
+исполнетост на услови, рангирање* to the **СОВЕТ**; and the workflow (Фаза 3) says
+*"Совет/комисија"* and never mentions the coordinator at all. The same ambiguity applies
+to who creates a конкурс.
+
+So **both roles are currently permitted**, and the question is left open on purpose.
+
+If you take the role from `CurrentUser`, settling it later costs:
+- one migration deleting rows from `allowed_transition`, and
+- one line in `SecurityConfig`.
+
+If you hardcode it, settling it costs **an edit everywhere you hardcoded it** — across
+several slices, done by several people, found by grep and hope.
+
+**How it will actually be settled:** every transition records the role that performed it,
+so after real use we can just look:
+
+```sql
+SELECT actor_role, to_status, count(*)
+  FROM application_status_change GROUP BY 1, 2;
+```
+
+That answers "who really does this" from evidence rather than from re-reading an ambiguous
+document. Your job is only to make sure that answer stays cheap to act on.
+
+**The two exceptions**, where the role is not ambiguous and hardcoding is fine: a candidate
+acting on their own application (`ActorRole.CANDIDATE`), and the administrative override
+(`ActorRole.SYSTEM_ADMIN`). Everything else comes from `CurrentUser`.
+
 
 ---
 
