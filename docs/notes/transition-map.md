@@ -17,6 +17,10 @@ never a logic rewrite. Verified: 13/13 SQL assertions in
   from ENROLLED. Reverse: add/remove generated rows.
 - **D4 — legal acts are SP_COUNCIL**, Coordinator stays operational (Art. 23(1)).
   Reverse: change `actor_role` on the affected rows.
+  ⚠️ **Already partly reversed.** `V12__coordinator_academic_review.sql` also granted the
+  academic-review transitions to `COORDINATOR`, so both roles now hold them. That was not a
+  correction of D4 but an acknowledgement that the spec never settled the question — the
+  reversal cost predicted here (rows in `allowed_transition`) is exactly what it cost.
 - **D5 — ELIGIBLE_WITH_EXCEPTION stays an outcome, not a status** — lands on the
   eligibility table in V4, no V2 state.
 - **D6 — actor reaches the trigger** via `SET LOCAL app.actor_role` / `app.actor_user`;
@@ -32,7 +36,10 @@ This is the map reviewed before writing the V2 DDL. Sources: CLAUDE.md (status m
 actors), the professor's spec (workflow phases + per-actor use cases), and the Правилник
 articles cited per row.
 
-## What V2 will build once this is agreed
+## What V2 built
+
+*(Written before V2 existed, in the future tense. It has since been built exactly as
+described, and V10 and V12 have added rows to `allowed_transition` since.)*
 
 Three tables + one trigger, so the state machine is enforced by the **database**, not
 just the service (the argument in `guard-bypass-in-magisterski.md`):
@@ -64,8 +71,21 @@ Terminal (no outgoing edge except none): **ENROLLED, FINAL_REJECTED, WITHDRAWN**
 | `SP_COUNCIL` | Совет на студиска програма | the legal acts: eligibility, ranking, preliminary list, appeal decision (Art 23(1), 27(2), 28) |
 | `DOCTORAL_BOARD` | Стручен совет за докторски студии | determines the final list (Art 29(2)) |
 
-`Mentor`, `SystemAdministrator`, `WebsiteAdministrator` do not drive status transitions
-(mentor consent is its own thing, lands in V3; the admins are infra).
+> ⚠️ **Two rows above have since been widened — this table is the original D4 reading.**
+>
+> - **`COORDINATOR` is no longer operational-only.** `V12__coordinator_academic_review.sql`
+>   grants it the academic-review transitions **as well as** `SP_COUNCIL`, because the
+>   professor's spec contradicts itself about who performs them. Both are permitted on
+>   purpose — see CLAUDE.md, *Deliberate ambiguities*. D4 below is therefore no longer
+>   applied as written.
+> - **`SYSTEM_ADMIN` does drive transitions.** `V10__admin_tools.sql` added it as an
+>   unrestricted role that may perform **any** transition, including moves backwards that no
+>   regulation provides for. It exists for demos and for unblocking development, and it is
+>   audited exactly like every other role.
+
+`Mentor` and `WebsiteAdministrator` still drive no status transition — mentor consent is
+recorded on `mentor_consent` (V3) and gates the council's and board's moves rather than
+being a move itself, and the website administrator is not implemented at all.
 
 ## The transition map
 

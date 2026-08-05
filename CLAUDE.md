@@ -15,6 +15,58 @@ Reference implementations (read-only, for conventions — do not copy blindly):
 different rules (mentor capacity, Стручен совет за докторски студии, anonymized
 lists). Reuse the *conventions and the shared model*; re-derive the *domain*.
 
+## Read these before starting work
+
+This file is conventions and decisions — it deliberately does **not** track project state,
+because state goes stale and decisions don't. It is therefore **not enough on its own.**
+
+**At the start of a session, actually read these three.** They are what turn "I know the
+conventions" into "I understand this project":
+
+1. **`docs/notes/onboarding.md`** — what the project is and the shape it's in. Read first;
+   it's short.
+2. **`docs/notes/work-split.md`** — the five vertical slices, and §10 at the end is a full
+   inventory: what each slice *is*, every entity still to write, every screen, how big it
+   is, and how the slices hand work to each other. This is the most useful single file in
+   the repo for planning work.
+3. **`STEP-BY-STEP.md`** — the commands, clone to running app, plus the demo accounts and
+   the troubleshooting list.
+
+Then, as needed:
+
+| Question | File |
+|---|---|
+| Is this already built? | `docs/notes/spec-coverage.md` |
+| Which statuses may follow which, and why | `docs/notes/transition-map.md` |
+| Ambiguities in the Правилник that are **not** settled | `docs/notes/open-regulatory-questions.md` |
+| Why guards live in the database | `docs/notes/guard-bypass-in-magisterski.md` |
+
+### ⚠️ Expect them to be somewhat stale — read them anyway
+
+These are hand-maintained notes, and the code moves faster than they do. By the time you
+read one, some of what it calls "still to build" will already exist, and a slice marked in
+progress may be finished.
+
+**That does not make them worth skipping.** What goes stale is the *status* of individual
+items; what stays accurate is everything you actually need the context for — the domain, the
+regulation articles behind each rule, why the slices are cut the way they are, which
+entities map which tables, and the reasoning behind decisions. Read them for the
+understanding, not as a task list.
+
+**So: trust the reasoning, verify the status.** Before building anything a note tells you to
+build, check that it doesn't already exist — `ls src/main/java/mk/ukim/finki/phd/model/`,
+`ls src/main/resources/db/migration/`, and a quick grep are enough. `spec-coverage.md` is
+the closest thing to an authority on what's done, and even it is only as fresh as its
+"Updated" date.
+
+**And when you finish something, update the note.** A stale doc is a small tax on the next
+person; leaving it stale after you personally invalidated it is a real one.
+
+**The app is built and runs.** It is not a greenfield schema project any more: there is a
+working Spring Boot + Thymeleaf app with login, seven roles, self-registration, the
+candidate portal (documents, mentor proposal), конкурс management, mentor consent, and
+administration tools. Do not propose building what already exists.
+
 ## Working language
 
 - Code, identifiers, comments, commit messages: **English**.
@@ -117,9 +169,100 @@ with versioning.
 
 ## Actors
 
-`Candidate`, `Coordinator` (study program), `Mentor`, `StudyProgramCouncil`,
-`DoctoralStudiesBoard`, `SystemAdministrator`, `WebsiteAdministrator`,
-administrative office. Authorization is role-based and enforced per transition.
+Seven are implemented, as `ActorRole` (`workflow/ActorRole.java`) and as Spring Security
+roles of the same name:
+
+| `ActorRole` | Macedonian | Notes |
+|---|---|---|
+| `CANDIDATE` | Кандидат | Acts only on their own application |
+| `ADMIN_OFFICE` | Административна служба | Document completeness |
+| `COORDINATOR` | Координатор | Конкурс setup; **also** academic review — see below |
+| `MENTOR` | Ментор | Art. 31 consent. Performs no status transition of its own |
+| `SP_COUNCIL` | Совет на студиската програма | The legal acts (Art. 23(1)) |
+| `DOCTORAL_BOARD` | Стручен совет за докторски студии | Authors every `FINAL_*` |
+| `SYSTEM_ADMIN` | Систем администратор | Unrestricted (V10); still fully audited |
+
+`WebsiteAdministrator` appears in the professor's spec but is **not implemented** and has
+no `ActorRole` — publishing to the website is out of scope for now.
+
+Authorization is role-based and enforced per transition, in the database
+(`allowed_transition`, keyed on actor role), with `SecurityConfig` as a coarse outer gate.
+
+## ⚠️ Deliberate ambiguities — do not resolve these in code
+
+**Read this before you "clean up" anything that looks redundant.** The source documents
+genuinely contradict each other in places. Where they do, we have deliberately encoded
+**both** readings and left the question open, rather than guessing. That duplication is a
+decision, not an oversight, and removing it would be a regression.
+
+**The rule that follows from it: never hardcode an actor role. Take it from
+`CurrentUser`.** The two exceptions, where the role is genuinely unambiguous, are a
+candidate acting on their own application (`CANDIDATE`) and the administrative override
+(`SYSTEM_ADMIN`).
+
+```java
+// ✅ adapts for free when the professor settles the question
+transitions.transition(id, ApplicationStatus.ELIGIBLE,
+                       currentUser.role().orElseThrow(), currentUser.requireUsername());
+
+// ❌ freezes a guess into code, in a place nobody will remember to grep
+transitions.transition(id, ApplicationStatus.ELIGIBLE, ActorRole.SP_COUNCIL, user);
+```
+
+### 1. Who performs the academic review — координатор or совет? *(both are permitted)*
+
+The professor's specification says three different things:
+
+- the **validation** section gives *соодветност, просек, дополнителни критериуми* to the
+  **КООРДИНАТОР**;
+- the **use-case list** gives *академска проверка, оцена на исполнетост на услови,
+  рангирање* to the **СОВЕТ**;
+- the **workflow (Фаза 3)** says *"Совет/комисија"* and never mentions the coordinator.
+
+**Encoded:** `V12__coordinator_academic_review.sql` grants the transitions to *both*
+`COORDINATOR` and `SP_COUNCIL`. So if you see two roles able to do the same thing, that is
+why — do not remove one to make it tidy.
+
+The same ambiguity applies to **who creates a конкурс** (use-case list says координатор,
+workflow Фаза 1 says совет). Both are permitted, for the same reason.
+
+**How it gets settled:** empirically, not by re-reading the document. Every transition
+records the role that performed it, so after real use:
+
+```sql
+SELECT actor_role, to_status, count(*) FROM application_status_change GROUP BY 1, 2;
+```
+
+**Cost to settle:** one migration deleting rows from `allowed_transition`, plus one line in
+`SecurityConfig`. That cost stays low *only* while nobody hardcodes a role.
+
+### 2. Four unanswered regulatory questions
+
+None are answered. Each is recorded in `docs/notes/open-regulatory-questions.md` with the
+reading currently encoded and what breaks if it is wrong:
+
+1. **One конкурс per academic year?** Encoded as `UNIQUE (academic_year)`. Wrong if a
+   supplementary второ уписно рок is legal.
+2. **Which of Art. 27(2)'s two lists is appealable?** Art. 28(1) says "листата", singular,
+   but two lists exist. Decides whether `Appeal` may attach to any application.
+3. **What is "верзионирање на конкурсот"?** Encoded as a Hibernate `@Version` lock counter.
+   If a superseded published конкурс must stay retrievable, that is the wrong mechanism
+   and it needs a temporal table.
+4. **раководител vs координатор — one role or two?** Art. 32(2) has the раководител sign
+   the договор; the spec names the координатор. Not in the glossary, deliberately.
+
+### 3. The status machine runs on reversible defaults
+
+`docs/notes/transition-map.md` records decisions **D1–D6**, taken as the most logical
+reading and explicitly *not* settled law. They are cheap to reverse because the edges are
+**rows** in `allowed_transition`, so a correction is an `INSERT`/`DELETE` in a later
+migration, never a logic rewrite. Keep it that way.
+
+### If you hit a new ambiguity
+
+Do **not** invent a rule — these are legal acts. Add the question to
+`open-regulatory-questions.md`, encode the cheapest reversible reading if something must
+exist to proceed, mark it as an assumption, and say so in the PR.
 
 ## Source documents
 
@@ -180,6 +323,19 @@ course. The data model is the primary deliverable.** Therefore:
 
 ### Language, framework, build
 
+**Ours, for the avoidance of doubt** (from `pom.xml` — the versions further down this
+section are *findings about the references*, not our configuration):
+
+| | |
+|---|---|
+| Java | **17** (the build refuses anything else) |
+| Spring Boot | **3.3.5** via `spring-boot-starter-parent` |
+| Database | **PostgreSQL 17**, ours alone — see the standalone-database decision |
+| Maven wrapper | **3.8.7**, committed; no local Maven install needed |
+| Testcontainers | pinned to **1.21.4**, overriding Boot's managed 1.19.8 (see Commands) |
+
+The references, for comparison:
+
 - **Java 17** (`<java.version>17</java.version>` in both POMs). Docker images are
   `openjdk:17.0.2` (common-model) / `openjdk:17` (magisterski).
 - **Spring Boot** via `spring-boot-starter-parent`: **3.1.0** in common-model,
@@ -196,16 +352,19 @@ course. The data model is the primary deliverable.** Therefore:
 
 ### Coordinates and package naming
 
-**Undecided for the PhD system — to be chosen, not inherited.** The two references
-do not agree, so there is no single convention here to follow:
+**Decision: `mk.ukim.finki` / `phd-admissions`, base package `mk.ukim.finki.phd`.**
+Settled and in use — this is not an open question.
 
-| | common-model | magisterski |
-|---|---|---|
-| groupId | `mk.ukim.finki.wp` | `vp` |
-| base package | `mk.ukim.finki.wp.commonmodel` | `vp.magisterski` |
+| | our project | common-model | magisterski |
+|---|---|---|---|
+| groupId | **`mk.ukim.finki`** | `mk.ukim.finki.wp` | `vp` |
+| artifactId | **`phd-admissions`** | — | — |
+| base package | **`mk.ukim.finki.phd`** | `mk.ukim.finki.wp.commonmodel` | `vp.magisterski` |
 
-Recorded as observation only. Neither is a precedent binding on this project, and
-nothing in the code explains the divergence.
+Chosen 2026-08-01, and documented in a comment at the top of `pom.xml`: the institutional
+reverse-DNS `mk.ukim.finki`, dropping the reference's `wp` (**Web Programming**) segment,
+because this is a databases-course project. The two references disagreed with each other
+and nothing in either explained the divergence, so neither was binding.
 
 - common-model organizes **by domain area** directly under the base package
   (`accreditations`, `enrollments`, `nns`, `requests`, …) — 163 files, no
@@ -277,6 +436,13 @@ V1__initial_schema.sql
 V2__<description>.sql
 V3__<description>.sql
 ```
+
+**Current state: V1–V14 are applied. The next free number is V15.** There is **no V13** —
+the number was skipped while numbering and no such file ever existed in any branch. Nothing
+is missing; don't go looking for it. Claim your number in the group chat before writing a
+migration, so two people don't both create a V15. Every migration cites in a header comment
+the article of the Правилник it enforces. **Never edit an applied migration** — Flyway
+checksums them and will refuse to start.
 
 **Do not adopt common-model's `V1_<n>__` scheme.** It is an artifact of their
 accumulated history, and Flyway parses it as **version 1.150**, not 150 — the
@@ -524,10 +690,26 @@ $env:JAVA_HOME = "C:\Program Files\Eclipse Adoptium\jdk-17"
 # it boots a real PostgreSQL 17, Flyway applies V1..Vn, then Hibernate ddl-auto=validate
 # checks the JPA entities against the schema.
 ./mvnw test
-
-# Run the app (once there is a web layer + a reachable database)
-./mvnw spring-boot:run
 ```
+
+**Running the app.** It needs a database matching the defaults in
+`src/main/resources/application.properties` (`phd`/`phd`/`phd` on port 5432), and the `dev`
+profile to seed demo data — without `dev` there are no accounts and every screen is behind
+a login:
+
+```sh
+docker run -d --name phd-db \
+  -e POSTGRES_USER=phd -e POSTGRES_PASSWORD=phd -e POSTGRES_DB=phd \
+  -p 5432:5432 postgres:17-alpine
+
+./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
+```
+
+Then http://localhost:8080. Demo accounts are all password `lozinka`: `ana` (candidate),
+`sluzba`, `koordinator`, `sovet`, `strucen`, `mentor`, and `admin` (switches into any
+role). `?lang=en` / `?lang=mk` switches language; Macedonian is the default.
+**`STEP-BY-STEP.md` has the full walkthrough** — prefer sending people there over
+re-deriving it.
 
 **Docker / Testcontainers gotcha (already handled, but know it exists):** Docker Engine 29
 dropped API versions below 1.44, and Spring Boot's pinned Testcontainers (1.19.8) speaks
@@ -554,12 +736,33 @@ migrate goal, and nothing here touches FINKI's `finki-services-db` — we own ou
 
 ## How to work in this repo
 
+**Before starting:** check `docs/notes/spec-coverage.md` for whether the thing already
+exists, and `docs/notes/work-split.md` for the pattern to copy. The app is built and runs —
+this is not greenfield.
+
 - Read `docs/` before proposing domain changes. Ask when the regulation is
   ambiguous rather than inventing a rule — most ambiguities are real and need the
-  professor's answer.
+  professor's answer. See the deliberate-ambiguities section above before "fixing"
+  anything that looks redundant.
 - Follow `reference/` conventions for structure and naming. If deviating, say why.
 - Prefer small, reviewable changes. One module or one workflow phase at a time.
 - Write tests for every eligibility rule and every state transition, including the
   rejection paths — those are what get audited.
 - Never weaken an invariant above to make a test pass.
-- Do not modify anything under `reference/` or `docs/`.
+- Do not modify anything under `reference/` or `docs/`. (`docs/notes/` **is** editable and
+  should be kept current — the restriction is on the two source PDFs.)
+
+**The four rules that are violated most often, in order:**
+
+1. **Never change an application's status with `save()`.** Always
+   `ApplicationTransitionService` — it supplies the actor the audit trail requires, and the
+   database rejects anything else anyway.
+2. **Never hardcode an actor role.** Take it from `CurrentUser`. (Exceptions: `CANDIDATE`
+   on their own application, `SYSTEM_ADMIN`.)
+3. **Never hardcode a user-facing string.** Add the key to **all three** of
+   `messages.properties`, `messages_en.properties`, `messages_mk.properties`.
+4. **Never hardcode a legal number.** GPA 8.00/7.50, ECTS 300/360 and every deadline are
+   configured per `Call` / per `StudyProgram`.
+
+**Git:** feature branch → PR into `main`. Never commit to `main`. `.github/CODEOWNERS` is
+`* @avonamolos`, so every PR routes to her automatically and she is the only approver.
