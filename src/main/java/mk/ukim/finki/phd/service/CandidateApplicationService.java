@@ -39,6 +39,14 @@ public interface CandidateApplicationService {
      */
     void deleteDraft(Long applicationId, String username);
 
+    // ---- proposed mentor (spec: "избор/предлог на ментор") ------------------
+
+    /** Mentors accredited for this application's конкурс/programme — the only valid choices. */
+    List<mk.ukim.finki.phd.model.CallStudyProgramMentor> availableMentors(Long applicationId, String username);
+
+    /** Propose a mentor (or clear the choice with null). Only while the application is a draft. */
+    void proposeMentor(Long applicationId, String username, Long mentorId);
+
     // ---- documents (Art. 25) ----------------------------------------------
 
     /** Documents attached to this application. */

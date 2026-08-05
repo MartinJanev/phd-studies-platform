@@ -42,6 +42,23 @@
         </tbody>
     </table>
 
+    <h2 th:text="#{my.mentor.heading}">Proposed mentor</h2>
+    <p th:if="${availableMentors.isEmpty()}" th:text="#{my.mentor.noneAccredited}">
+        No accredited mentors for this programme yet.</p>
+    <form th:unless="${availableMentors.isEmpty()}" method="post"
+          th:action="@{/my/applications/{id}/mentor(id=${app.id})}">
+        <label for="mentorId" th:text="#{my.mentor.choose}">Choose a mentor</label>
+        <select id="mentorId" name="mentorId" th:disabled="${app.status != 'DRAFT'}">
+            <option value="" th:text="#{my.mentor.none}">— none —</option>
+            <option th:each="m : ${availableMentors}" th:value="${m.mentorId}"
+                    th:selected="${m.mentorId == app.proposedMentorId}"
+                    th:text="${m.mentor.displayName()}">проф. д-р Име Презиме</option>
+        </select>
+        <p class="hint" th:text="#{my.mentor.hint}">Only mentors accredited for this programme can be proposed.</p>
+        <button th:if="${app.status == 'DRAFT'}" class="btn" type="submit"
+                th:text="#{my.mentor.save}">Save</button>
+    </form>
+
     <h2 th:text="#{my.documents.heading}">Documents</h2>
 
     <p th:if="${requiredDocuments.isEmpty()}" th:text="#{my.documents.noneRequired}">

@@ -45,13 +45,15 @@ public class DevDataSeeder implements CommandLineRunner {
     private final CandidateRepository candidates;
     private final AppUserRepository users;
     private final MentorRepository mentors;
+    private final mk.ukim.finki.phd.repository.CallStudyProgramMentorRepository accreditedMentors;
     private final mk.ukim.finki.phd.repository.CallStudyProgramRequiredDocumentRepository requiredDocuments;
     private final PasswordEncoder encoder;
 
     public DevDataSeeder(StudyProgramRepository studyPrograms, CallRepository calls,
                          CallStudyProgramRepository callStudyPrograms, CandidateRepository candidates,
                          AppUserRepository users, MentorRepository mentors, PasswordEncoder encoder,
-                         mk.ukim.finki.phd.repository.CallStudyProgramRequiredDocumentRepository requiredDocuments) {
+                         mk.ukim.finki.phd.repository.CallStudyProgramRequiredDocumentRepository requiredDocuments,
+                         mk.ukim.finki.phd.repository.CallStudyProgramMentorRepository accreditedMentors) {
         this.studyPrograms = studyPrograms;
         this.calls = calls;
         this.callStudyPrograms = callStudyPrograms;
@@ -59,6 +61,7 @@ public class DevDataSeeder implements CommandLineRunner {
         this.users = users;
         this.mentors = mentors;
         this.requiredDocuments = requiredDocuments;
+        this.accreditedMentors = accreditedMentors;
         this.encoder = encoder;
     }
 
@@ -122,6 +125,11 @@ public class DevDataSeeder implements CommandLineRunner {
         biljana = mentors.save(biljana);
         mentorUser("mentor", biljana);
 
+        // Accredit her for both programmes so a candidate has someone to propose
+        // (Art. 20(3): the конкурс is tied to a list of accredited mentors with places).
+        accredit(infCsp, biljana, 3);
+        accredit(kniCsp, biljana, 3);
+
         // The demo account: may switch to any role, and reach the administration screen.
         // It has its own candidate record so it can also act as a candidate and apply.
         Candidate adminAsCandidate = new Candidate();
@@ -178,6 +186,15 @@ public class DevDataSeeder implements CommandLineRunner {
         csp.setGpaMinException(gpaException);
         csp.setEnglishLevelMin("B2");
         return callStudyPrograms.save(csp);
+    }
+
+    private void accredit(CallStudyProgram csp, Mentor mentor, int slots) {
+        mk.ukim.finki.phd.model.CallStudyProgramMentor cspm =
+                new mk.ukim.finki.phd.model.CallStudyProgramMentor();
+        cspm.setCallStudyProgramId(csp.getId());
+        cspm.setMentorId(mentor.getId());
+        cspm.setSlots(slots);
+        accreditedMentors.save(cspm);
     }
 
     private void mentorUser(String username, Mentor mentor) {

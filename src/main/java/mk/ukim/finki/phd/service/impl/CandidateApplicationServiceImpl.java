@@ -45,6 +45,7 @@ public class CandidateApplicationServiceImpl implements CandidateApplicationServ
     private final ApplicationDocumentRepository documents;
     private final CallStudyProgramRequiredDocumentRepository requiredDocuments;
     private final mk.ukim.finki.phd.repository.DocumentTypeRepository documentTypes;
+    private final mk.ukim.finki.phd.repository.CallStudyProgramMentorRepository accreditedMentors;
     private final DocumentStorage storage;
 
     public CandidateApplicationServiceImpl(ApplicationRepository applications,
@@ -55,6 +56,7 @@ public class CandidateApplicationServiceImpl implements CandidateApplicationServ
                                            ApplicationDocumentRepository documents,
                                            CallStudyProgramRequiredDocumentRepository requiredDocuments,
                                            mk.ukim.finki.phd.repository.DocumentTypeRepository documentTypes,
+                                           mk.ukim.finki.phd.repository.CallStudyProgramMentorRepository accreditedMentors,
                                            DocumentStorage storage) {
         this.applications = applications;
         this.priorEducations = priorEducations;
@@ -64,6 +66,7 @@ public class CandidateApplicationServiceImpl implements CandidateApplicationServ
         this.documents = documents;
         this.requiredDocuments = requiredDocuments;
         this.documentTypes = documentTypes;
+        this.accreditedMentors = accreditedMentors;
         this.storage = storage;
     }
 
@@ -175,6 +178,35 @@ public class CandidateApplicationServiceImpl implements CandidateApplicationServ
                 .forEach(d -> storage.delete(d.getStorageRef()));
 
         applications.delete(a);
+    }
+
+    // ---- proposed mentor ---------------------------------------------------
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<mk.ukim.finki.phd.model.CallStudyProgramMentor> availableMentors(Long applicationId, String username) {
+        Application a = requireOwned(applicationId, username);
+        return accreditedMentors.findAccreditedFor(a.getCallStudyProgram().getId());
+    }
+
+    @Override
+    @Transactional
+    public void proposeMentor(Long applicationId, String username, Long mentorId) {
+        Application a = requireOwned(applicationId, username);
+        requireDraft(a);
+
+        if (mentorId != null) {
+            // Only an accredited mentor for THIS конкурс/programme may be proposed. The V3
+            // capacity trigger refuses anyone else at acceptance; refusing here means the
+            // candidate finds out now rather than months later.
+            boolean accredited = accreditedMentors.findAccreditedFor(a.getCallStudyProgram().getId()).stream()
+                    .anyMatch(m -> m.getMentorId().equals(mentorId));
+            if (!accredited) {
+                throw new IllegalArgumentException("that mentor is not accredited for this study programme");
+            }
+        }
+        a.setProposedMentorId(mentorId);
+        applications.save(a);
     }
 
     // ---- documents (Art. 25) ----------------------------------------------

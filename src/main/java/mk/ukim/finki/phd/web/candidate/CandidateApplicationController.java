@@ -77,7 +77,21 @@ public class CandidateApplicationController {
         model.addAttribute("documents", service.documents(id, username));
         model.addAttribute("requiredDocuments", service.requiredDocuments(id, username));
         model.addAttribute("documentTypes", documentTypes.findAllByOrderBySortOrderAsc());
+        model.addAttribute("availableMentors", service.availableMentors(id, username));
         return "candidate/application-detail";
+    }
+
+    @PostMapping("/applications/{id}/mentor")
+    public String proposeMentor(@PathVariable Long id,
+                                @RequestParam(required = false) Long mentorId,
+                                RedirectAttributes redirect) {
+        try {
+            service.proposeMentor(id, currentUser.requireUsername(), mentorId);
+            redirect.addFlashAttribute("notice", "Менторот е зачуван.");
+        } catch (RuntimeException e) {
+            redirect.addFlashAttribute("error", rootMessage(e));
+        }
+        return "redirect:/my/applications/" + id;
     }
 
     @PostMapping("/applications/{id}/delete")
