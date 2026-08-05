@@ -40,6 +40,17 @@ public interface ApplicationRepository extends JpaRepository<Application, Long> 
            """)
     Optional<Application> findByIdForDisplay(Long id);
 
+    /** Applications that proposed a given mentor — the mentor's own queue. */
+    @Query("""
+           SELECT a FROM Application a
+           JOIN FETCH a.callStudyProgram csp
+           JOIN FETCH csp.studyProgram
+           JOIN FETCH a.candidate
+           WHERE a.proposedMentorId = :mentorId
+           ORDER BY a.id DESC
+           """)
+    List<Application> findByProposedMentor(Long mentorId);
+
     /** Every application, for the administration screen. */
     @Query("""
            SELECT a FROM Application a

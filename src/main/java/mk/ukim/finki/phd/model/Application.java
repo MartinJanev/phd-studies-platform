@@ -70,6 +70,10 @@ public class Application {
 
     private Instant eligibilityEvaluatedAt;
 
+    /** Избор/предлог на ментор (V3). Plain id — the mentor is loaded when needed. */
+    @Column(name = "proposed_mentor_id")
+    private Long proposedMentorId;
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;

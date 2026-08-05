@@ -55,6 +55,11 @@ public class AppUser {
     private Boolean active;
 
     /** Demo/administration: may switch acting role at runtime. See V10. */
+    /** Set exactly when role = MENTOR (DB-enforced), like candidate for CANDIDATE. */
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "mentor_id")
+    private Mentor mentor;
+
     /** Defaults to false so existing code and tests need not set it explicitly. */
     @Column(name = "can_act_as_any_role", nullable = false)
     private Boolean canActAsAnyRole = false;

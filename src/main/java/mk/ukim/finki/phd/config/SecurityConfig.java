@@ -40,6 +40,7 @@ public class SecurityConfig {
                 // Staff areas — coarse; the real check happens per transition
                 .requestMatchers("/review/**").hasAnyRole("ADMIN_OFFICE", "COORDINATOR", "SP_COUNCIL")
                 .requestMatchers("/council/**").hasAnyRole("COORDINATOR", "SP_COUNCIL")
+                .requestMatchers("/mentor/**").hasRole("MENTOR")
                 .requestMatchers("/board/**").hasRole("DOCTORAL_BOARD")
                 // Administration/demo tooling
                 .requestMatchers("/admin/**", "/switch-role").hasRole("SYSTEM_ADMIN")

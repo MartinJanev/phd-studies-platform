@@ -8,6 +8,14 @@ public enum ActorRole {
     CANDIDATE,
     ADMIN_OFFICE,
     COORDINATOR,
+
+    /**
+     * Ментор. Grants initial consent when a candidate applies and final consent after
+     * admission (Art. 31). Performs no status transition of its own — consent is recorded
+     * on mentor_consent, and the council's/board's transitions depend on it.
+     */
+    MENTOR,
+
     SP_COUNCIL,
     DOCTORAL_BOARD,
 

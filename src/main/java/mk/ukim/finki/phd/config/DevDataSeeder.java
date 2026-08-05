@@ -4,11 +4,13 @@ import mk.ukim.finki.phd.model.AppUser;
 import mk.ukim.finki.phd.model.Call;
 import mk.ukim.finki.phd.model.CallStudyProgram;
 import mk.ukim.finki.phd.model.Candidate;
+import mk.ukim.finki.phd.model.Mentor;
 import mk.ukim.finki.phd.model.StudyProgram;
 import mk.ukim.finki.phd.repository.AppUserRepository;
 import mk.ukim.finki.phd.repository.CallRepository;
 import mk.ukim.finki.phd.repository.CallStudyProgramRepository;
 import mk.ukim.finki.phd.repository.CandidateRepository;
+import mk.ukim.finki.phd.repository.MentorRepository;
 import mk.ukim.finki.phd.repository.StudyProgramRepository;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Profile;
@@ -41,16 +43,18 @@ public class DevDataSeeder implements CommandLineRunner {
     private final CallStudyProgramRepository callStudyPrograms;
     private final CandidateRepository candidates;
     private final AppUserRepository users;
+    private final MentorRepository mentors;
     private final PasswordEncoder encoder;
 
     public DevDataSeeder(StudyProgramRepository studyPrograms, CallRepository calls,
                          CallStudyProgramRepository callStudyPrograms, CandidateRepository candidates,
-                         AppUserRepository users, PasswordEncoder encoder) {
+                         AppUserRepository users, MentorRepository mentors, PasswordEncoder encoder) {
         this.studyPrograms = studyPrograms;
         this.calls = calls;
         this.callStudyPrograms = callStudyPrograms;
         this.candidates = candidates;
         this.users = users;
+        this.mentors = mentors;
         this.encoder = encoder;
     }
 
@@ -99,6 +103,16 @@ public class DevDataSeeder implements CommandLineRunner {
         user("sovet", "Совет на студиската програма", "sovet@finki.ukim.mk", "SP_COUNCIL", null);
         user("strucen", "Стручен совет", "strucen@ukim.mk", "DOCTORAL_BOARD", null);
 
+        // A mentor, with an account so they can grant their own consent (Art. 31).
+        Mentor biljana = new Mentor();
+        biljana.setFirstName("Билјана");
+        biljana.setLastName("Тојтовска Рибарски");
+        biljana.setEmail("biljana.tojtovska@finki.ukim.mk");
+        biljana.setAcademicTitle("проф. д-р");
+        biljana.setActive(true);
+        biljana = mentors.save(biljana);
+        mentorUser("mentor", biljana);
+
         // The demo account: may switch to any role, and reach the administration screen.
         // It has its own candidate record so it can also act as a candidate and apply.
         Candidate adminAsCandidate = new Candidate();
@@ -138,6 +152,19 @@ public class DevDataSeeder implements CommandLineRunner {
         csp.setGpaMinException(gpaException);
         csp.setEnglishLevelMin("B2");
         callStudyPrograms.save(csp);
+    }
+
+    private void mentorUser(String username, Mentor mentor) {
+        AppUser u = new AppUser();
+        u.setUsername(username);
+        u.setPasswordHash(encoder.encode(DEMO_PASSWORD));
+        u.setFullName(mentor.displayName());
+        u.setEmail(mentor.getEmail());
+        u.setRole("MENTOR");
+        u.setMentor(mentor);
+        u.setActive(true);
+        u.setCanActAsAnyRole(false);
+        users.save(u);
     }
 
     private void user(String username, String fullName, String email, String role, Candidate candidate) {
