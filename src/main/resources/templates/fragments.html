@@ -33,6 +33,7 @@
                         th:selected="${actingRoleNow == r.name()}">role</option>
             </select>
         </form>
+        <a sec:authorize="hasAnyRole('COORDINATOR','SP_COUNCIL')" th:href="@{/calls}" th:text="#{nav.calls}">Calls</a>
         <a sec:authorize="hasRole('MENTOR')" th:href="@{/mentor/candidates}" th:text="#{nav.mentorCandidates}">My candidates</a>
         <a sec:authorize="hasRole('SYSTEM_ADMIN')" th:href="@{/admin/applications}" th:text="#{nav.admin}">Admin</a>
         <span sec:authorize="isAuthenticated()" class="whoami">

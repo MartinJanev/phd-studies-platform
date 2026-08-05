@@ -40,6 +40,10 @@ public class SecurityConfig {
                 // Staff areas — coarse; the real check happens per transition
                 .requestMatchers("/review/**").hasAnyRole("ADMIN_OFFICE", "COORDINATOR", "SP_COUNCIL")
                 .requestMatchers("/council/**").hasAnyRole("COORDINATOR", "SP_COUNCIL")
+                // Управување со конкурс. The spec is ambiguous about the owner: the use-case
+                // list gives it to the COORDINATOR, workflow Фаза 1 to the СОВЕТ. Both are
+                // allowed until the professor settles it.
+                .requestMatchers("/calls/**").hasAnyRole("COORDINATOR", "SP_COUNCIL")
                 .requestMatchers("/mentor/**").hasRole("MENTOR")
                 .requestMatchers("/board/**").hasRole("DOCTORAL_BOARD")
                 // Administration/demo tooling

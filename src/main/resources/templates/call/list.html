@@ -1,0 +1,59 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="mk">
+<head th:replace="~{fragments :: head}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container">
+    <h1 th:text="#{calls.heading}">Calls</h1>
+    <p class="error" th:if="${error}" th:text="${error}"></p>
+
+    <p th:if="${calls.isEmpty()}" th:text="#{calls.empty}">No calls yet.</p>
+    <table th:unless="${calls.isEmpty()}">
+        <thead>
+        <tr>
+            <th th:text="#{calls.year}">Year</th>
+            <th th:text="#{calls.name}">Name</th>
+            <th th:text="#{my.applications.status}">Status</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="c : ${calls}">
+            <td><a th:href="@{/calls/{id}(id=${c.id})}" th:text="${c.academicYear}">2026/2027</a></td>
+            <td th:text="${c.name}">Конкурс</td>
+            <td th:text="#{'callStatus.' + ${c.status}}">DRAFT</td>
+        </tr>
+        </tbody>
+    </table>
+
+    <h2 th:text="#{calls.newHeading}">New call</h2>
+    <form method="post" th:action="@{/calls}">
+        <label for="academicYear" th:text="#{calls.year}">Academic year</label>
+        <input type="text" id="academicYear" name="academicYear" placeholder="2027/2028" required>
+
+        <label for="name" th:text="#{calls.name}">Name</label>
+        <input type="text" id="name" name="name" required>
+
+        <label for="teachingStartsOn" th:text="#{calls.teachingStarts}">Teaching starts</label>
+        <input type="date" id="teachingStartsOn" name="teachingStartsOn" required>
+
+        <label for="submissionDeadline" th:text="#{calls.submissionDeadline}">Submission deadline</label>
+        <input type="date" id="submissionDeadline" name="submissionDeadline" required>
+
+        <label for="preliminaryListDate" th:text="#{calls.preliminaryListDate}">Preliminary list</label>
+        <input type="date" id="preliminaryListDate" name="preliminaryListDate" required>
+
+        <label for="appealDeadline" th:text="#{calls.appealDeadline}">Appeal deadline</label>
+        <input type="date" id="appealDeadline" name="appealDeadline" required>
+
+        <label for="finalListDate" th:text="#{calls.finalListDate}">Final list</label>
+        <input type="date" id="finalListDate" name="finalListDate" required>
+
+        <label for="enrollmentDeadline" th:text="#{calls.enrollmentDeadline}">Enrollment deadline</label>
+        <input type="date" id="enrollmentDeadline" name="enrollmentDeadline" required>
+
+        <p class="hint" th:text="#{calls.rules}">Deadlines must be in order; publication at least 5 months before teaching starts (Art. 20(4)).</p>
+        <button class="btn" type="submit" th:text="#{calls.create}">Create</button>
+    </form>
+</main>
+</body>
+</html>
