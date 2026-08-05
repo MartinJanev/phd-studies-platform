@@ -28,7 +28,15 @@ The Правилник does not mention one either way.
 
 ## 2. Which list can be appealed?
 
-**Encoded:** nothing yet — appeals are a later migration. Recording before it is lost.
+**Encoded:** ⚠️ **Reading A, and it is now a database constraint.**
+`V8__appeals.sql` has
+`CONSTRAINT appeal_preliminary_status_ck CHECK (preliminary_status IN
+('PRELIMINARY_REJECTED', 'INELIGIBLE'))`, so only a rejected or ineligible candidate may
+appeal. A candidate who was *admitted* but ranked below a rival **cannot** file one.
+
+This was chosen as the natural grievance reading, not because the question is answered —
+it still isn't. It is flagged here because the assumption is no longer free: changing it
+means a migration altering that CHECK, plus the D1 edge rows in `allowed_transition`.
 
 Art. 28(1): *"Кандидатите имаат право на приговор на **листата** од член 27, став 2"* —
 singular "листата". But Art. 27(2) defines **two** lists:
@@ -89,11 +97,13 @@ distinct roles (a coordinator who runs admissions vs. a head who signs contracts
 
 ---
 
-## Findings that are settled, but that CLAUDE.md does not yet reflect
+## Findings that are settled
 
-Not questions — verified readings that contradict or outrun the current CLAUDE.md text.
+Not questions — verified readings. The first has since been **folded into CLAUDE.md** (see
+its *"`просек` is not one number"* section) and into the schema; the other two are recorded
+here only.
 
-### Art. 21 does not define a single просек
+### Art. 21 does not define a single просек — ✅ now in CLAUDE.md and in the schema
 
 The glossary maps просек → `gpa`, singular. Art. 21 requires *"просечен успех … (прв и
 втор циклус студии **посебно**, односно на интегрираните студии), од најмалку 8"* —

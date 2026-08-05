@@ -7,6 +7,7 @@
     <h1 th:text="#{login.heading}">Sign in</h1>
 
     <p class="error" th:if="${param.error}" th:text="#{login.failed}">Bad credentials.</p>
+    <p class="notice" th:if="${registered}" th:text="#{register.done}">Registered.</p>
     <p class="notice" th:if="${param.logout}" th:text="#{login.loggedOut}">Signed out.</p>
 
     <form method="post" th:action="@{/login}">
@@ -18,6 +19,8 @@
 
         <button class="btn" type="submit" th:text="#{login.submit}">Sign in</button>
     </form>
+
+    <p><a th:href="@{/register}" th:text="#{login.register}">Register as a candidate</a></p>
 </main>
 </body>
 </html>

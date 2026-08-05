@@ -9,10 +9,11 @@ Spring Boot 3.3 · Java 17 · PostgreSQL 17 · Thymeleaf · Flyway
 
 | If you want to… | Read |
 |---|---|
-| Understand the project and pick up the work | [`docs/notes/onboarding.md`](docs/notes/onboarding.md) |
+| **Get it running and ship your first slice** | [`STEP-BY-STEP.md`](STEP-BY-STEP.md) ← start here |
+| Understand the project and where it stands | [`docs/notes/onboarding.md`](docs/notes/onboarding.md) |
 | Know which slice is yours to build | [`docs/notes/work-split.md`](docs/notes/work-split.md) |
+| See what's built vs. missing, per spec line | [`docs/notes/spec-coverage.md`](docs/notes/spec-coverage.md) |
 | Know the conventions and decisions | [`CLAUDE.md`](CLAUDE.md) |
-| Know which slice is yours | [`docs/notes/work-split.md`](docs/notes/work-split.md) |
 
 `CLAUDE.md` is loaded automatically by Claude Code, so an AI session in this repo already
 has the conventions, decisions and glossary.
@@ -32,17 +33,22 @@ export JAVA_HOME="$(/usr/libexec/java_home -v 17)"          # macOS
 # export JAVA_HOME=/usr/lib/jvm/java-17-openjdk             # Linux
 # $env:JAVA_HOME = "C:\...\jdk-17"                          # Windows PowerShell
 
-# 2. A database
+# 2. A database matching the defaults in application.properties
 docker run -d --name phd-db \
   -e POSTGRES_USER=phd -e POSTGRES_PASSWORD=phd -e POSTGRES_DB=phd \
-  -p 5544:5432 postgres:17-alpine
+  -p 5432:5432 postgres:17-alpine
 
 # 3. The app, with demo data
-./mvnw spring-boot:run -Dspring-boot.run.profiles=dev \
-  -Dspring-boot.run.arguments="--spring.datasource.url=jdbc:postgresql://localhost:5544/phd --spring.datasource.username=phd --spring.datasource.password=phd"
+./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
 ```
 
 Then open **http://localhost:8080** — Flyway builds the schema on start.
+
+Already using port 5432? Map `-p 5544:5432` instead and append
+`-Dspring-boot.run.arguments="--spring.datasource.url=jdbc:postgresql://localhost:5544/phd"`.
+
+The `dev` profile is what seeds the demo data. Without it there are no accounts, and every
+screen is behind a login.
 
 ### Demo accounts (dev profile only)
 
@@ -50,11 +56,16 @@ All use the password **`lozinka`**:
 
 | Username | Role |
 |---|---|
-| `ana` | Кандидат — apply, add prior education, submit |
+| `ana` | Кандидат — apply, add prior education, upload documents, submit |
 | `sluzba` | Административна служба |
-| `koordinator` | Координатор |
+| `koordinator` | Координатор — create and publish конкурси |
 | `sovet` | Совет на студиската програма |
 | `strucen` | Стручен совет за докторски студии |
+| `mentor` | Ментор — see proposed candidates, grant Art. 31 consent |
+| `admin` | Систем администратор — switch into any role, force a status |
+
+`admin` is the useful one while developing: it switches roles from the nav bar, so you
+don't have to log out to see another actor's view.
 
 Language switches with `?lang=en` / `?lang=mk` (Macedonian is the default).
 
@@ -77,7 +88,7 @@ src/main/java/mk/ukim/finki/phd/
     web/           controllers, one package per area
     config/        security, i18n, dev seed data
 src/main/resources/
-    db/migration/  Flyway — V1..V9, each citing the regulation article it enforces
+    db/migration/  Flyway — V1..V14, each citing the regulation article it enforces
     templates/     Thymeleaf
     messages*.properties   i18n (mk default, en)
 docs/

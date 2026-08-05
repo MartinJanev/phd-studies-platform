@@ -3,3 +3,8 @@ reference/
 target/
 .idea/
 CLEANUP.txt
+
+# Candidate-uploaded documents (phd.documents.dir=uploads, relative to the working
+# directory, so they land here when the app is run with ./mvnw spring-boot:run).
+# Real applicants' files must never be committed.
+uploads/
