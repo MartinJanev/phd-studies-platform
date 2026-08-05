@@ -62,6 +62,16 @@ public class CurrentUser {
         return user().map(u -> Boolean.TRUE.equals(u.getCanActAsAnyRole())).orElse(false);
     }
 
+    /**
+     * True when this account is actually linked to a mentor record. Holding the MENTOR
+     * authority is not enough — an account that may act as any role has every authority,
+     * but only a real mentor has consents to give.
+     */
+    @Transactional(readOnly = true)
+    public boolean isMentor() {
+        return user().map(u -> u.getMentor() != null).orElse(false);
+    }
+
     /** The username, or a failure — for paths that must not proceed anonymously. */
     public String requireUsername() {
         return username().orElseThrow(() ->

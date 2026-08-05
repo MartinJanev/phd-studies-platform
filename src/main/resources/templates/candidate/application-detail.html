@@ -43,7 +43,7 @@
     <table th:unless="${requiredDocuments.isEmpty()}">
         <thead>
         <tr>
-            <th th:text="#{my.documents.required}">Required</th>
+            <th th:text="#{my.documents.type}">Document</th>
             <th th:text="#{my.documents.status}">Status</th>
         </tr>
         </thead>
@@ -60,6 +60,7 @@
         </tr>
         </tbody>
     </table>
+    <p class="hint" th:text="#{my.documents.legend}">* required for this call</p>
 
     <h3 th:text="#{my.documents.uploaded}">Uploaded files</h3>
     <p th:if="${documents.isEmpty()}" th:text="#{my.documents.noneUploaded}">Nothing uploaded yet.</p>

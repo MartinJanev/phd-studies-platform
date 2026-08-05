@@ -4,6 +4,7 @@ import mk.ukim.finki.phd.model.AppUser;
 import mk.ukim.finki.phd.model.Application;
 import mk.ukim.finki.phd.model.ApplicationDocument;
 import mk.ukim.finki.phd.model.CallStudyProgram;
+import mk.ukim.finki.phd.model.CallStudyProgramRequiredDocument;
 import mk.ukim.finki.phd.model.PriorEducation;
 import mk.ukim.finki.phd.repository.AppUserRepository;
 import mk.ukim.finki.phd.repository.ApplicationDocumentRepository;
@@ -176,20 +177,21 @@ public class CandidateApplicationServiceImpl implements CandidateApplicationServ
         var attached = documents.findByApplicationIdOrderByUploadedAtDesc(applicationId).stream()
                 .map(ApplicationDocument::getDocumentTypeCode)
                 .collect(java.util.stream.Collectors.toSet());
-        // Same order as the upload dropdown (document_type.sort_order, V14), so the
-        // checklist and the picker below it read alike.
-        var order = documentTypes.findAllByOrderBySortOrderAsc().stream()
-                .collect(java.util.stream.Collectors.toMap(
-                        mk.ukim.finki.phd.model.DocumentType::getCode,
-                        mk.ukim.finki.phd.model.DocumentType::getSortOrder));
+        // Which types this конкурс actually demands. Only these carry the asterisk.
+        var mandatory = requiredDocuments.findByCallStudyProgramId(a.getCallStudyProgram().getId()).stream()
+                .filter(rd -> Boolean.TRUE.equals(rd.getMandatory()))
+                .map(CallStudyProgramRequiredDocument::getDocumentTypeCode)
+                .collect(java.util.stream.Collectors.toSet());
 
-        return requiredDocuments.findByCallStudyProgramId(a.getCallStudyProgram().getId()).stream()
-                .sorted(java.util.Comparator.comparing(
-                        rd -> order.getOrDefault(rd.getDocumentTypeCode(), Short.MAX_VALUE)))
-                .map(rd -> new RequiredDocumentStatus(
-                        rd.getDocumentTypeCode(),
-                        Boolean.TRUE.equals(rd.getMandatory()),
-                        attached.contains(rd.getDocumentTypeCode())))
+        // The checklist lists EVERY document type, in the same order as the upload
+        // dropdown (document_type.sort_order, V14). Listing only the configured ones made
+        // uploads of any other type appear to do nothing: the file arrived but no row
+        // changed. Now every type a candidate can pick has a line showing its state.
+        return documentTypes.findAllByOrderBySortOrderAsc().stream()
+                .map(dt -> new RequiredDocumentStatus(
+                        dt.getCode(),
+                        mandatory.contains(dt.getCode()),
+                        attached.contains(dt.getCode())))
                 .toList();
     }
 

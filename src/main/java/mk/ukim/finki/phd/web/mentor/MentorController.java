@@ -23,6 +23,17 @@ public class MentorController {
     @GetMapping("/candidates")
     public String candidates(Model model) {
         String me = currentUser.requireUsername();
+
+        // An account that may act as any role holds the MENTOR authority without being a
+        // mentor — it has no mentor record, so there is nothing to show. Say so instead
+        // of letting the service throw.
+        if (!currentUser.isMentor()) {
+            model.addAttribute("notAMentor", true);
+            model.addAttribute("applications", java.util.List.of());
+            model.addAttribute("consents", java.util.List.of());
+            return "mentor/candidates";
+        }
+
         model.addAttribute("applications", mentors.candidatesFor(me));
         model.addAttribute("consents", mentors.consentsFor(me));
         return "mentor/candidates";

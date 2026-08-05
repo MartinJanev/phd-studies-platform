@@ -10,7 +10,10 @@
     <p class="notice" th:if="${notice}" th:text="${notice}"></p>
     <p class="error"  th:if="${error}"  th:text="${error}"></p>
 
-    <p th:if="${applications.isEmpty()}" th:text="#{mentor.empty}">Nobody has proposed you yet.</p>
+    <p class="notice" th:if="${notAMentor}" th:text="#{mentor.notAMentor}">
+        This account is not a mentor.</p>
+
+    <p th:if="${applications.isEmpty() and !notAMentor}" th:text="#{mentor.empty}">Nobody has proposed you yet.</p>
 
     <table th:unless="${applications.isEmpty()}">
         <thead>
