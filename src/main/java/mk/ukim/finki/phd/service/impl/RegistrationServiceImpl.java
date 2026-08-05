@@ -35,10 +35,10 @@ public class RegistrationServiceImpl implements RegistrationService {
         // Checked here for a clear message; the database enforces both anyway, with a
         // case-insensitive unique index on username and on candidate e-mail.
         if (users.findByUsernameIgnoreCase(username).isPresent()) {
-            throw new UsernameTakenException("that username is already taken");
+            throw new RegistrationRefusedException("register.error.usernameTaken");
         }
         if (candidates.findByEmailIgnoreCase(email).isPresent()) {
-            throw new UsernameTakenException("that e-mail address is already registered");
+            throw new RegistrationRefusedException("register.error.emailTaken");
         }
 
         Candidate candidate = new Candidate();

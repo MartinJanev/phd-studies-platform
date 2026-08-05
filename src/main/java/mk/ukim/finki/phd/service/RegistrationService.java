@@ -17,10 +17,26 @@ public interface RegistrationService {
                   LocalDate dateOfBirth, String citizenship,
                   String identityDocumentType, String identityDocumentNumber);
 
-    /** Thrown when the username or e-mail is already taken. */
-    class UsernameTakenException extends RuntimeException {
-        public UsernameTakenException(String message) {
-            super(message);
+    /**
+     * Thrown when registration is refused for a reason the person filling in the form can
+     * do something about — a username or e-mail that is already taken.
+     *
+     * <p>Carries an <strong>i18n key</strong>, never a display string: user-facing text is
+     * Macedonian via {@code messages*.properties} (CLAUDE.md), and a service has no business
+     * choosing the language its caller renders in.
+     */
+    class RegistrationRefusedException extends RuntimeException {
+
+        private final String messageKey;
+
+        public RegistrationRefusedException(String messageKey) {
+            super(messageKey); // the key is also what lands in the log
+            this.messageKey = messageKey;
+        }
+
+        /** A key present in all three message bundles. */
+        public String getMessageKey() {
+            return messageKey;
         }
     }
 }

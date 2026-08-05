@@ -19,7 +19,7 @@ it is written so a human can follow it without asking anyone.
    export JAVA_HOME="$(/usr/libexec/java_home -v 17)"   # macOS; see README for Linux/Windows
    ./mvnw test
    ```
-   Docker must be running. Expect ~55 tests green in a couple of minutes. If you get
+   Docker must be running. Expect ~66 tests green in a couple of minutes. If you get
    *"Could not find a valid Docker environment"*, that is a known Docker-version issue —
    see the note in `CLAUDE.md` under Commands, not a problem with your setup.
 3. **Run the app** with demo data (README has the full command) and log in as `ana` /

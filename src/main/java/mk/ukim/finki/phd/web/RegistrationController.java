@@ -1,6 +1,8 @@
 package mk.ukim.finki.phd.web;
 
 import mk.ukim.finki.phd.service.RegistrationService;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -13,6 +15,8 @@ import java.time.LocalDate;
 /** Candidate self-registration (spec: "Регистрација / најава"). */
 @Controller
 public class RegistrationController {
+
+    private static final Logger log = LoggerFactory.getLogger(RegistrationController.class);
 
     private final RegistrationService registration;
 
@@ -42,15 +46,16 @@ public class RegistrationController {
                     dateOfBirth, citizenship, identityDocumentType, identityDocumentNumber);
             redirect.addFlashAttribute("registered", true);
             return "redirect:/login";
-        } catch (RegistrationService.UsernameTakenException e) {
-            redirect.addFlashAttribute("error", e.getMessage());
+        } catch (RegistrationService.RegistrationRefusedException e) {
+            redirect.addFlashAttribute("errorKey", e.getMessageKey());
             return "redirect:/register";
         } catch (RuntimeException e) {
-            // e.g. a duplicate identity document, or a citizenship code that is not two
-            // upper-case letters — both refused by the database.
-            Throwable root = e;
-            while (root.getCause() != null && root.getCause() != root) root = root.getCause();
-            redirect.addFlashAttribute("error", root.getMessage());
+            // Anything the database refused that we did not anticipate — a duplicate
+            // identity document, or a citizenship code that is not two upper-case letters.
+            // The raw constraint message is logged, never shown: it is untranslated, it is
+            // meaningless to a candidate, and it leaks schema and constraint names.
+            log.warn("registration failed for username '{}'", username, e);
+            redirect.addFlashAttribute("errorKey", "register.error.unknown");
             return "redirect:/register";
         }
     }
