@@ -5,6 +5,7 @@ import mk.ukim.finki.phd.repository.DocumentTypeRepository;
 import mk.ukim.finki.phd.service.CandidateApplicationService;
 import mk.ukim.finki.phd.service.CurrentUser;
 import mk.ukim.finki.phd.service.DuplicateApplicationException;
+import mk.ukim.finki.phd.service.MissingDocumentsException;
 import mk.ukim.finki.phd.workflow.TransitionNotAllowedException;
 import org.springframework.core.io.InputStreamResource;
 import org.springframework.http.HttpHeaders;
@@ -159,6 +160,10 @@ public class CandidateApplicationController {
         try {
             service.submit(id, currentUser.requireUsername());
             redirect.addFlashAttribute("submitted", true);
+        } catch (MissingDocumentsException e) {
+            // Hand the codes to the view so it can name the documents through the message
+            // bundle, rather than showing the database's "APPLICATION_FORM, CV".
+            redirect.addFlashAttribute("missingDocuments", e.getMissingDocumentTypeCodes());
         } catch (TransitionNotAllowedException | IllegalStateException e) {
             // Past the deadline, missing mandatory documents, or not a draft any more.
             redirect.addFlashAttribute("error", e.getMessage());

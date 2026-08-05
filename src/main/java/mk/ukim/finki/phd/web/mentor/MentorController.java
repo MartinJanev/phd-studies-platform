@@ -27,15 +27,11 @@ public class MentorController {
         // An account that may act as any role holds the MENTOR authority without being a
         // mentor — it has no mentor record, so there is nothing to show. Say so instead
         // of letting the service throw.
-        if (!currentUser.isMentor()) {
-            model.addAttribute("notAMentor", true);
-            model.addAttribute("applications", java.util.List.of());
-            model.addAttribute("consents", java.util.List.of());
-            return "mentor/candidates";
-        }
-
-        model.addAttribute("applications", mentors.candidatesFor(me));
-        model.addAttribute("consents", mentors.consentsFor(me));
+        boolean notAMentor = !currentUser.isMentor();
+        // Always set it: a template negating an absent attribute fails on null.
+        model.addAttribute("notAMentor", notAMentor);
+        model.addAttribute("applications", notAMentor ? java.util.List.of() : mentors.candidatesFor(me));
+        model.addAttribute("consents", notAMentor ? java.util.List.of() : mentors.consentsFor(me));
         return "mentor/candidates";
     }
 

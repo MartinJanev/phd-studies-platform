@@ -8,6 +8,12 @@
     <p class="error"  th:if="${error}"     th:text="${error}">error</p>
     <p class="notice" th:if="${submitted}" th:text="#{my.application.submittedOk}">Submitted.</p>
 
+    <p class="error" th:if="${missingDocuments}">
+        <span th:text="#{my.documents.missingError}">Please attach the required documents:</span>
+        <span th:each="c,i : ${missingDocuments}"
+              th:text="#{'docType.' + ${c}} + (${i.last} ? '' : ', ')">CV</span>
+    </p>
+
     <h1 th:text="${app.applicationCode} ?: #{my.applications.draft}">Draft</h1>
     <p class="lead">
         <span th:text="${app.callStudyProgram.studyProgram.name}">Информатика</span>

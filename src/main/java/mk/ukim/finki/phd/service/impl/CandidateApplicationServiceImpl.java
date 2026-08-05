@@ -16,6 +16,7 @@ import mk.ukim.finki.phd.service.ApplicationTransitionService;
 import mk.ukim.finki.phd.service.CandidateApplicationService;
 import mk.ukim.finki.phd.service.DocumentStorage;
 import mk.ukim.finki.phd.service.DuplicateApplicationException;
+import mk.ukim.finki.phd.service.MissingDocumentsException;
 import mk.ukim.finki.phd.workflow.ActorRole;
 import mk.ukim.finki.phd.workflow.ApplicationStatus;
 import org.springframework.security.access.AccessDeniedException;
@@ -137,6 +138,21 @@ public class CandidateApplicationServiceImpl implements CandidateApplicationServ
     public void submit(Long applicationId, String username) {
         Application a = requireOwned(applicationId, username);
         requireDraft(a);
+
+        // Check completeness here so the candidate gets the documents named in their own
+        // language. The database enforces the same rule at the UPDATE (V5) and remains the
+        // authority — this only makes the refusal legible.
+        var attached = documents.findByApplicationIdOrderByUploadedAtDesc(applicationId).stream()
+                .map(ApplicationDocument::getDocumentTypeCode)
+                .collect(java.util.stream.Collectors.toSet());
+        var missing = requiredDocuments.findByCallStudyProgramId(a.getCallStudyProgram().getId()).stream()
+                .filter(rd -> Boolean.TRUE.equals(rd.getMandatory()))
+                .map(CallStudyProgramRequiredDocument::getDocumentTypeCode)
+                .filter(code -> !attached.contains(code))
+                .toList();
+        if (!missing.isEmpty()) {
+            throw new MissingDocumentsException(missing);
+        }
 
         // Set the code and instant on the managed entity but do NOT flush yet: the
         // transition service flushes, so all three columns go out in one UPDATE and
