@@ -10,9 +10,8 @@ Spring Boot 3.3 · Java 17 · PostgreSQL 17 · Thymeleaf · Flyway
 | If you want to… | Read |
 |---|---|
 | **Get it running and ship your first slice** | [`STEP-BY-STEP.md`](STEP-BY-STEP.md) ← start here |
-| Understand the project and where it stands | [`docs/notes/onboarding.md`](docs/notes/onboarding.md) |
-| Know which slice is yours to build | [`docs/notes/work-split.md`](docs/notes/work-split.md) |
-| See what's built vs. missing, per spec line | [`docs/notes/spec-coverage.md`](docs/notes/spec-coverage.md) |
+| Pick up a task — what's left, by slice | [`TASKS.md`](TASKS.md) |
+| Find which file holds what | [`docs/notes/onboarding.md`](docs/notes/onboarding.md) |
 | Know the conventions and decisions | [`CLAUDE.md`](CLAUDE.md) |
 
 `CLAUDE.md` is loaded automatically by Claude Code, so an AI session in this repo already
@@ -93,7 +92,8 @@ src/main/resources/
     messages*.properties   i18n (mk default, en)
 docs/
     regulations.pdf, professor-spec.pdf    the source of truth (Macedonian)
-    notes/         onboarding, work split, analysis notes, open questions
+    notes/         onboarding index, status machine, open regulatory questions
+    notes/background/    settled reasoning, kept for the "why"
 ```
 
 ## The two rules that matter most
