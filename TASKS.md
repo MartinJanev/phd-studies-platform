@@ -1,0 +1,483 @@
+# TASKS — what is left to build
+
+**This is the single source of project state.** What is done, what is not, and what to do
+next all live here. No other file tracks status: `CLAUDE.md` holds the conventions and
+decisions, `STEP-BY-STEP.md` holds the commands and the build pattern, and this file holds
+what is left to do.
+
+**Last verified against the code: 2026-08-07.** Verified means each ❌/🟡 below was checked
+by reading `src/`, not copied forward from an older note.
+
+---
+
+## How to use this file
+
+1. **Pick a task**, ideally one with no blocker. Slice 0 is the highest value per hour.
+2. **Claim it in the group chat** and put your name in the Owner column in a small PR.
+   Two people silently starting `T3.5` is the failure this column exists to prevent.
+3. **Branch as `feature/T3.5-eligibility-screen`** and title the PR `T3.5 — …`, so the
+   review and the task line up without anyone explaining which is which.
+4. **Tick the box in the same PR** that does the work. A task ticked in a later "docs" PR
+   is a task that was ticked from memory.
+5. **Read [`STEP-BY-STEP.md`](STEP-BY-STEP.md) §10 first** — it has the real code for
+   entity → repository → service → controller → template, and the file to copy each from.
+   Don't retype the pattern from memory.
+
+**Before you build anything here, check it doesn't already exist.** This file will drift
+like every other; `ls src/main/java/mk/ukim/finki/phd/model/` and a grep cost you thirty
+seconds and are always right. If you find a line here that is already done, tick it — that
+is a real contribution, not an errand.
+
+**Sizes** are relative, assuming you have done the setup in `STEP-BY-STEP.md` §1–§7:
+**S** ≈ an evening · **M** ≈ a weekend · **L** ≈ the biggest single thing on the board.
+
+---
+
+## The board at a glance
+
+One application moves left to right. **The handoff between slices is always a status** —
+that is the only coupling, which is why the slices can be built in parallel.
+
+```
+  SLICE 1          SLICE 2            SLICE 3              SLICE 4          SLICE 5
+ Кандидат      Админ. служба    Совет / Координатор    Совет + Стручен   Ментор + кандидат
+    │                │                   │                    │                 │
+  DRAFT              │                   │                    │                 │
+    │ submit ────────┤                   │                    │                 │
+ SUBMITTED           │                   │                    │                 │
+    │                ▼                   │                    │                 │
+    │      UNDER_ADMINISTRATIVE_REVIEW    │                    │                 │
+    │                │                   │                    │                 │
+    │      docs complete?                 │                    │                 │
+    │        ├── no ──> INELIGIBLE (reason: INCOMPLETE_DOCUMENTS)                │
+    │        └── yes ──┤                  │                    │                 │
+    │                  └──> UNDER_ACADEMIC_REVIEW              │                 │
+    │                                     │                    │                 │
+    │                            U1–U5 evaluated               │                 │
+    │                     ├── ELIGIBLE / ELIGIBLE_WITH_EXCEPTION                 │
+    │                     └── INELIGIBLE (structured reason)   │                 │
+    │                                     │                    │                 │
+    │                                  RANKED                  │                 │
+    │                                     │ publish prelim. lists (anonymised)   │
+    │                     PRELIMINARY_ACCEPTED / PRELIMINARY_REJECTED            │
+    │                                     │                    │                 │
+    │  file appeal ──────────────────────────────────> APPEAL_SUBMITTED          │
+    │  (T1.1 screen,                      │                    │                 │
+    │   T4.1 entity)                      │            council decides — FINAL   │
+    │                                     │                    │                 │
+    │                                     │       FINAL_ACCEPTED / FINAL_REJECTED│
+    │                                     │                    │                 │
+    │                                     │                    └──> mentor final │
+    │                                     │                         consent      │
+    │                                     │                              │       │
+    └─────────────────────────────────────────────────────────────> ENROLLED ◄───┘
+                                                             (contract + 3 signatures)
+```
+
+Running alongside all of it, with no status of its own: **Slice 0**, the coordinator's
+setup — create конкурс, add programmes, set slots, set required documents, accredit
+mentors. *Everything above depends on this existing.*
+
+| Slice | Owner | Tasks | Done | State |
+|---|---|---|---|---|
+| **0 — Coordinator setup** | *unclaimed* | 5 | 0 | ❌ **blocks realistic setup for everyone** |
+| **1 — Candidate portal** | *(built)* | 1 | 0 | ✅ except the appeal screen |
+| **2 — Administrative review** | *unclaimed* | 4 | 0 | ❌ smallest remaining slice |
+| **3 — Academic review & ranking** | *unclaimed* | 9 | 0 | ❌ **largest** |
+| **4 — Appeals & final list** | *unclaimed* | 9 | 0 | ❌ |
+| **5 — Enrollment & contract** | *unclaimed* | 10 | 0 | ❌ mentor half partly built |
+| **X — Cross-cutting** | *unclaimed* | 5 | 0 | 🟡 polish |
+
+**Suggested order:** Slice 0 → 2 → 3 → 4, with 5 running in parallel (its Half B only needs
+`FINAL_ACCEPTED`, which you can force as `admin` while developing).
+
+**Blocked? Don't wait.** Log in as `admin` and force the status you need, or edit the row:
+`docker exec -it phd-db psql -U phd -d phd`. Nobody should sit idle waiting for a slice.
+
+---
+
+## Slice 0 — The coordinator's setup
+
+> **Nobody owns this, and it degrades everyone else.** A конкурс cannot currently define
+> its own paperwork or its own accredited mentors from the UI — only `DevDataSeeder` sets
+> those. Every other slice is demoed against seeded data until this exists.
+>
+> **Receives:** nothing. **Hands on:** a properly configured конкурс to Slice 1.
+> **Actor:** `COORDINATOR` (and `SP_COUNCIL` — the spec is ambiguous, both are permitted).
+> **Login:** `koordinator` / `lozinka`. **Route `/calls/**` is already wired** in
+> `SecurityConfig` to both roles.
+>
+> **What exists:** `CallService` (`allCalls`, `call`, `programmesOf`, `createCall`,
+> `addProgramme`, `publish`), `CallController` (list, detail, create, add programme,
+> publish), `templates/call/{list,detail}.html`.
+>
+> **Slice done when:** a coordinator can create a конкурс, define its required documents,
+> accredit mentors with slots, publish it, and drive it through to `ARCHIVED` — with no
+> seeded data involved.
+
+| ☐ | # | Task | Size | Blocked by | Files |
+|---|---|---|---|---|---|
+| ☐ | **T0.1** | **Required-document config screen** per конкурс/programme. Coordinator picks from the eight fixed `document_type` rows and marks each mandatory or not | M | — | `service/CallService` + impl, `web/call/`, `templates/call/` |
+| ☐ | **T0.2** | **Drive the конкурс lifecycle** `ACTIVE → CLOSED → ARCHIVED`. Only `DRAFT → PUBLISHED` has a screen today (`CallController` line 87) | S | — | `service/CallService` + impl, `web/call/`, `templates/call/detail.html` |
+| ☐ | **T0.3** | **Mentor accreditation screen** — add/remove accredited mentors on a конкурс, set slots each, show how many are used. The table (`call_study_program_mentor`) and the V3 capacity trigger exist; **nothing in the UI writes them** | M | — | extend `service/MentorService` + impl, `web/call/`, `templates/call/` |
+| ☐ | **T0.4** | **V15 migration — the Art. 20(5) fields we never modelled:** организатор/единица, критериуми за селекција, други елементи. Also restate времетраење на студиите per конкурс (it lives only on `study_program`) | S | — | `db/migration/V15__*.sql`, `model/Call.java`, `web/call/` |
+| ☐ | **T0.5** | Enforce *"листата на ментори утврдена **пред** објавување"* — refuse `publish()` when a programme on the конкурс has no accredited mentors | S | T0.3 | `service/impl/CallServiceImpl`, ideally also a DB guard |
+
+**⚠️ Notes**
+- **T0.1:** creating *new* document types is deliberately **not** allowed. The coordinator
+  picks from the eight fixed types; `OTHER` is the escape hatch for *"други документи
+  утврдени во конкурсот"*.
+- **T0.4:** claim the migration number **in the group chat** before you write it. V1–V14 are
+  applied; **the next free number is V15**. There is no V13 — it was skipped while numbering
+  and never existed. **Never edit an applied migration** — Flyway checksums them.
+
+---
+
+## Slice 1 — Candidate portal · ✅ essentially done
+
+> **This is the worked example.** Everything a кандидат does alone: make an account, fill in
+> an application, attach paperwork, submit. The only slice a member of the public touches.
+>
+> **Receives:** a published конкурс. **Hands on:** `SUBMITTED` → Slice 2.
+> **Login:** `ana` / `lozinka`.
+>
+> **Built:** self-registration, list my applications, create a draft, add prior education
+> (просек per cycle, Art. 21 *посебно*), propose an accredited mentor, upload documents
+> against the конкурс's required-document checklist, delete a draft, and submit — where the
+> submit is refused **by the database** if a required document is missing.
+>
+> **Entities:** none left. `Candidate`, `Application`, `PriorEducation`,
+> `ApplicationDocument`, `DocumentType`, `CallStudyProgramRequiredDocument` all exist.
+>
+> **Read before building any other slice:** `web/candidate/CandidateApplicationController`,
+> `service/impl/CandidateApplicationServiceImpl`, `templates/candidate/application-detail.html`.
+
+| ☐ | # | Task | Size | Blocked by | Files |
+|---|---|---|---|---|---|
+| ☐ | **T1.1** | **Appeal-filing screen.** A candidate whose outcome was `PRELIMINARY_REJECTED` or `INELIGIBLE` writes an образложение, attaches evidence, and files. Performs T11/T12 | M | **T4.1** (shares the `Appeal` entity) | `service/`, `web/candidate/`, `templates/candidate/` |
+
+**⚠️ Notes**
+- **T1.1 shares the `Appeal` entity with Slice 4.** Agree in the group chat who writes the
+  class — then the other person just uses it. This is the one genuine cross-slice collision
+  on the board.
+- The appeal window is a deadline on the `Call`; the DB rejects filing outside it.
+
+---
+
+## Slice 2 — Administrative review
+
+> **The paperwork gate.** Someone in the служба opens a submitted application and answers
+> one question: *is the documentation complete?* If yes it goes to the academics; if no it
+> is rejected with a structured reason. **No academic judgement happens here** — this slice
+> never looks at grades.
+>
+> **Receives:** `SUBMITTED` (Slice 1). **Hands on:** `UNDER_ACADEMIC_REVIEW` → Slice 3, or
+> terminates at `INELIGIBLE` with reason `INCOMPLETE_DOCUMENTS`.
+> **Actor:** `ADMIN_OFFICE`. **Login:** `sluzba` / `lozinka`.
+> **Route `/review/**` is already wired** to `ADMIN_OFFICE`, `COORDINATOR`, `SP_COUNCIL`.
+>
+> **Entities to write: none.** Slice 1's upload feature already built
+> `ApplicationDocument`, `DocumentType` and `CallStudyProgramRequiredDocument`, *and* the
+> required-vs-attached comparison already exists as
+> `CandidateApplicationService.requiredDocuments(...)` returning
+> `RequiredDocumentStatus(documentTypeCode, mandatory, attached)`. **Reuse it — do not
+> write it again.**
+>
+> **The database already guarantees:** only your three moves are legal for `ADMIN_OFFICE`; a
+> move to `INELIGIBLE` without a reason code is refused; both steps are audited with your
+> username.
+>
+> **Slice done when:** you can take a submitted application to academic review *or* reject
+> it with a reason, and `application_status_change` shows both steps with your username.
+
+| ☐ | # | Task | Size | Blocked by | Files |
+|---|---|---|---|---|---|
+| ☐ | **T2.1** | `AdministrativeReviewService` + impl — two methods, each a thin call to `ApplicationTransitionService`. Almost no logic of your own | S | — | `service/`, `service/impl/` |
+| ☐ | **T2.2** | **Queue screen** — applications with status `SUBMITTED`: шифра, programme, submission date, newest first, each linking to the detail | S | T2.1 | `web/review/`, `templates/review/queue.html` |
+| ☐ | **T2.3** | **Detail screen** — candidate data, prior education, and the document list with each required item marked present/missing. Two actions: *Премини на академска проверка* and *Одбиј — некомплетна документација* (**must** collect a reason) | M | T2.1 | `web/review/`, `templates/review/detail.html` |
+| ☐ | **T2.4** | **Tests** — both transitions **and their rejection paths**: wrong role refused, `INELIGIBLE` without a reason refused, illegal from→to refused | S | T2.1 | `src/test/java/.../service/` |
+
+**⚠️ The three transitions you own**
+
+```java
+transitions.transition(id, ApplicationStatus.UNDER_ADMINISTRATIVE_REVIEW, role, user);
+transitions.transition(id, ApplicationStatus.UNDER_ACADEMIC_REVIEW,       role, user);
+transitions.transition(id, ApplicationStatus.INELIGIBLE, role, user,
+                       RejectionReason.INCOMPLETE_DOCUMENTS, "недостасува CV"); // reason REQUIRED
+```
+
+Take `role` from `currentUser.role().orElseThrow()` — **never** hardcode `ActorRole.ADMIN_OFFICE`.
+
+---
+
+## Slice 3 — Academic review, eligibility and ranking · ★ the largest
+
+> **Where the Правилник actually decides someone's future.** For each candidate: are
+> conditions U1–U5 met? Then rank everyone who qualifies, and publish two anonymised lists.
+> This is the intellectual core of the system.
+>
+> **Receives:** `UNDER_ACADEMIC_REVIEW` (Slice 2). **Hands on:** published preliminary lists
+> and `PRELIMINARY_ACCEPTED` / `PRELIMINARY_REJECTED` → Slice 4.
+> **Actor:** `SP_COUNCIL` — and `COORDINATOR`, since V12 permits both. **Login:** `sovet`.
+> **Route `/council/**` is already wired** to `COORDINATOR` and `SP_COUNCIL`.
+>
+> **The database already guarantees:** you cannot mark someone `ELIGIBLE` while a condition
+> is unmet or still pending; `ELIGIBLE_WITH_EXCEPTION` is possible **only on U2** and only
+> where that programme grants the Art. 21 7.50 exception; **a published list and its rows
+> are immutable** (Art. 29(3), by trigger, with an audited admin override); you cannot
+> accept beyond programme places or mentor capacity.
+>
+> **Slice done when:** a submitted application can be evaluated, ranked, and appear on a
+> published preliminary list identified **only by its шифра**.
+
+| ☐ | # | Task | Size | Blocked by | Files |
+|---|---|---|---|---|---|
+| ☐ | **T3.1** | **`AdmissionList` entity** → `admission_list` (V7). Fields: `callStudyProgram`, `listType`, `published`, `publishedAt`, `publishedBy`, `createdAt` | S | — | `model/AdmissionList.java` |
+| ☐ | **T3.2** | **`AdmissionListEntry` entity** → `admission_list_entry` (V7). Fields: `admissionList`, `application`, `rank`, `note` | S | T3.1 | `model/AdmissionListEntry.java` |
+| ☐ | **T3.3** | Repositories for both | S | T3.2 | `repository/` |
+| ☐ | **T3.4** | **Review queue screen** — applications in `UNDER_ACADEMIC_REVIEW` | S | — | `web/council/`, `templates/council/` |
+| ☐ | **T3.5** | **Eligibility screen** — *the heart of it.* Show the computed facts (total ECTS **summed**, the **worst** per-cycle просек, English proven or not) with U1–U3 already decided. Then two radio groups for the human decisions: **U4** соодветност на претходните студии, **U5** additional conditions. On save the overall outcome appears | **L** | T3.4 | `web/council/`, `templates/council/` |
+| ☐ | **T3.6** | `RankingService` + **ranking screen** — eligible candidates for one programme, a rank number per row | M | T3.5 | `service/`, `web/council/` |
+| ☐ | **T3.7** | `AdmissionListService` — build / preview / publish | M | T3.3, T3.6 | `service/`, `service/impl/` |
+| ☐ | **T3.8** | **Preliminary lists screen** — build both lists, preview, then publish. **Publishing is one-way; warn before the button.** Lists show шифра, **never a name** | M | T3.7 | `web/council/`, `templates/council/` |
+| ☐ | **T3.9** | **Tests** — every U1–U5 outcome path, every transition **including the rejection paths**, and the immutability of a published list | M | T3.8 | `src/test/java/` |
+
+**⚠️ Notes**
+- **Do not re-implement the rules.** `EligibilityService` already runs U1–U5:
+  ```java
+  var evaluation = eligibilityService.evaluateAndRecord(
+          applicationId, EnglishProofStatus.PROVEN, HumanDecision.APPROVED,
+          HumanDecision.APPROVED, currentUser.requireUsername());
+  ```
+- **T3.1 has a CHECK that will bite you:** `published = true` **requires** both `publishedAt`
+  and `publishedBy`. Set all three together or the insert fails.
+- **T3.5** is the only place the U1–U5 model becomes user-visible, and the only screen where
+  a human decision (U4) is recorded. Give this to whoever has the most time.
+- **Transitions you own:** `→ ELIGIBLE`, `→ INELIGIBLE` (needs a reason), `→ RANKED`,
+  `→ PRELIMINARY_ACCEPTED`, `→ PRELIMINARY_REJECTED`.
+
+---
+
+## Slice 4 — Appeals and the final list
+
+> **Due process.** A rejected candidate contests the decision, the совет rules on it **once
+> and irreversibly**, and then the Стручен совет confirms the final list for the whole
+> University. Every action here is a legal act under Art. 28–29.
+>
+> **Receives:** `PRELIMINARY_*` outcomes (Slice 3). **Hands on:** `FINAL_ACCEPTED` → Slice 5.
+> **Actors:** `SP_COUNCIL` and `DOCTORAL_BOARD`. **Logins:** `sovet`, `strucen`.
+> **Route `/board/**` is already wired** to `DOCTORAL_BOARD`. **`/appeals/**` is not** — see T4.8.
+>
+> **The database already guarantees:** an appeal may only be filed against a
+> `PRELIMINARY_REJECTED` or `INELIGIBLE` outcome (CHECK constraint); a recorded decision
+> **cannot be changed or cleared**; only `DOCTORAL_BOARD` may author a `FINAL_*` status;
+> published lists show only the шифра.
+>
+> **Slice done when:** a rejected candidate can appeal, the council can decide once and only
+> once, and the Board can publish an anonymised final list.
+
+| ☐ | # | Task | Size | Blocked by | Files |
+|---|---|---|---|---|---|
+| ☐ | **T4.1** | **`Appeal` entity** → `appeal` (V8). Fields: `application`, `appealTypeCode`, `preliminaryStatus`, `rationale` (**required**), `submittedAt`, `decision`, `decisionRationale`, `decidedBy`, `decidedAt`. **Coordinate with T1.1** | S | — | `model/Appeal.java` |
+| ☐ | **T4.2** | **`AppealDocument` entity** → `appeal_document` (V8). Fields: `appeal`, `fileName`, `contentType` (FK to `allowed_document_format`), `storageRef`, `uploadedAt` | S | T4.1 | `model/AppealDocument.java` |
+| ☐ | **T4.3** | `AppealService` — decide an appeal, once and only once | M | T4.1 | `service/`, `service/impl/` |
+| ☐ | **T4.4** | **Appeal inbox** (council) — appeals awaiting a decision, with rationale and attached evidence | S | T4.3 | `web/appeals/`, `templates/appeals/` |
+| ☐ | **T4.5** | **Decide screen** — accept / partially accept / reject, with a written rationale. **Warn before saving: this cannot be undone** (Art. 28(3)) | M | T4.3 | `web/appeals/`, `templates/appeals/` |
+| ☐ | **T4.6** | `FinalListService` — confirm + publish. Reuses `AdmissionList` with `listType = 'FINAL'` | M | T3.7, T4.3 | `service/`, `service/impl/` |
+| ☐ | **T4.7** | **Board screen** — preliminary lists per programme, *Утврди конечна листа*, publish | M | T4.6 | `web/board/`, `templates/board/` |
+| ☐ | **T4.8** | Add `/appeals/**` to `SecurityConfig` for `SP_COUNCIL` | S | — | `config/SecurityConfig.java` ⚠️ shared |
+| ☐ | **T4.9** | **Tests** — decide-once enforcement, the CHECK on `preliminaryStatus`, only the Board authoring `FINAL_*` | M | T4.7 | `src/test/java/` |
+
+**⚠️ Notes**
+- **Two CHECKs on `appeal` to know about:** `preliminaryStatus` may only be
+  `PRELIMINARY_REJECTED` or `INELIGIBLE`; and if `decision` is set then `decidedBy` and
+  `decidedAt` **must** be too.
+- **Which of Art. 27(2)'s two lists is appealable is still an open question** — see
+  `docs/notes/open-regulatory-questions.md` #2. Reading A is now a database constraint, so
+  changing it costs a migration. Don't silently widen it.
+- **T4.8 edits `SecurityConfig.java`, a shared file.** Keep the diff to one line and say so
+  in the group chat.
+- **Transitions you own:** council — `APPEAL_SUBMITTED → PRELIMINARY_ACCEPTED` / `→
+  PRELIMINARY_REJECTED`; board — `→ FINAL_ACCEPTED`, `→ FINAL_REJECTED`.
+- The hardest thing here is not code — it is **making irreversibility obvious before someone
+  clicks**.
+
+---
+
+## Slice 5 — Mentors, enrollment and the study contract
+
+> **Two halves that share an actor.** **Half A:** who may supervise, and how many students
+> each can take. **Half B:** turning an accepted candidate into an enrolled doctoral student
+> with a signed contract and a dossier — the last step in the whole system.
+>
+> **Receives:** nothing for Half A; `FINAL_ACCEPTED` for Half B.
+> **Hands on:** `ENROLLED` and a row in `doctoral_student_full`. End of the line.
+> **Route `/mentor/**` is wired** to `MENTOR`. **`/enrollment/**` is not** — see T5.9.
+>
+> **Half A is partly built.** `Mentor`, `CallStudyProgramMentor`, `MentorConsent` and
+> `MentorService` (`candidatesFor`, `consentsFor`, `recordConsent`) all exist, and
+> `web/mentor/` + `templates/mentor/candidates.html` let a mentor see their proposed
+> candidates and grant Art. 31 consent. **The coordinator's accreditation screen is
+> [T0.3](#slice-0--the-coordinators-setup)** — it is filed under Slice 0 because it blocks
+> everyone, not just this slice.
+>
+> **The database already guarantees:** acceptance is blocked past mentor capacity *or*
+> programme places; a contract can only be generated for a `FINAL_ACCEPTED` application
+> (Art. 32); **enrollment requires all three signatures** — the trigger counts them and
+> refuses at fewer than 3 (Art. 32(2)); a dossier only opens for an `ENROLLED` application;
+> matriculation numbers are unique.
+>
+> **Slice done when:** an accepted candidate can enrol, and `doctoral_student_full` shows
+> them linked to programme, mentor and конкурс.
+
+| ☐ | # | Task | Size | Blocked by | Files |
+|---|---|---|---|---|---|
+| ☐ | **T5.1** | **`StudyContract` entity** → `study_contract` (V6). Fields: `application`, `contractNumber`, `generatedAt`, `note` | S | — | `model/StudyContract.java` |
+| ☐ | **T5.2** | **`StudyContractSignature` entity** → `study_contract_signature` (V6). Fields: `studyContract`, `signatoryRole` (**студент / раководител / декан**), `signedBy`, `signedAt`. **Composite key** on contract + role | M | T5.1 | `model/StudyContractSignature.java` |
+| ☐ | **T5.3** | **`DoctoralStudent` entity** → `doctoral_student` (V6). Fields: `application`, `matriculationNumber` (матичен број, unique), `academicStatus`, `enrolledAt` | S | — | `model/DoctoralStudent.java` |
+| ☐ | **T5.4** | Repositories for all three | S | T5.3 | `repository/` |
+| ☐ | **T5.5** | `EnrollmentService` — confirm, generate contract, collect signatures, open dossier | **L** | T5.4 | `service/`, `service/impl/` |
+| ☐ | **T5.6** | **Enrollment confirmation screen** — candidate with `FINAL_ACCEPTED` confirms. Performs T17 | M | T5.5 | `web/enrollment/`, `templates/enrollment/` |
+| ☐ | **T5.7** | **Contract generation screen** | M | T5.5 | `web/enrollment/`, `templates/enrollment/` |
+| ☐ | **T5.8** | **Signature collection** — the three signatures. The DB refuses enrollment at fewer than 3 | M | T5.7 | `web/enrollment/`, `templates/enrollment/` |
+| ☐ | **T5.9** | Add `/enrollment/**` to `SecurityConfig` | S | — | `config/SecurityConfig.java` ⚠️ shared |
+| ☐ | **T5.10** | **Tests** — the three-signature trigger, contract only for `FINAL_ACCEPTED`, matriculation uniqueness, dossier only when `ENROLLED` | M | T5.8 | `src/test/java/` |
+
+**⚠️ Notes**
+- **Transition you own:** `FINAL_ACCEPTED → ENROLLED`, role `CANDIDATE` (one of the two
+  cases where hardcoding the role is legitimate).
+- **раководител vs координатор is an open question** (`open-regulatory-questions.md` #4):
+  Art. 32(2) has the раководител sign the договор, the spec names the координатор. T5.2
+  stores a `signatoryRole` string, which sidesteps it — **don't resolve it in code**.
+- **Splittable between two people** along the A/B line if T0.3 comes back to this slice.
+
+---
+
+## Cross-cutting
+
+> Not owned by a slice. Small, and each one is visible in a demo.
+
+| ☐ | # | Task | Size | Blocked by | Files |
+|---|---|---|---|---|---|
+| ☐ | **TX.1** | **Take the remaining flash messages through i18n.** 10 hardcoded Macedonian strings survive in 4 controllers — `CandidateApplicationController` (4: lines 90, 101, 116, 129), `AdminController` (3: lines 39, 49, 61), `MentorController` (1: line 46), `CallController` (2: lines 80, 91). `RegistrationController` already does this correctly with `errorKey` — **copy its pattern** | M | — | `web/**`, `messages*.properties` ⚠️ shared |
+| ☐ | **TX.2** | **Friendly "disallowed document format" message.** The FK rejects it, but the user sees a raw database error | S | — | `web/candidate/` |
+| ☐ | **TX.3** | **Stop surfacing raw `e.getMessage()` to users** — several controllers pass exception text straight to the view. Related to TX.1 and TX.2 | M | TX.1 | `web/**` |
+| ☐ | **TX.4** | **Status history timeline** on the candidate's application detail. `application_status_change` already holds every step with actor and timestamp; nothing displays it | S | — | `web/candidate/`, `templates/candidate/` |
+| ☐ | **TX.5** | **`@WebMvcTest` coverage for the new screens.** Only `HomeControllerTest` and `StudyProgramControllerTest` exist today | M | per slice | `src/test/java/.../web/` |
+
+**⚠️ Notes**
+- **TX.1 edits `messages*.properties`, the highest-collision file on the project.** Add keys
+  to **all three** bundles (`messages`, `messages_en`, `messages_mk`) — they are currently
+  key-complete with no drift, and it's worth keeping that true.
+
+---
+
+## Appendix — coverage against the professor's specification
+
+Checked line by line against `docs/professor-spec.pdf`. This is the "did we meet the spec"
+audit, as distinct from "what do I build next" above. Legend: ✅ done · 🟡 partial · ❌ not started.
+
+### Актери
+
+| Actor | Role code | State |
+|---|---|---|
+| Кандидат | `CANDIDATE` | ✅ registers, applies, uploads, tracks |
+| Координатор на студиска програма | `COORDINATOR` | 🟡 can create конкурси; setup + academic-review screens missing → Slice 0, Slice 3 |
+| Ментор | `MENTOR` | ✅ sees candidates, grants Art. 31 consent |
+| Стручен совет за докторски студии | `DOCTORAL_BOARD` | 🟡 transitions exist, no screens → Slice 4 |
+| Систем администратор | `SYSTEM_ADMIN` | ✅ role switching, edit/delete/force status |
+| Административна служба | `ADMIN_OFFICE` | 🟡 transitions exist, no screens → Slice 2 |
+| Совет на студиска програма | `SP_COUNCIL` | 🟡 transitions exist, no screens → Slice 3, 4 |
+
+`WebsiteAdministrator` appears in the spec but is **not implemented** and has no `ActorRole`
+— publishing to the website is out of scope.
+
+### Управување со конкурс — Art. 20(5) required fields
+
+| Field | State |
+|---|---|
+| академска година | ✅ |
+| назив на конкурс | ✅ |
+| назив на студиска програма | ✅ per programme, via `call_study_program` |
+| **организатор/единица** | ❌ not modelled → **T0.4** |
+| број на слободни места | ✅ per programme |
+| листа на ментори | 🟡 table + capacity enforced; no screen → **T0.3** |
+| **времетраење на студиите** | 🟡 on `study_program`, not restated per конкурс → **T0.4** |
+| **услови за запишување** | 🟡 U1–U3 thresholds configured; no free-text conditions field |
+| **критериуми за селекција** | ❌ not modelled → **T0.4** |
+| висина на школарина | ✅ |
+| услов/доказ за англиски | ✅ (`english_level_min`) |
+| рокови (сите пет) | ✅ ordered and enforced |
+| **други елементи** | ❌ not modelled → **T0.4** |
+
+**Lifecycle** `draft → published → active → closed → archived`: ✅ all five valid and
+constrained · 🟡 only `DRAFT → PUBLISHED` has a screen → **T0.2** · ❓ whether a superseded
+*published* конкурс must be retained as a distinct version is still open
+(`open-regulatory-questions.md` #3).
+
+### Управување со слободни места и ментори
+
+| Requirement | State |
+|---|---|
+| број на слободни места | ✅ set when adding a programme to a конкурс |
+| **број на места по ментор** | 🟡 stored, no screen → **T0.3** |
+| **лимити по организациона единица/област** | ❌ not modelled |
+| конкурс linked to accredited mentors with free places | 🟡 modelled; no screen → **T0.3**; *"утврдена пред објавување"* not enforced → **T0.5** |
+| prevent admission over mentor capacity | ✅ **enforced by the database** (V3 trigger), tested |
+
+### Поднесување кандидатура
+
+| Requirement | State |
+|---|---|
+| избор на студиска програма | ✅ |
+| избор/предлог на ментор | ✅ only accredited mentors offered |
+| внес на лични и контакт податоци | ✅ at registration |
+| внес на податоци за претходно образование | ✅ |
+| внес на просек | ✅ **per cycle** (Art. 21 *посебно*) |
+| внес на истражувачки интерес | ✅ |
+| прикачување документација | ✅ |
+| configurable required-document list per конкурс | 🟡 modelled and drives the checklist; **no screen** → **T0.1** |
+
+**Automatic checks:** сите задолжителни полиња 🟡 HTML-level only · сите задолжителни
+документи ✅ DB-enforced, the message names them · дозволен формат 🟡 DB-enforced but the
+error is raw → **TX.2** · почитувани рокови ✅ DB trigger.
+
+**Statuses** — all fourteen exist and are enforced by the guard. ✅
+
+### Валидација на кандидатура
+
+| Requirement | State |
+|---|---|
+| Администратор/служба: комплетност на документи | 🟡 rule enforced; no screen → **Slice 2** |
+| Координатор: соодветност, просек, критериуми, ментор | 🟡 `EligibilityService` computes; no screen → **T3.5** |
+| исход ELIGIBLE / ELIGIBLE_WITH_EXCEPTION / INELIGIBLE | ✅ computed and recorded |
+| структурирана причина за одбивање | ✅ all seven reason codes, FK-enforced |
+
+### Листи · Приговори · Конечна листа · Запишување
+
+| Area | State |
+|---|---|
+| Preliminary lists, anonymised by шифра | 🟡 schema + immutability done; no screens → **Slice 3** |
+| Appeals (submit, decide, finality) | 🟡 schema + transitions done; no screens → **Slice 1 T1.1, Slice 4** |
+| Final list by the Стручен совет | 🟡 schema done; no screens → **Slice 4** |
+| Enrollment, contract, three signatures, dossier | 🟡 schema done; no screens → **Slice 5** |
+| Following one's own application status | ✅ shown on list and detail; a history timeline would be better → **TX.4** |
+
+### Foundations — done, do not rebuild
+
+| Thing | Where |
+|---|---|
+| Database V1–V14, every rule enforced, each migration citing its article | `src/main/resources/db/migration/` |
+| Eligibility rules U1–U5 — pure Java, no Spring, no DB | `eligibility/` |
+| `EligibilityService` — runs the rules, records the result | `service/` |
+| `ApplicationTransitionService` — **the only legal way to change status** | `service/` |
+| Login + seven roles + `CurrentUser` | `config/SecurityConfig` |
+| Self-registration (already fully i18n'd) | `service/RegistrationService`, `web/RegistrationController` |
+| 14 entities + repositories | `model/`, `repository/` |
+| Document upload, local disk | `service/DocumentStorage` + `impl/LocalDiskDocumentStorage` |
+| Конкурс create / add programme / publish | `service/CallService`, `web/call/` |
+| Mentor consent (Art. 31) | `service/MentorService`, `web/mentor/` |
+| Administration — role switch, force status, edit/delete | `service/AdminService`, `web/admin/` |
+| Layout, FINKI theme, MK/EN i18n | `templates/fragments.html`, `static/css/app.css` |
+| Demo data — 2 programmes, an open конкурс, an accredited mentor, 7 accounts | `config/DevDataSeeder` |
+| 9 test classes, ~66 tests | `src/test/java/` |

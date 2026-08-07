@@ -1,132 +1,140 @@
-# Onboarding — doctoral admissions (for the team, and for Claude Code)
+# Onboarding — where everything lives
 
-Read this first if you're joining the project — whether you're a teammate or a Claude
-Code session picking up the work. It orients you to where we are, how we work, and where
-everything lives.
+An index: which file to open, where code goes, how to name things. Conventions are in
+`CLAUDE.md`, commands in `STEP-BY-STEP.md`, state in `TASKS.md`.
 
-## If you're using Claude Code
+---
 
-`CLAUDE.md` (repo root) is loaded automatically at the start of every session — it holds
-the conventions, decisions, glossary, and stack. You already have that context; you don't
-need to paste it. This file is the human-readable tour on top of it.
+## 1. The files
 
-Two project facts that were kept in the original machine's Claude Code *memory* (which is
-per-user and does **not** travel through git) — worth saving to your own memory:
+**Root — the four you will actually open**
 
-- **The deliverable is a working frontend+backend app, not only the database schema.** The
-  schema is the primary/graded artifact, but a running app is required. Architecture:
-  server-rendered Spring Boot + Thymeleaf, one app (not SPA + REST). Decided because the
-  team is five generalists.
-- **Five collaborators, all generalists.** Work on feature branches + PRs into `main`.
-  Don't commit straight to `main`. **Review goes to @avonamolos** — `.github/CODEOWNERS` is
-  `* @avonamolos`, so she is requested automatically and is the only approver.
+| File | What it is | Open it when |
+|---|---|---|
+| [`../../TASKS.md`](../../TASKS.md) | **The single source of state.** Every remaining task, grouped into the five vertical slices, with size, blockers and done-when | You want to know what to build, or you just finished something |
+| [`../../STEP-BY-STEP.md`](../../STEP-BY-STEP.md) | The commands: clone → running app → merged PR. Plus the build pattern with real code, and troubleshooting | You are setting up, building a screen, or something broke |
+| [`../../CLAUDE.md`](../../CLAUDE.md) | Conventions, glossary, stack, and the reasoning behind every decision. Loaded automatically by Claude Code | You need to know *why*, or what a Macedonian term maps to |
+| [`../../README.md`](../../README.md) | The front door | Never, really — it points here |
 
-## What this project is
+**Sources of truth** — when code and these disagree, **the documents win.**
 
-A system for third-cycle (doctoral / PhD) admissions at FINKI, UKIM — from opening a
-конкурс through preliminary lists, appeals, the final list, and enrollment. It mirrors the
-existing FINKI systems for other study cycles. Source of truth is `docs/` (the Правилник
-and the professor's specification); when code and those disagree, the documents win.
+| File | What it is |
+|---|---|
+| [`../regulations.pdf`](../regulations.pdf) | The Правилник (Универзитетски гласник бр. 530, 31.12.2020). ~26 pages, Macedonian |
+| [`../professor-spec.pdf`](../professor-spec.pdf) | The professor's specification, with use-case diagrams |
 
-## Current state (2026-08-05)
+They are scanned text — `brew install poppler` (or `apt install poppler-utils`) and use
+`pdftotext` to search them.
 
-**This file gives the shape of the project in prose.** For *what is built and what is
-missing, feature by feature against the professor's specification*, the authority is
-[`spec-coverage.md`](spec-coverage.md) — it is checked line by line against the spec and is
-the file to update when you finish something. Keep this one for orientation; keep the
-detail there.
+**These notes** (`docs/notes/`)
 
-**Database — complete for admissions.** Flyway V1–V14, each migration citing the regulation
-article it enforces, each constraint tested against a real PostgreSQL 17:
+| File | What it is |
+|---|---|
+| `onboarding.md` | This file — the index |
+| [`open-regulatory-questions.md`](open-regulatory-questions.md) | Four ambiguities in the Правилник, **still unanswered**, each with the reading currently encoded and what breaks if it is wrong |
+| [`transition-map.md`](transition-map.md) | The status machine: 14 states, 18 edges, who may drive each, and decisions D1–D6 |
 
-| V1 | core: Call, StudyProgram, CallStudyProgram, Candidate, Application, PriorEducation |
-|----|---|
-| V2 | application status machine: audit trail + unbypassable DB transition guard |
-| V3 | mentors, accredited-mentor slots, Art. 20(3) capacity |
-| V4 | eligibility evaluation (U1–U5, three outcomes) |
-| V5 | application documents |
-| V6 | enrollment + study contract |
-| V7 | admission lists (anonymised, immutable) |
-| V8 | appeals |
-| V9 | app_user — the people who log in |
-| V10 | administration tools: the unrestricted `SYSTEM_ADMIN` role |
-| V11 | `MENTOR` as an actor with a login, for Art. 31 consent |
-| V12 | coordinator may also perform the academic review (the ambiguity is left open) |
-| V14 | display order for document types |
+**`background/`** — settled reasoning, kept because it is still *true*, not because it is
+still *actionable*. Read it to understand why something is the way it is. **Never read it as
+a task list.**
 
-There is **no V13** — the number was skipped while numbering and never existed. Nothing is
-missing. The next free number is **V15**.
+| File | What it is |
+|---|---|
+| [`background/guard-bypass-in-magisterski.md`](background/guard-bypass-in-magisterski.md) | Why our guards live in the database, traced with line numbers through the reference repo |
+| [`background/transition-map-open-questions.md`](background/transition-map-open-questions.md) | D1–D6 as originally posed, before they were decided. Useful when a reversible default finally gets reversed |
 
-**Java — the foundation, the candidate portal, and the actors around it.**
-- `eligibility/` — pure U1–U5 rules, no Spring or database, unit-tested in isolation.
-- `workflow/` — the status-machine vocabulary and the transition exception.
-- `model/` + `repository/` — entities for the core tables, validated against the schema.
-- `service/` — `EligibilityService` (runs the rules, records the result),
-  `ApplicationTransitionService` (the only legal way to change status),
-  `CandidateApplicationService` (Slice 1), `DocumentStorage`, `RegistrationService`,
-  `CurrentUser`.
-- `config/` — Spring Security form login, seven roles, i18n, dev demo data.
-- `web/` + `templates/` — home, study programmes, login, self-registration, the candidate
-  portal (including document upload and the proposed-mentor picker), конкурс management for
-  the coordinator, the mentor's consent screens, and the administration tools.
+> ⚠️ **One thing to know before you read `open-regulatory-questions.md`:** question #2 (which
+> of Art. 27(2)'s two lists is appealable) is **no longer hypothetical.** V8 encoded Reading A
+> as a CHECK constraint, so only `PRELIMINARY_REJECTED` and `INELIGIBLE` candidates may
+> appeal. Changing it now costs a migration.
 
-**Roughly half the app.** The database, the hard domain logic and security are done; what
-remains is mostly screens, which is the parallelisable part — see
-[`work-split.md`](work-split.md).
+---
 
-**What's next:** [`spec-coverage.md`](spec-coverage.md) ends with a ranked shortest path to
-a complete demo — coordinator configuration screens first, then slices 2–5. Slice 1 is
-finished apart from appeal filing, which is coordinated with Slice 4.
+## 2. Where code goes
 
-## How we work (the conventions worth internalising)
+Layered packages, under `src/main/java/mk/ukim/finki/phd/`:
 
-- **Server-rendered Spring Boot + Thymeleaf**, one app. Layered packages (`model`,
-  `repository`, `service` + `service/impl`, `web`, `config`) like the `magisterski`
-  reference.
-- **Feature branches + PRs into `main`**, reviewed by @avonamolos (the sole code owner).
-  Small, reviewable changes — under ~30 changed files.
-- **The database enforces the invariants**, not just the app — every rule that *can* be a
-  DB constraint *is* one (see `guard-bypass-in-magisterski.md` for why). The domain layer
-  enforces them too.
-- **Every migration cites its article.** Every constraint gets a test proving the database
-  *rejects* the violation — the constraint is the deliverable, so an untested one is
-  unverified.
-- **Eligibility rule logic stays pure Java** (no Spring, no DB), so it runs fast and in
-  isolation. The DB records and constrains the *result*; it does not recompute the rules.
-- **User-facing strings are Macedonian via i18n keys**, never hardcoded. Domain terms come
-  from the glossary in CLAUDE.md — don't invent translations or transliterate.
-- **Configuration over code:** thresholds, slots, deadlines, required docs are configured
-  per Call / per StudyProgram. No legal number (GPA 8.00/7.50, ECTS 300/360) is hardcoded.
+| Folder | Holds |
+|---|---|
+| `model/` | JPA entities — one per table, mirroring it exactly |
+| `repository/` | Spring Data interfaces |
+| `service/` | Service **interfaces**, plus exceptions and `CurrentUser` |
+| `service/impl/` | The implementations. `@Transactional` lives here |
+| `web/<area>/` | `@Controller`s, one folder per functional area |
+| `web/dto/` | DTOs that cross the web boundary. **There is no `model/dtos`** — deliberately |
+| `config/` | Security, i18n, dev seed data |
+| `eligibility/` | The U1–U5 rules. **Pure Java — no Spring, no database.** Keep it that way |
+| `workflow/` | The status-machine vocabulary: `ApplicationStatus`, `ActorRole` |
 
-## How to build and run
+And under `src/main/resources/`:
 
-**[`../../STEP-BY-STEP.md`](../../STEP-BY-STEP.md) is the full walkthrough** — prerequisites,
-database, demo accounts, and what to click. In short: Java 17 (set `JAVA_HOME`), then
-`./mvnw test`. The schema test needs Docker running (Testcontainers). The pure eligibility
-tests don't: `./mvnw -Dtest=EligibilityEvaluatorTest test`.
+| Folder | Holds |
+|---|---|
+| `templates/<area>/` | Thymeleaf views, matching the `web/<area>/` folder name |
+| `db/migration/` | Flyway migrations |
+| `messages*.properties` | i18n bundles — three of them |
+| `static/css/` | `app.css` |
 
-## The docs map
+### Own your folder
 
-- `../regulations.pdf`, `../professor-spec.pdf` — **source of truth** (Macedonian).
-- `../../STEP-BY-STEP.md` — the commands: clone → running app → your first merged slice.
-  Send new teammates there first.
-- `spec-coverage.md` — **what is built and what is missing**, checked line by line against
-  the professor's specification. The file to update when you finish something.
-- `open-regulatory-questions.md` — four ambiguities for the professor, still unanswered.
-  ⚠️ The appeal one (which of Art. 27(2)'s two lists is appealable) **is no longer
-  hypothetical**: V8 encoded Reading A as a CHECK constraint, so only `PRELIMINARY_REJECTED`
-  and `INELIGIBLE` candidates may appeal. Changing it now costs a migration.
-- `transition-map.md` — the status machine, its edges, and decisions D1–D6 (reversible
-  defaults, several pending the professor).
-- `guard-bypass-in-magisterski.md` — why guards live in the database, traced through the
-  reference repo.
-- `work-split.md` — who builds what. **§10 at the end is the full inventory:** every slice
-  explained, every entity still to write, every screen, how big each is, and a flow showing
-  how they hand work to each other.
+`<area>` is the slice you're on — `review`, `council`, `appeals`, `board`, `enrollment`.
+Controllers go in `web/<area>/`, templates in `templates/<area>/`.
 
-## Reference repos
+`model/`, `repository/` and `service/` stay flat. Too much is shared to split them — `Appeal`
+is used by two slices, `Application` by all five, so you'd end up with a `model/shared/`
+holding most of it anyway.
 
-`reference/common-model` and `reference/magisterski` are FINKI's existing systems, on disk
-but **gitignored** (not in this repo). They inform conventions only — we own our schema and
-database and do not follow their shared-DB pattern. CLAUDE.md records what was verified in
-them; you don't need them checked out to work here.
+**Four files everyone collides on.** Keep edits small, and say so in the group chat:
+
+```
+src/main/resources/templates/fragments.html
+src/main/resources/static/css/app.css
+src/main/resources/messages*.properties
+src/main/java/mk/ukim/finki/phd/config/SecurityConfig.java
+```
+
+---
+
+## 3. Naming
+
+| Thing | Rule | Example |
+|---|---|---|
+| **Migration** | `V<n>__snake_case.sql`, plain sequential integer. **Claim the number in the group chat first.** Cite the Правилник article in a header comment. **Never edit an applied one** — Flyway checksums them | `V15__call_organiser.sql` |
+| **Branch** | `feature/<task-id>-short-name`, using the ID from `TASKS.md` | `feature/T3.4-review-queue` |
+| **PR title** | Starts with the task ID | `T3.4 — review queue screen` |
+| **Entity** | Singular, matching the table in `@Table(name = ...)` | `AdmissionListEntry` → `admission_list_entry` |
+| **Service** | Interface `XService` in `service/`, impl `XServiceImpl` in `service/impl/` | `AppealService` / `AppealServiceImpl` |
+| **Controller** | `<Area>Controller` in `web/<area>/` | `web/council/CouncilController` |
+| **Template** | `templates/<area>/<screen>.html`, lowercase, hyphenated | `templates/council/eligibility.html` |
+| **i18n key** | Dotted, prefixed by area. Add to **all three** bundles — `messages`, `messages_en`, `messages_mk` | `review.queue.heading` |
+| **Test** | `<ClassUnderTest>Test`, mirroring the main package | `AppealServiceTest` |
+
+**Code, identifiers, comments and commit messages are English.** User-facing strings are
+Macedonian, but always through an i18n key — never hardcoded. Domain terms come from the
+glossary in `CLAUDE.md`: don't invent translations and don't transliterate.
+
+---
+
+## 4. The migrations, at a glance
+
+Flyway V1–V14, applied. Each cites the regulation article it enforces; each constraint is
+tested against a real PostgreSQL 17.
+
+| | |
+|---|---|
+| **V1** | core: Call, StudyProgram, CallStudyProgram, Candidate, Application, PriorEducation |
+| **V2** | application status machine: audit trail + the unbypassable DB transition guard |
+| **V3** | mentors, accredited-mentor slots, Art. 20(3) capacity |
+| **V4** | eligibility evaluation (U1–U5, three outcomes) |
+| **V5** | application documents |
+| **V6** | enrollment + study contract |
+| **V7** | admission lists (anonymised, immutable) |
+| **V8** | appeals |
+| **V9** | `app_user` — the people who log in |
+| **V10** | administration tools: the unrestricted `SYSTEM_ADMIN` role |
+| **V11** | `MENTOR` as an actor with a login, for Art. 31 consent |
+| **V12** | coordinator may also perform the academic review (the ambiguity is left open) |
+| **V14** | display order for document types |
+
+**There is no V13.** The number was skipped while numbering and never existed in any branch.
+Nothing is missing; don't go looking for it. **The next free number is V15.**

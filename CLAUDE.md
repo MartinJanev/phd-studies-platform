@@ -20,26 +20,30 @@ lists). Reuse the *conventions and the shared model*; re-derive the *domain*.
 This file is conventions and decisions — it deliberately does **not** track project state,
 because state goes stale and decisions don't. It is therefore **not enough on its own.**
 
-**At the start of a session, actually read these three.** They are what turn "I know the
+**At the start of a session, actually read these two.** They are what turn "I know the
 conventions" into "I understand this project":
 
-1. **`docs/notes/onboarding.md`** — what the project is and the shape it's in. Read first;
-   it's short.
-2. **`docs/notes/work-split.md`** — the five vertical slices, and §10 at the end is a full
-   inventory: what each slice *is*, every entity still to write, every screen, how big it
-   is, and how the slices hand work to each other. This is the most useful single file in
-   the repo for planning work.
-3. **`STEP-BY-STEP.md`** — the commands, clone to running app, plus the demo accounts and
-   the troubleshooting list.
+1. **`TASKS.md`** — **the single source of project state.** What is built, what is not, and
+   every remaining task grouped into the five vertical slices, with sizes, blockers and
+   done-when. It ends with a line-by-line coverage audit against the professor's spec. This
+   is the most useful single file in the repo for planning work, and the file to update
+   when you finish something.
+2. **`STEP-BY-STEP.md`** — the commands, clone to running app, the demo accounts, the build
+   pattern with real code for each of the six files a slice touches, and the troubleshooting
+   list.
 
 Then, as needed:
 
 | Question | File |
 |---|---|
-| Is this already built? | `docs/notes/spec-coverage.md` |
+| Which file holds what; where does my code go; how do I name it | `docs/notes/onboarding.md` |
 | Which statuses may follow which, and why | `docs/notes/transition-map.md` |
 | Ambiguities in the Правилник that are **not** settled | `docs/notes/open-regulatory-questions.md` |
-| Why guards live in the database | `docs/notes/guard-bypass-in-magisterski.md` |
+| Why guards live in the database | `docs/notes/background/guard-bypass-in-magisterski.md` |
+| What D1–D6 looked like before they were decided | `docs/notes/background/transition-map-open-questions.md` |
+
+**`docs/notes/background/` is settled reasoning, not a task list.** Read it for the *why*
+behind something that already exists; never as work to do.
 
 ### ⚠️ Expect them to be somewhat stale — read them anyway
 
@@ -55,9 +59,8 @@ understanding, not as a task list.
 
 **So: trust the reasoning, verify the status.** Before building anything a note tells you to
 build, check that it doesn't already exist — `ls src/main/java/mk/ukim/finki/phd/model/`,
-`ls src/main/resources/db/migration/`, and a quick grep are enough. `spec-coverage.md` is
-the closest thing to an authority on what's done, and even it is only as fresh as its
-"Updated" date.
+`ls src/main/resources/db/migration/`, and a quick grep are enough. `TASKS.md` is the
+authority on what's done, and even it is only as fresh as its "Last verified" date.
 
 **And when you finish something, update the note.** A stale doc is a small tax on the next
 person; leaving it stale after you personally invalidated it is a real one.
@@ -546,7 +549,7 @@ through, with no public mutator alongside it — and, per the standalone-databas
 decision, backed by DDL constraints so that no future code path can route around it
 at all.
 
-**Full trace, with line numbers: `docs/notes/guard-bypass-in-magisterski.md`.**
+**Full trace, with line numbers: `docs/notes/background/guard-bypass-in-magisterski.md`.**
 Read it before designing our transition guard.
 
 Also relevant: `MasterThesisStatusChangeServiceImpl` is ~90% commented-out dead
@@ -736,8 +739,8 @@ migrate goal, and nothing here touches FINKI's `finki-services-db` — we own ou
 
 ## How to work in this repo
 
-**Before starting:** check `docs/notes/spec-coverage.md` for whether the thing already
-exists, and `docs/notes/work-split.md` for the pattern to copy. The app is built and runs —
+**Before starting:** check `TASKS.md` for whether the thing already exists, and
+`STEP-BY-STEP.md` §10 for the pattern to copy. The app is built and runs —
 this is not greenfield.
 
 - Read `docs/` before proposing domain changes. Ask when the regulation is

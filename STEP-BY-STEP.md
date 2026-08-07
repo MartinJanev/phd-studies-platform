@@ -7,9 +7,8 @@ It is deliberately *not* a description of the project. For those, read:
 
 | You want | Read |
 |---|---|
-| What the project is, and where it stands | [`docs/notes/onboarding.md`](docs/notes/onboarding.md) |
-| **What you are building** — the five slices | [`docs/notes/work-split.md`](docs/notes/work-split.md) |
-| What is built vs. missing, per spec line | [`docs/notes/spec-coverage.md`](docs/notes/spec-coverage.md) |
+| What the project is | [`docs/notes/onboarding.md`](docs/notes/onboarding.md) |
+| **What is left to build** — every task, by slice | [`TASKS.md`](TASKS.md) |
 | The conventions and the decisions behind them | [`CLAUDE.md`](CLAUDE.md) |
 
 By the end of §6 you will have the app running with demo data and will have clicked
@@ -190,20 +189,21 @@ Expect a couple of minutes on the first run. **Do this before every push.**
 
 ## 8. Pick one
 
-Go to [`work-split.md`](docs/notes/work-split.md) §5 and claim a slice in the group chat.
-Slice 1 is done and is your reference. If you want the shortest path to something visible,
-[`spec-coverage.md`](docs/notes/spec-coverage.md) ends with a ranked list of what would help
-the demo most.
+Go to [`TASKS.md`](TASKS.md), pick a task, and claim it in the group chat. Slice 1 is done
+and is your reference. **Slice 0 — the coordinator's setup — is the highest value per hour**
+and nobody owns it; Slice 2 is the smallest remaining slice if you want an easier first one.
 
 ## 9. Branch
 
 ```sh
 git checkout main
 git pull
-git checkout -b feature/short-name
+git checkout -b feature/T3.4-review-queue
 ```
 
-**Never commit to `main`.** One branch per task.
+**Never commit to `main`.** One branch per task. Put the task ID from `TASKS.md` in the
+branch name and the PR title, so the review and the task line up without anyone explaining
+which is which.
 
 ## 10. Build it — the six files, in this order
 
@@ -219,8 +219,105 @@ you start the next.
 | 5 | Controller | `web/<area>/ThingController.java` | `web/candidate/CandidateApplicationController.java` |
 | 6 | Template | `templates/<area>/screen.html` | `templates/candidate/application-detail.html` |
 
-`work-split.md` §6 has the actual code for each of these six. Don't retype it from memory —
-copy the shape.
+**Copy the shape from the file in the last column — don't retype it from memory.** The
+skeletons below are what each one looks like; the real files have the details.
+
+**1. Entity** — mirror the table exactly. You are never designing schema; every table
+already exists and Flyway has already created it.
+
+```java
+@Entity @Table(name = "application_document")
+@Getter @Setter @NoArgsConstructor
+public class ApplicationDocument {
+    @Id @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "application_id", nullable = false)
+    private Application application;
+
+    @Column(nullable = false, length = 32)
+    private String documentTypeCode;
+    // …
+}
+```
+
+**2. Repository**
+
+```java
+public interface ApplicationDocumentRepository extends JpaRepository<ApplicationDocument, Long> {
+    List<ApplicationDocument> findByApplicationId(Long applicationId);
+}
+```
+
+**3–4. Service** — interface in `service/`, implementation in `service/impl/`.
+
+```java
+@Service
+public class AdministrativeReviewServiceImpl implements AdministrativeReviewService {
+
+    @Override
+    @Transactional
+    public void passToAcademicReview(Long applicationId, ActorRole role, String actorUser) {
+        transitions.transition(applicationId, ApplicationStatus.UNDER_ACADEMIC_REVIEW,
+                               role, actorUser);
+    }
+}
+```
+
+**5. Controller** — GET returns a view name, POST does the work and redirects.
+
+```java
+@Controller
+@RequestMapping("/review")
+public class ReviewController {
+
+    @GetMapping("/queue")
+    public String queue(Model model) {
+        model.addAttribute("applications", service.submittedApplications());
+        return "review/queue";
+    }
+
+    @PostMapping("/{id}/to-academic")
+    public String toAcademic(@PathVariable Long id, RedirectAttributes redirect) {
+        try {
+            service.passToAcademicReview(id, currentUser.role().orElseThrow(),
+                                         currentUser.requireUsername());
+        } catch (TransitionNotAllowedException e) {
+            redirect.addFlashAttribute("errorKey", "review.error.transition");
+        }
+        return "redirect:/review/queue";
+    }
+}
+```
+
+**Always take the acting user and role from `CurrentUser`, never from a form field** —
+otherwise someone could claim to be another person, and the audit trail would lie.
+
+**6. Template** — copy an existing one for the layout.
+
+```html
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="mk">
+<head th:replace="~{fragments :: head}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container">
+    <h1 th:text="#{review.queue.heading}">Queue</h1>
+    <p class="error" th:if="${errorKey}" th:text="#{${errorKey}}"></p>
+    <table>
+        <tr th:each="a : ${applications}">
+            <td th:text="${a.applicationCode}"></td>
+            <td th:text="#{'status.' + ${a.status}}"></td>
+        </tr>
+    </table>
+</main>
+</body>
+</html>
+```
+
+Cyrillic text *inside* a `th:text` tag is design-time placeholder — it never reaches a user,
+and it is fine. Cyrillic in a Java string is not.
 
 **Own your folder.** Your controllers go in `web/<yourarea>/`, your templates in
 `templates/<yourarea>/`. The files everyone collides on are `fragments.html`, `app.css`,
@@ -283,8 +380,9 @@ here — rejections are the thing that gets audited, and they are legal acts.
 - [ ] No status is changed with `save()` — every one goes through
       `ApplicationTransitionService`
 - [ ] No role is hardcoded — it comes from `CurrentUser`. (The only two exceptions:
-      `CANDIDATE` acting on their own application, and `SYSTEM_ADMIN`. `work-split.md` §3
-      explains why this one matters more than it looks.)
+      `CANDIDATE` acting on their own application, and `SYSTEM_ADMIN`. CLAUDE.md's
+      *Deliberate ambiguities* section explains why this matters more than it looks.)
+- [ ] Your task's box is ticked in `TASKS.md`, in this same PR
 - [ ] No legal number is hardcoded — GPA 8.00/7.50, ECTS 300/360 and every deadline are
       configured per Call or per StudyProgram
 - [ ] Nothing invented. If the Правилник was unclear, the question went into
@@ -293,7 +391,7 @@ here — rejections are the thing that gets audited, and they are legal acts.
 ## 13. Open the PR
 
 ```sh
-git push -u origin feature/short-name
+git push -u origin feature/T3.4-review-queue
 gh pr create --base main --fill      # or open it on github.com
 ```
 
@@ -314,9 +412,8 @@ and decisions are already in context — don't paste them.
 
 What it does *not* know is which slice is yours. Open with something like:
 
-> Read `docs/notes/work-split.md` and `docs/notes/spec-coverage.md`. I'm building Slice 3
-> (academic review, `SP_COUNCIL`). Start with the review queue screen. Follow Slice 1 as
-> the pattern.
+> Read `TASKS.md`. I'm building Slice 3 (academic review, `SP_COUNCIL`) — start with T3.4,
+> the review queue screen. Follow Slice 1 as the pattern.
 
 Two things worth telling it explicitly, because they are the mistakes that cost the most to
 undo: **take the actor's role from `CurrentUser`, never hardcode it**, and **never change a
@@ -341,11 +438,17 @@ the file to what it was and put the change in a new `V15__…` instead. To recov
 **Port 8080 already in use** — another copy of the app is still running.
 `./mvnw spring-boot:run -Dspring-boot.run.arguments="--server.port=8081"`.
 
-**A test that expects a failure passes, but for the wrong reason** — this has bitten us. If
-an assertion of rejection goes green, check *which* rejection you got. See `work-split.md`
-§7, which lists the four pitfalls that have already cost us time, including the
-`@Transactional` self-invocation one.
+**A test that expects a failure passes, but for the wrong reason** — this has bitten us. Two
+of our tests once expected a rejection and got one, just not the rejection they meant (the
+`@Transactional` bug below was the cause). If an assertion of rejection goes green, check
+*which* rejection you got.
 
 **Your change to a service silently isn't in a transaction** — you probably called one
 public method of a service from another public method of the *same* service. Spring's proxy
-doesn't intercept that. Move the shared code into a `private` method.
+doesn't intercept that, so the transaction never happens. Move the shared code into a
+`private` method and call that. *(This cost us an afternoon; it made the transition guard
+reject everything.)*
+
+**A constraint fires at a strange moment, mid-operation** — Hibernate flushes before native
+queries, which can push a half-updated row into the database and trip a constraint before
+you meant to write it. That is the usual cause.
