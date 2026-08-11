@@ -73,6 +73,9 @@ class CandidateApplicationServiceTest {
         Call c = new Call();
         c.setAcademicYear("2026/2027"); c.setName("Конкурс"); c.setNameEn("Call");
         c.setStatus("PUBLISHED");
+        // Art. 20(5), required of a published конкурс since V15.
+        c.setOrganizerUnit("ФИНКИ, УКИМ");
+        c.setSelectionCriteria("Просек и релевантност на истражувачкиот интерес.");
         c.setPublishedOn(LocalDate.of(2026, 3, 1));
         c.setTeachingStartsOn(LocalDate.of(2030, 10, 1));
         c.setSubmissionDeadline(Instant.parse("2030-04-30T21:59:00Z"));

@@ -140,6 +140,9 @@ class EligibilityServiceTest {
         c.setName("Конкурс");
         c.setNameEn("Call");
         c.setStatus("PUBLISHED");
+        // Art. 20(5), required of a published конкурс since V15.
+        c.setOrganizerUnit("ФИНКИ, УКИМ");
+        c.setSelectionCriteria("Просек и релевантност на истражувачкиот интерес.");
         c.setPublishedOn(LocalDate.parse("2026-03-01"));
         c.setTeachingStartsOn(LocalDate.parse("2026-10-01"));
         c.setSubmissionDeadline(Instant.parse("2026-04-30T21:59:00Z"));

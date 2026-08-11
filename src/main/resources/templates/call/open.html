@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security" lang="mk">
+<head th:replace="~{fragments :: head}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container">
+    <h1 th:text="#{openCalls.heading}">Open calls</h1>
+
+    <p th:if="${groups.isEmpty()}" th:text="#{openCalls.empty}">
+        There is no call open for applications at the moment.
+    </p>
+
+    <div th:each="programmes : ${groups}">
+        <h2 th:text="${programmes[0].call.name}">Конкурс</h2>
+        <p class="lead">
+            <span th:text="${programmes[0].call.academicYear}">2026/2027</span> ·
+            <span th:text="${programmes[0].call.organizerUnit}">ФИНКИ</span>
+        </p>
+
+        <table>
+            <tbody>
+            <tr>
+                <th th:text="#{calls.submissionDeadline}">Submission deadline</th>
+                <td th:text="${#temporals.format(programmes[0].call.submissionDeadline, 'dd.MM.yyyy')}">31.12.2026</td>
+            </tr>
+            <tr>
+                <th th:text="#{calls.preliminaryListDate}">Preliminary list</th>
+                <td th:text="${#temporals.format(programmes[0].call.preliminaryListDate, 'dd.MM.yyyy')}">15.01.2027</td>
+            </tr>
+            <tr>
+                <th th:text="#{calls.appealDeadline}">Appeal deadline</th>
+                <td th:text="${#temporals.format(programmes[0].call.appealDeadline, 'dd.MM.yyyy')}">25.01.2027</td>
+            </tr>
+            <tr>
+                <th th:text="#{calls.finalListDate}">Final list</th>
+                <td th:text="${#temporals.format(programmes[0].call.finalListDate, 'dd.MM.yyyy')}">10.02.2027</td>
+            </tr>
+            <tr>
+                <th th:text="#{calls.enrollmentDeadline}">Enrollment deadline</th>
+                <td th:text="${#temporals.format(programmes[0].call.enrollmentDeadline, 'dd.MM.yyyy')}">15.03.2027</td>
+            </tr>
+            <tr th:if="${programmes[0].call.selectionCriteria}">
+                <th th:text="#{calls.selectionCriteria}">Selection criteria</th>
+                <td th:text="${programmes[0].call.selectionCriteria}">…</td>
+            </tr>
+            <tr th:if="${programmes[0].call.otherElements}">
+                <th th:text="#{calls.otherElements}">Other elements</th>
+                <td th:text="${programmes[0].call.otherElements}">…</td>
+            </tr>
+            </tbody>
+        </table>
+
+        <h3 th:text="#{calls.programmes}">Study programmes</h3>
+        <table>
+            <thead>
+            <tr>
+                <th th:text="#{my.applications.programme}">Programme</th>
+                <th th:text="#{calls.slots}">Places</th>
+                <th th:text="#{calls.duration}">Duration</th>
+                <th th:text="#{calls.tuition}">Tuition</th>
+                <th th:text="#{openCalls.apply}">Apply</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="p : ${programmes}">
+                <td>
+                    <strong th:text="${p.studyProgram.name}">Информатика</strong>
+                    <div class="hint" th:if="${p.admissionConditions}" th:text="${p.admissionConditions}">…</div>
+                    <div class="hint" th:if="${p.additionalConditions}"
+                         th:text="|#{calls.additionalConditions}: ${p.additionalConditions}|">…</div>
+                    <div class="hint" th:if="${p.otherFees}"
+                         th:text="|#{calls.otherFees}: ${p.otherFees}|">…</div>
+                </td>
+                <td th:text="${p.availableSlots}">10</td>
+                <td th:text="${p.effectiveDurationYears()}">3</td>
+                <td th:text="|${p.tuitionAmount} ${p.tuitionCurrency}|">60000 MKD</td>
+                <td>
+                    <!-- A link, not a form: an anonymous visitor is sent to the login page
+                         and lands back here afterwards, which a POST could not survive. -->
+                    <a class="btn small" th:href="@{/my/applications(programme=${p.id})}"
+                       th:text="#{openCalls.apply}">Apply</a>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <p class="hint" sec:authorize="isAnonymous()" th:text="#{openCalls.signInHint}">
+        You need an account to apply.
+    </p>
+</main>
+</body>
+</html>

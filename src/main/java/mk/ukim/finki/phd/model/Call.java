@@ -43,6 +43,21 @@ public class Call {
     @Column(nullable = false, length = 16)
     private String status;
 
+    /** Art. 20(5) организатор/единица. Free text — see the V15 header for why. */
+    @Column(nullable = false)
+    private String organizerUnit;
+
+    /**
+     * Art. 20(5) критериуми за селекција. Null is legal only while DRAFT; the database
+     * refuses publication without it (V15).
+     */
+    @Column(columnDefinition = "text")
+    private String selectionCriteria;
+
+    /** Art. 20(5) "и други елементи" — optional by the article's own wording. */
+    @Column(columnDefinition = "text")
+    private String otherElements;
+
     /** Optimistic-lock counter (the DB column documented as the version). */
     @Version
     private Integer version;

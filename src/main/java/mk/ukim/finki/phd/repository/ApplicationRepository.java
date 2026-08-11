@@ -4,6 +4,7 @@ import mk.ukim.finki.phd.model.Application;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
@@ -14,6 +15,13 @@ public interface ApplicationRepository extends JpaRepository<Application, Long> 
     List<Application> findByCandidateId(Long candidateId);
 
     List<Application> findByCallStudyProgramIdAndStatus(Long callStudyProgramId, String status);
+
+    /**
+     * How many places a mentor has taken on one конкурс/programme. Pass the statuses V3
+     * treats as occupying a slot, so this and the capacity trigger count the same thing.
+     */
+    long countByCallStudyProgramIdAndProposedMentorIdAndStatusIn(
+            Long callStudyProgramId, Long proposedMentorId, Collection<String> statuses);
 
     /**
      * For screens: pulls in the programme and конкурс a template will display. The

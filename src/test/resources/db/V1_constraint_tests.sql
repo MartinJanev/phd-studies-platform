@@ -50,7 +50,7 @@ INSERT INTO study_program (id, code, name, name_en, duration_years, total_ects) 
 
 INSERT INTO call (id, academic_year, name, name_en, status, published_on, teaching_starts_on,
                   submission_deadline, preliminary_list_date, appeal_deadline,
-                  final_list_date, enrollment_deadline)
+                  final_list_date, enrollment_deadline, selection_criteria)
 VALUES (1, '2026/2027',
         'Конкурс за запишување студенти на трет циклус студии – докторски студии на УКИМ',
         'Call for enrolment in third cycle studies - doctoral studies at UKIM',
@@ -59,7 +59,7 @@ VALUES (1, '2026/2027',
         TIMESTAMPTZ '2026-05-15 12:00:00+02',
         TIMESTAMPTZ '2026-05-25 23:59:59+02',
         TIMESTAMPTZ '2026-06-10 12:00:00+02',
-        TIMESTAMPTZ '2026-09-15 23:59:59+02');
+        TIMESTAMPTZ '2026-09-15 23:59:59+02', 'Просек и релевантност на истражувачкиот интерес.');
 
 -- Информатика grants the Art. 21 exception; КНИ does not.
 INSERT INTO call_study_program (id, call_id, study_program_id, available_slots, tuition_amount,
@@ -95,19 +95,19 @@ SELECT expect_reject('duplicate programme code rejected',
 \echo '=================== call (Art. 20, Art. 30) ==================='
 SELECT expect_reject('published < 5 months before teaching rejected (Art 20(4))',
   $$INSERT INTO call (academic_year,name,name_en,status,published_on,teaching_starts_on,
-       submission_deadline,preliminary_list_date,appeal_deadline,final_list_date,enrollment_deadline)
+       submission_deadline,preliminary_list_date,appeal_deadline,final_list_date,enrollment_deadline, selection_criteria)
      VALUES ('2027/2028','k','k','PUBLISHED', DATE '2027-08-01', DATE '2027-10-01',
-       '2027-08-10+02','2027-08-20+02','2027-08-25+02','2027-09-01+02','2027-09-20+02')$$);
+       '2027-08-10+02','2027-08-20+02','2027-08-25+02','2027-09-01+02','2027-09-20+02')$$, 'Просек и релевантност на истражувачкиот интерес.');
 SELECT expect_accept('published exactly 5 months before teaching accepted (boundary)',
   $$INSERT INTO call (academic_year,name,name_en,status,published_on,teaching_starts_on,
-       submission_deadline,preliminary_list_date,appeal_deadline,final_list_date,enrollment_deadline)
+       submission_deadline,preliminary_list_date,appeal_deadline,final_list_date,enrollment_deadline, selection_criteria)
      VALUES ('2028/2029','k','k','PUBLISHED', DATE '2028-05-01', DATE '2028-10-01',
-       '2028-06-10+02','2028-06-20+02','2028-06-25+02','2028-07-01+02','2028-09-20+02')$$);
+       '2028-06-10+02','2028-06-20+02','2028-06-25+02','2028-07-01+02','2028-09-20+02')$$, 'Просек и релевантност на истражувачкиот интерес.');
 SELECT expect_reject('out-of-order deadlines rejected (appeal before prelim list)',
   $$INSERT INTO call (academic_year,name,name_en,status,published_on,teaching_starts_on,
-       submission_deadline,preliminary_list_date,appeal_deadline,final_list_date,enrollment_deadline)
+       submission_deadline,preliminary_list_date,appeal_deadline,final_list_date,enrollment_deadline, selection_criteria)
      VALUES ('2029/2030','k','k','PUBLISHED', DATE '2029-03-01', DATE '2029-10-01',
-       '2029-04-30+02','2029-05-15+02','2029-05-01+02','2029-06-10+02','2029-09-15+02')$$);
+       '2029-04-30+02','2029-05-15+02','2029-05-01+02','2029-06-10+02','2029-09-15+02')$$, 'Просек и релевантност на истражувачкиот интерес.');
 SELECT expect_reject('bad academic_year format rejected',
   $$INSERT INTO call (academic_year,name,name_en,status,published_on,teaching_starts_on,
        submission_deadline,preliminary_list_date,appeal_deadline,final_list_date,enrollment_deadline)
@@ -120,9 +120,9 @@ SELECT expect_reject('second конкурс in same academic year rejected (FLAG
        '2026-04-30+02','2026-05-15+02','2026-05-25+02','2026-06-10+02','2026-09-15+02')$$);
 SELECT expect_reject('PUBLISHED конкурс without published_on rejected',
   $$INSERT INTO call (academic_year,name,name_en,status,published_on,teaching_starts_on,
-       submission_deadline,preliminary_list_date,appeal_deadline,final_list_date,enrollment_deadline)
+       submission_deadline,preliminary_list_date,appeal_deadline,final_list_date,enrollment_deadline, selection_criteria)
      VALUES ('2031/2032','k','k','PUBLISHED', NULL, DATE '2031-10-01',
-       '2031-04-30+02','2031-05-15+02','2031-05-25+02','2031-06-10+02','2031-09-15+02')$$);
+       '2031-04-30+02','2031-05-15+02','2031-05-25+02','2031-06-10+02','2031-09-15+02')$$, 'Просек и релевантност на истражувачкиот интерес.');
 SELECT expect_reject('unknown call status rejected',
   $$UPDATE call SET status='OPEN' WHERE id=1$$);
 

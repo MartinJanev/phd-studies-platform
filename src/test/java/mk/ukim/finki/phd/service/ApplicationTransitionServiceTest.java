@@ -56,11 +56,11 @@ class ApplicationTransitionServiceTest {
 
             INSERT INTO call (id, academic_year, name, name_en, status, published_on, teaching_starts_on,
                               submission_deadline, preliminary_list_date, appeal_deadline,
-                              final_list_date, enrollment_deadline)
+                              final_list_date, enrollment_deadline, selection_criteria)
             VALUES (1,'2026/2027','Конкурс','Call','PUBLISHED', DATE '2026-03-01', DATE '2026-10-01',
                     TIMESTAMPTZ '2026-04-30 23:59+02', TIMESTAMPTZ '2026-05-15 12:00+02',
                     TIMESTAMPTZ '2026-05-25 23:59+02', TIMESTAMPTZ '2026-06-10 12:00+02',
-                    TIMESTAMPTZ '2026-09-15 23:59+02');
+                    TIMESTAMPTZ '2026-09-15 23:59+02', 'Просек и релевантност на истражувачкиот интерес.');
 
             INSERT INTO call_study_program (id, call_id, study_program_id, available_slots, tuition_amount,
                                             ects_min, ects_min_integrated, gpa_min, english_level_min)

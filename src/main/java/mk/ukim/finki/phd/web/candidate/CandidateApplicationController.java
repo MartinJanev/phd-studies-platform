@@ -1,6 +1,6 @@
 package mk.ukim.finki.phd.web.candidate;
 
-import mk.ukim.finki.phd.repository.CallStudyProgramRepository;
+import mk.ukim.finki.phd.service.CallService;
 import mk.ukim.finki.phd.repository.DocumentTypeRepository;
 import mk.ukim.finki.phd.service.CandidateApplicationService;
 import mk.ukim.finki.phd.service.CurrentUser;
@@ -33,24 +33,27 @@ import java.time.LocalDate;
 public class CandidateApplicationController {
 
     private final CandidateApplicationService service;
-    private final CallStudyProgramRepository callStudyPrograms;
+    private final CallService calls;
     private final DocumentTypeRepository documentTypes;
     private final CurrentUser currentUser;
 
     public CandidateApplicationController(CandidateApplicationService service,
-                                          CallStudyProgramRepository callStudyPrograms,
+                                          CallService calls,
                                           DocumentTypeRepository documentTypes,
                                           CurrentUser currentUser) {
         this.service = service;
-        this.callStudyPrograms = callStudyPrograms;
+        this.calls = calls;
         this.documentTypes = documentTypes;
         this.currentUser = currentUser;
     }
 
     @GetMapping("/applications")
-    public String list(Model model) {
+    public String list(@RequestParam(required = false) Long programme, Model model) {
         model.addAttribute("applications", service.myApplications(currentUser.requireUsername()));
-        model.addAttribute("openProgrammes", callStudyPrograms.findAllForDisplay());
+        // Only конкурси actually open for application — see CallService.openProgrammes().
+        model.addAttribute("openProgrammes", calls.openProgrammes());
+        // Set when the candidate arrived from the public "Отворени конкурси" screen.
+        model.addAttribute("chosenProgramme", programme);
         return "candidate/applications";
     }
 
