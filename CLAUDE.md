@@ -32,6 +32,16 @@ conventions" into "I understand this project":
    pattern with real code for each of the six files a slice touches, and the troubleshooting
    list.
 
+**And before you model anything, read the section of `docs/` that governs it** — the
+Правилник and the professor's specification, not our notes about them. See
+[Source documents](#source-documents) for the extraction command. Every derived
+description in this repo — including `TASKS.md`'s coverage audit and the article citations
+in existing migrations — is somebody's earlier reading, and a reading is not the source.
+Reading the two pages that cover your slice takes about a minute and routinely turns up
+requirements the audit records as done: Art. 20(5) says *"износот на школарината **и
+другите давачки**"*, plural, which the audit ticked as ✅ against a single
+`tuition_amount` column. **Cite the article, and make sure the article says it.**
+
 Then, as needed:
 
 | Question | File |
@@ -269,10 +279,33 @@ exist to proceed, mark it as an assumption, and say so in the PR.
 
 ## Source documents
 
-- `docs/` — Macedonian regulations (~26 pages) and the professor's specification
-  with use-case diagrams. **These are the source of truth.** When code and these
-  documents disagree, the documents win.
+- `docs/regulations.pdf` — the Правилник (~26 pages), and `docs/professor-spec.pdf` — the
+  specification with use-case diagrams. **These are the source of truth.** When code and
+  these documents disagree, the documents win. Do not modify either file.
 - When implementing a rule, cite the article/section it comes from in a comment.
+
+**They are scanned two-column PDFs, so read them as text.** `poppler` provides the tool
+(`brew install poppler` / `apt install poppler-utils`); `-layout` is what keeps the two
+columns readable:
+
+```sh
+pdftotext -layout docs/regulations.pdf /tmp/reg.txt      # Art. 20 is around line 430
+pdftotext -layout docs/professor-spec.pdf /tmp/spec.txt  # "Управување со конкурс" ~line 66
+grep -n "Член 2[0-9]" /tmp/reg.txt                       # find an article
+```
+
+**The two documents are not the same document, and neither one is complete.** The spec is
+the system's requirements; the Правилник is the law behind them. Where the spec restates
+the law it sometimes *adds* to it — its Art. 20(5) list is introduced as *"произлегува од
+член 20 став 5"* and then includes академска година, назив на конкурс, организатор/единица
+and листа на ментори, none of which appear in Art. 20(5) itself. So:
+
+- **Building a feature:** the spec is your requirement list.
+- **Enforcing a rule:** the Правилник is the authority, and it is what a citation in a
+  migration or a comment must point at. If the rule only exists in the spec, say so —
+  cite the spec, not an article that does not contain it.
+- Where they conflict rather than merely differ, that is a question for the professor, not
+  a judgement call. See [the deliberate-ambiguities section](#️-deliberate-ambiguities--do-not-resolve-these-in-code).
 
 ## Stack and conventions
 

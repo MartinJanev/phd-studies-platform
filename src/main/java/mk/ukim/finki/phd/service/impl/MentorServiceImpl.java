@@ -2,30 +2,124 @@ package mk.ukim.finki.phd.service.impl;
 
 import mk.ukim.finki.phd.model.AppUser;
 import mk.ukim.finki.phd.model.Application;
+import mk.ukim.finki.phd.model.CallStudyProgramMentor;
 import mk.ukim.finki.phd.model.Mentor;
 import mk.ukim.finki.phd.model.MentorConsent;
 import mk.ukim.finki.phd.repository.AppUserRepository;
 import mk.ukim.finki.phd.repository.ApplicationRepository;
+import mk.ukim.finki.phd.repository.CallStudyProgramMentorRepository;
 import mk.ukim.finki.phd.repository.MentorConsentRepository;
+import mk.ukim.finki.phd.repository.MentorRepository;
 import mk.ukim.finki.phd.service.MentorService;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Set;
 
 @Service
 public class MentorServiceImpl implements MentorService {
 
+    /**
+     * The statuses that take up a place. Mirrors the set in V3's capacity trigger — if one
+     * changes, both change, or the screen and the database disagree about who is full.
+     */
+    private static final Set<String> OCCUPYING_STATUSES =
+            Set.of("PRELIMINARY_ACCEPTED", "FINAL_ACCEPTED", "ENROLLED");
+
     private final ApplicationRepository applications;
     private final MentorConsentRepository consents;
     private final AppUserRepository users;
+    private final MentorRepository mentors;
+    private final CallStudyProgramMentorRepository accreditations;
 
     public MentorServiceImpl(ApplicationRepository applications, MentorConsentRepository consents,
-                             AppUserRepository users) {
+                             AppUserRepository users, MentorRepository mentors,
+                             CallStudyProgramMentorRepository accreditations) {
         this.applications = applications;
         this.consents = consents;
         this.users = users;
+        this.mentors = mentors;
+        this.accreditations = accreditations;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<AccreditedMentor> accreditedFor(Long callStudyProgramId) {
+        return accreditations.findAccreditedFor(callStudyProgramId).stream()
+                .map(a -> new AccreditedMentor(
+                        a.getMentorId(),
+                        a.getMentor().displayName(),
+                        a.getSlots(),
+                        placesTaken(callStudyProgramId, a.getMentorId())))
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Mentor> availableToAccredit(Long callStudyProgramId) {
+        Set<Long> already = Set.copyOf(accreditations.findAccreditedFor(callStudyProgramId).stream()
+                .map(CallStudyProgramMentor::getMentorId)
+                .toList());
+        return mentors.findByActiveTrue().stream()
+                .filter(m -> !already.contains(m.getId()))
+                .toList();
+    }
+
+    @Override
+    @Transactional
+    public void accredit(Long callStudyProgramId, Long mentorId, int slots) {
+        if (slots < 1) {
+            // Also a DB rule (cspm_slots_ck), refused here so the screen can say why.
+            throw new IllegalArgumentException("a mentor needs at least one place");
+        }
+        Mentor mentor = mentors.findById(mentorId)
+                .orElseThrow(() -> new IllegalArgumentException("no mentor " + mentorId));
+        if (!Boolean.TRUE.equals(mentor.getActive())) {
+            throw new IllegalArgumentException("mentor " + mentorId + " is not active");
+        }
+
+        long taken = placesTaken(callStudyProgramId, mentorId);
+        if (slots < taken) {
+            throw new IllegalStateException(
+                    "cannot cut " + mentor.displayName() + " to " + slots
+                            + " place(s): " + taken + " already taken");
+        }
+
+        CallStudyProgramMentor accreditation = accreditations
+                .findById(key(callStudyProgramId, mentorId))
+                .orElseGet(() -> {
+                    CallStudyProgramMentor fresh = new CallStudyProgramMentor();
+                    fresh.setCallStudyProgramId(callStudyProgramId);
+                    fresh.setMentorId(mentorId);
+                    return fresh;
+                });
+        accreditation.setSlots(slots);
+        accreditations.saveAndFlush(accreditation);
+    }
+
+    @Override
+    @Transactional
+    public void withdrawAccreditation(Long callStudyProgramId, Long mentorId) {
+        long taken = placesTaken(callStudyProgramId, mentorId);
+        if (taken > 0) {
+            throw new IllegalStateException(
+                    "cannot withdraw: " + taken + " candidate(s) are admitted under this mentor");
+        }
+        accreditations.deleteById(key(callStudyProgramId, mentorId));
+    }
+
+    private long placesTaken(Long callStudyProgramId, Long mentorId) {
+        return applications.countByCallStudyProgramIdAndProposedMentorIdAndStatusIn(
+                callStudyProgramId, mentorId, OCCUPYING_STATUSES);
+    }
+
+    private static CallStudyProgramMentor.Key key(Long callStudyProgramId, Long mentorId) {
+        CallStudyProgramMentor.Key k = new CallStudyProgramMentor.Key();
+        k.setCallStudyProgramId(callStudyProgramId);
+        k.setMentorId(mentorId);
+        return k;
     }
 
     @Override

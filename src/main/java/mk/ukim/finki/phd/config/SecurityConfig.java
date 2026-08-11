@@ -35,6 +35,9 @@ public class SecurityConfig {
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/", "/login", "/register", "/css/**", "/js/**", "/images/**").permitAll()
                 .requestMatchers("/study-programs").permitAll()
+                // Art. 20(1): the Конкурс is published publicly. Reading it needs no account;
+                // applying does. Must precede /calls/** — that one is the coordinator's.
+                .requestMatchers("/open-calls").permitAll()
                 // Candidate portal
                 .requestMatchers("/my/**").hasRole("CANDIDATE")
                 // Staff areas — coarse; the real check happens per transition

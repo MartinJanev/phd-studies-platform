@@ -5,14 +5,14 @@ next all live here. No other file tracks status: `CLAUDE.md` holds the conventio
 decisions, `STEP-BY-STEP.md` holds the commands and the build pattern, and this file holds
 what is left to do.
 
-**Last verified against the code: 2026-08-07.** Verified means each ❌/🟡 below was checked
+**Last verified against the code: 2026-08-11.** Verified means each ❌/🟡 below was checked
 by reading `src/`, not copied forward from an older note.
 
 ---
 
 ## How to use this file
 
-1. **Pick a task**, ideally one with no blocker. Slice 0 is the highest value per hour.
+1. **Pick a task**, ideally one with no blocker. Slice 2 is the smallest way in.
 2. **Claim it in the group chat** and put your name in the Owner column in a small PR.
    Two people silently starting `T3.5` is the failure this column exists to prevent.
 3. **Branch as `feature/T3.5-eligibility-screen`** and title the PR `T3.5 — …`, so the
@@ -76,11 +76,11 @@ that is the only coupling, which is why the slices can be built in parallel.
 
 Running alongside all of it, with no status of its own: **Slice 0**, the coordinator's
 setup — create конкурс, add programmes, set slots, set required documents, accredit
-mentors. *Everything above depends on this existing.*
+mentors. *Everything above depends on it, and it is now built.*
 
 | Slice | Owner | Tasks | Done | State |
 |---|---|---|---|---|
-| **0 — Coordinator setup** | *unclaimed* | 5 | 0 | ❌ **blocks realistic setup for everyone** |
+| **0 — Coordinator setup** | *done* | 5 | 5 | ✅ a конкурс can be built and driven from the UI |
 | **1 — Candidate portal** | *(built)* | 1 | 0 | ✅ except the appeal screen |
 | **2 — Administrative review** | *unclaimed* | 4 | 0 | ❌ smallest remaining slice |
 | **3 — Academic review & ranking** | *unclaimed* | 9 | 0 | ❌ **largest** |
@@ -88,48 +88,82 @@ mentors. *Everything above depends on this existing.*
 | **5 — Enrollment & contract** | *unclaimed* | 10 | 0 | ❌ mentor half partly built |
 | **X — Cross-cutting** | *unclaimed* | 5 | 0 | 🟡 polish |
 
-**Suggested order:** Slice 0 → 2 → 3 → 4, with 5 running in parallel (its Half B only needs
-`FINAL_ACCEPTED`, which you can force as `admin` while developing).
+**Suggested order:** Slice 2 → 3 → 4, with 5 running in parallel (its Half B only needs
+`FINAL_ACCEPTED`, which you can force as `admin` while developing). Slice 0 is done, so every
+other slice can now be demoed against a конкурс built through the UI rather than seeded data.
 
 **Blocked? Don't wait.** Log in as `admin` and force the status you need, or edit the row:
 `docker exec -it phd-db psql -U phd -d phd`. Nobody should sit idle waiting for a slice.
 
 ---
 
-## Slice 0 — The coordinator's setup
+## Slice 0 — The coordinator's setup · ✅ done
 
-> **Nobody owns this, and it degrades everyone else.** A конкурс cannot currently define
-> its own paperwork or its own accredited mentors from the UI — only `DevDataSeeder` sets
-> those. Every other slice is demoed against seeded data until this exists.
+> **A конкурс can now be built end to end from the UI, with no seeded data.** Create it as
+> a DRAFT, state its Art. 20(5) elements, add programmes, configure the required documents
+> and the accredited-mentor list, publish, and drive it to `ARCHIVED`.
 >
 > **Receives:** nothing. **Hands on:** a properly configured конкурс to Slice 1.
 > **Actor:** `COORDINATOR` (and `SP_COUNCIL` — the spec is ambiguous, both are permitted).
-> **Login:** `koordinator` / `lozinka`. **Route `/calls/**` is already wired** in
-> `SecurityConfig` to both roles.
+> **Login:** `koordinator` / `lozinka`. **Route `/calls/**` is wired** to both roles.
 >
-> **What exists:** `CallService` (`allCalls`, `call`, `programmesOf`, `createCall`,
-> `addProgramme`, `publish`), `CallController` (list, detail, create, add programme,
-> publish), `templates/call/{list,detail}.html`.
+> **Screens:** `templates/call/{list,detail,programme,mentors}.html`, all under `/calls`.
+> `detail` holds the конкурс-level fields and the one-step lifecycle button; `programme`
+> holds the Art. 25 required-document list and the per-programme prose; `mentors` holds
+> accreditation with places used/free.
 >
-> **Slice done when:** a coordinator can create a конкурс, define its required documents,
-> accredit mentors with slots, publish it, and drive it through to `ARCHIVED` — with no
-> seeded data involved.
+> **What the database now refuses** (V15, on top of V1's five-month and deadline rules):
+> publishing a конкурс with no programmes, with a programme that has no accredited mentor
+> (Art. 20(3)), or with no критериуми за селекција (Art. 20(5)); and any lifecycle step
+> that is not one of the four forward moves.
+>
+> **The candidate's side of it (Art. 20(1)).** `/open-calls` is a **public** screen — no
+> login — listing every конкурс that is PUBLISHED or ACTIVE and still inside its рок за
+> пријавување, with its deadlines, places, tuition, duration and conditions, and a
+> *Пријави се* link per programme that carries the choice into the application form. A
+> конкурс nobody can read is not published.
+>
+> **It also fixed a real defect.** The candidate's programme dropdown was
+> `findAllForDisplay()` — *every* programme ever configured, including ones on DRAFT,
+> CLOSED and ARCHIVED конкурси. A candidate could fill in an entire application against a
+> draft конкурс and only be refused at submission, by the trigger. Everything offered to a
+> candidate now goes through `CallService.openProgrammes()`.
+>
+> **Read `CallServiceImpl` before extending this** — configuration is DRAFT-only, and the
+> reason is open question #3, not squeamishness.
 
 | ☐ | # | Task | Size | Blocked by | Files |
 |---|---|---|---|---|---|
-| ☐ | **T0.1** | **Required-document config screen** per конкурс/programme. Coordinator picks from the eight fixed `document_type` rows and marks each mandatory or not | M | — | `service/CallService` + impl, `web/call/`, `templates/call/` |
-| ☐ | **T0.2** | **Drive the конкурс lifecycle** `ACTIVE → CLOSED → ARCHIVED`. Only `DRAFT → PUBLISHED` has a screen today (`CallController` line 87) | S | — | `service/CallService` + impl, `web/call/`, `templates/call/detail.html` |
-| ☐ | **T0.3** | **Mentor accreditation screen** — add/remove accredited mentors on a конкурс, set slots each, show how many are used. The table (`call_study_program_mentor`) and the V3 capacity trigger exist; **nothing in the UI writes them** | M | — | extend `service/MentorService` + impl, `web/call/`, `templates/call/` |
-| ☐ | **T0.4** | **V15 migration — the Art. 20(5) fields we never modelled:** организатор/единица, критериуми за селекција, други елементи. Also restate времетраење на студиите per конкурс (it lives only on `study_program`) | S | — | `db/migration/V15__*.sql`, `model/Call.java`, `web/call/` |
-| ☐ | **T0.5** | Enforce *"листата на ментори утврдена **пред** објавување"* — refuse `publish()` when a programme on the конкурс has no accredited mentors | S | T0.3 | `service/impl/CallServiceImpl`, ideally also a DB guard |
+| ☑ | **T0.1** | **Required-document config screen** per конкурс/programme. Coordinator picks from the eight fixed `document_type` rows and marks each mandatory or not | M | — | `service/CallService` + impl, `web/call/`, `templates/call/` |
+| ☑ | **T0.2** | **Drive the конкурс lifecycle** `ACTIVE → CLOSED → ARCHIVED`. Only `DRAFT → PUBLISHED` has a screen today (`CallController` line 87) | S | — | `service/CallService` + impl, `web/call/`, `templates/call/detail.html` |
+| ☑ | **T0.3** | **Mentor accreditation screen** — add/remove accredited mentors on a конкурс, set slots each, show how many are used. The table (`call_study_program_mentor`) and the V3 capacity trigger exist; **nothing in the UI writes them** | M | — | extend `service/MentorService` + impl, `web/call/`, `templates/call/` |
+| ☑ | **T0.4** | **V15 migration — the Art. 20(5) fields we never modelled:** организатор/единица, критериуми за селекција, други елементи. Also restate времетраење на студиите per конкурс (it lives only on `study_program`) | S | — | `db/migration/V15__*.sql`, `model/Call.java`, `web/call/` |
+| ☑ | **T0.5** | Enforce *"листата на ментори утврдена **пред** објавување"* — refuse `publish()` when a programme on the конкурс has no accredited mentors | S | T0.3 | `service/impl/CallServiceImpl`, ideally also a DB guard |
 
 **⚠️ Notes**
 - **T0.1:** creating *new* document types is deliberately **not** allowed. The coordinator
   picks from the eight fixed types; `OTHER` is the escape hatch for *"други документи
   утврдени во конкурсот"*.
-- **T0.4:** claim the migration number **in the group chat** before you write it. V1–V14 are
-  applied; **the next free number is V15**. There is no V13 — it was skipped while numbering
-  and never existed. **Never edit an applied migration** — Flyway checksums them.
+- **Migration numbering: V15 is applied. The next free number is V16.** There is no V13 —
+  it was skipped while numbering and never existed. **Never edit an applied migration** —
+  Flyway checksums them, and V15 is now in everyone's database.
+- **T0.4 covers two Art. 20(5) elements the audit had ticked as done.** Reading the
+  Правилник rather than the notes turned up *"износот на школарината **и другите
+  давачки**"* (plural — only tuition was modelled) and *"условите за запишување"* as prose
+  the Конкурс must carry, distinct from the U1–U3 threshold columns. Both are now columns
+  on `call_study_program`, along with U5's `additional_conditions`, which the T3.5
+  eligibility screen will need to display.
+- **`study_duration_years` is nullable on purpose.** Null means the конкурс states no
+  duration of its own and the study programme's stands. Read it through
+  `CallStudyProgram.effectiveDurationYears()`, never raw.
+- **Two assumptions were encoded, both cheap to reverse.** The lifecycle is exactly the
+  four forward steps, so a DRAFT конкурс cannot be abandoned without publishing it —
+  nothing in Art. 20 describes abandonment either way. And configuration is DRAFT-only,
+  because amending a published конкурс is the "верзионирање" open question (#3), not an
+  edit. Both are in the V15 header.
+- **Still not modelled:** *"лимити по организациона единица/област"* from the spec's
+  "Управување со слободни места и ментори", and there is no screen for editing a
+  programme's numeric configuration (slots, thresholds) after it is added — only its prose.
 
 ---
 
@@ -382,7 +416,7 @@ audit, as distinct from "what do I build next" above. Legend: ✅ done · 🟡 p
 | Actor | Role code | State |
 |---|---|---|
 | Кандидат | `CANDIDATE` | ✅ registers, applies, uploads, tracks |
-| Координатор на студиска програма | `COORDINATOR` | 🟡 can create конкурси; setup + academic-review screens missing → Slice 0, Slice 3 |
+| Координатор на студиска програма | `COORDINATOR` | 🟡 full конкурс setup (Slice 0 ✅); academic-review screens missing → Slice 3 |
 | Ментор | `MENTOR` | ✅ sees candidates, grants Art. 31 consent |
 | Стручен совет за докторски студии | `DOCTORAL_BOARD` | 🟡 transitions exist, no screens → Slice 4 |
 | Систем администратор | `SYSTEM_ADMIN` | ✅ role switching, edit/delete/force status |
@@ -399,19 +433,20 @@ audit, as distinct from "what do I build next" above. Legend: ✅ done · 🟡 p
 | академска година | ✅ |
 | назив на конкурс | ✅ |
 | назив на студиска програма | ✅ per programme, via `call_study_program` |
-| **организатор/единица** | ❌ not modelled → **T0.4** |
+| **организатор/единица** | ✅ `call.organizer_unit` (V15) |
 | број на слободни места | ✅ per programme |
-| листа на ментори | 🟡 table + capacity enforced; no screen → **T0.3** |
-| **времетраење на студиите** | 🟡 on `study_program`, not restated per конкурс → **T0.4** |
-| **услови за запишување** | 🟡 U1–U3 thresholds configured; no free-text conditions field |
-| **критериуми за селекција** | ❌ not modelled → **T0.4** |
-| висина на школарина | ✅ |
+| листа на ментори | ✅ accreditation screen with places used/free; required before publication |
+| **времетраење на студиите** | ✅ `call_study_program.study_duration_years` (V15); null = as the programme states |
+| **услови за запишување** | ✅ thresholds configured **and** `admission_conditions` prose (V15) |
+| **критериуми за селекција** | ✅ `call.selection_criteria` (V15); required at publication |
+| висина на школарина **и другите давачки** | ✅ `tuition_amount` + `other_fees` (V15) |
 | услов/доказ за англиски | ✅ (`english_level_min`) |
 | рокови (сите пет) | ✅ ordered and enforced |
-| **други елементи** | ❌ not modelled → **T0.4** |
+| **други елементи** | ✅ `call.other_elements` (V15) |
 
-**Lifecycle** `draft → published → active → closed → archived`: ✅ all five valid and
-constrained · 🟡 only `DRAFT → PUBLISHED` has a screen → **T0.2** · ❓ whether a superseded
+**Lifecycle** `draft → published → active → closed → archived`: ✅ all five valid, the four
+forward steps enforced as the only legal ones (V15), and all driveable from the screen ·
+❓ whether a superseded
 *published* конкурс must be retained as a distinct version is still open
 (`open-regulatory-questions.md` #3).
 
@@ -420,23 +455,23 @@ constrained · 🟡 only `DRAFT → PUBLISHED` has a screen → **T0.2** · ❓ 
 | Requirement | State |
 |---|---|
 | број на слободни места | ✅ set when adding a programme to a конкурс |
-| **број на места по ментор** | 🟡 stored, no screen → **T0.3** |
+| **број на места по ментор** | ✅ set on the accreditation screen, with used/free shown |
 | **лимити по организациона единица/област** | ❌ not modelled |
-| конкурс linked to accredited mentors with free places | 🟡 modelled; no screen → **T0.3**; *"утврдена пред објавување"* not enforced → **T0.5** |
+| конкурс linked to accredited mentors with free places | ✅ screen + *"утврдена пред објавување"* enforced by V15 trigger |
 | prevent admission over mentor capacity | ✅ **enforced by the database** (V3 trigger), tested |
 
 ### Поднесување кандидатура
 
 | Requirement | State |
 |---|---|
-| избор на студиска програма | ✅ |
+| избор на студиска програма | ✅ from the public конкурс screen, or the form; only open конкурси offered |
 | избор/предлог на ментор | ✅ only accredited mentors offered |
 | внес на лични и контакт податоци | ✅ at registration |
 | внес на податоци за претходно образование | ✅ |
 | внес на просек | ✅ **per cycle** (Art. 21 *посебно*) |
 | внес на истражувачки интерес | ✅ |
 | прикачување документација | ✅ |
-| configurable required-document list per конкурс | 🟡 modelled and drives the checklist; **no screen** → **T0.1** |
+| configurable required-document list per конкурс | ✅ configuration screen per конкурс/programme |
 
 **Automatic checks:** сите задолжителни полиња 🟡 HTML-level only · сите задолжителни
 документи ✅ DB-enforced, the message names them · дозволен формат 🟡 DB-enforced but the
@@ -467,7 +502,7 @@ error is raw → **TX.2** · почитувани рокови ✅ DB trigger.
 
 | Thing | Where |
 |---|---|
-| Database V1–V14, every rule enforced, each migration citing its article | `src/main/resources/db/migration/` |
+| Database V1–V15, every rule enforced, each migration citing its article | `src/main/resources/db/migration/` |
 | Eligibility rules U1–U5 — pure Java, no Spring, no DB | `eligibility/` |
 | `EligibilityService` — runs the rules, records the result | `service/` |
 | `ApplicationTransitionService` — **the only legal way to change status** | `service/` |
@@ -475,9 +510,9 @@ error is raw → **TX.2** · почитувани рокови ✅ DB trigger.
 | Self-registration (already fully i18n'd) | `service/RegistrationService`, `web/RegistrationController` |
 | 14 entities + repositories | `model/`, `repository/` |
 | Document upload, local disk | `service/DocumentStorage` + `impl/LocalDiskDocumentStorage` |
-| Конкурс create / add programme / publish | `service/CallService`, `web/call/` |
+| Конкурс setup: create, Art. 20(5) fields, programmes, documents, mentors, full lifecycle | `service/CallService`, `service/MentorService`, `web/call/` |
 | Mentor consent (Art. 31) | `service/MentorService`, `web/mentor/` |
 | Administration — role switch, force status, edit/delete | `service/AdminService`, `web/admin/` |
 | Layout, FINKI theme, MK/EN i18n | `templates/fragments.html`, `static/css/app.css` |
 | Demo data — 2 programmes, an open конкурс, an accredited mentor, 7 accounts | `config/DevDataSeeder` |
-| 9 test classes, ~66 tests | `src/test/java/` |
+| 11 test classes, 96 tests | `src/test/java/` |

@@ -5,17 +5,67 @@
 <nav th:replace="~{fragments :: nav}"></nav>
 <main class="container">
     <p class="notice" th:if="${notice}" th:text="${notice}"></p>
+    <p class="notice" th:if="${noticeKey}" th:text="#{${noticeKey}}"></p>
     <p class="error"  th:if="${error}"  th:text="${error}"></p>
+    <p class="error"  th:if="${errorKey}" th:text="#{${errorKey}}"></p>
 
     <h1 th:text="${call.name}">Конкурс</h1>
     <p class="lead">
         <span th:text="${call.academicYear}">2026/2027</span> ·
         <strong th:text="#{'callStatus.' + ${call.status}}">DRAFT</strong>
+        <span th:if="${call.publishedOn}">
+            · <span th:text="#{calls.publishedOn}">Published on</span>
+            <span th:text="${call.publishedOn}">2026-03-01</span>
+        </span>
     </p>
 
-    <form th:if="${call.status == 'DRAFT'}" method="post" th:action="@{/calls/{id}/publish(id=${call.id})}">
-        <button class="btn" type="submit" th:text="#{calls.publish}">Publish</button>
+    <!-- The lifecycle: one step at a time. V15 refuses anything else. -->
+    <form th:if="${nextStatus}" method="post" th:action="@{/calls/{id}/advance(id=${call.id})}">
+        <input type="hidden" name="toStatus" th:value="${nextStatus}">
+        <button class="btn" type="submit" th:text="#{'calls.advanceTo.' + ${nextStatus}}">Advance</button>
+        <p class="hint" th:if="${nextStatus == 'PUBLISHED'}" th:text="#{calls.publishHint}">
+            Publication needs every programme to have accredited mentors, and at least five months before teaching starts.
+        </p>
     </form>
+    <p class="hint" th:unless="${nextStatus}" th:text="#{calls.archivedHint}">This конкурс is archived.</p>
+
+    <h2 th:text="#{calls.detailsHeading}">Конкурс details</h2>
+    <table>
+        <tbody>
+        <tr>
+            <th th:text="#{calls.organizerUnit}">Organizer</th>
+            <td th:text="${call.organizerUnit}">ФИНКИ</td>
+        </tr>
+        <tr>
+            <th th:text="#{calls.selectionCriteria}">Selection criteria</th>
+            <td th:text="${call.selectionCriteria} ?: '—'">…</td>
+        </tr>
+        <tr>
+            <th th:text="#{calls.otherElements}">Other elements</th>
+            <td th:text="${call.otherElements} ?: '—'">—</td>
+        </tr>
+        </tbody>
+    </table>
+
+    <form th:if="${editable}" method="post" th:action="@{/calls/{id}/details(id=${call.id})}">
+        <label for="organizerUnit" th:text="#{calls.organizerUnit}">Organizer</label>
+        <input type="text" id="organizerUnit" name="organizerUnit" th:value="${call.organizerUnit}" required>
+
+        <label for="selectionCriteria" th:text="#{calls.selectionCriteria}">Selection criteria</label>
+        <textarea id="selectionCriteria" name="selectionCriteria" rows="3"
+                  th:text="${call.selectionCriteria}"></textarea>
+
+        <label for="otherElements" th:text="#{calls.otherElements}">Other elements</label>
+        <textarea id="otherElements" name="otherElements" rows="2" th:text="${call.otherElements}"></textarea>
+
+        <p class="hint" th:text="#{calls.criteriaHint}">
+            Art. 20(5). The selection criteria are required before publication.
+        </p>
+        <button class="btn" type="submit" th:text="#{calls.saveDetails}">Save</button>
+    </form>
+    <p class="hint" th:unless="${editable}" th:text="#{calls.notEditable}">
+        A published конкурс can no longer be edited.
+    </p>
 
     <h2 th:text="#{calls.programmes}">Study programmes</h2>
     <p th:if="${programmes.isEmpty()}" th:text="#{calls.noProgrammes}">None added.</p>
@@ -24,22 +74,31 @@
         <tr>
             <th th:text="#{my.applications.programme}">Programme</th>
             <th th:text="#{calls.slots}">Places</th>
+            <th th:text="#{calls.duration}">Duration</th>
             <th th:text="#{calls.gpaMin}">Min GPA</th>
             <th th:text="#{calls.gpaException}">Exception</th>
+            <th th:text="#{calls.configure}">Configure</th>
         </tr>
         </thead>
         <tbody>
         <tr th:each="p : ${programmes}">
             <td th:text="${p.studyProgram.name}">Информатика</td>
             <td th:text="${p.availableSlots}">10</td>
+            <td th:text="${p.effectiveDurationYears()}">3</td>
             <td th:text="${p.gpaMin}">8.00</td>
             <td th:text="${p.gpaMinException} ?: '—'">7.50</td>
+            <td class="actions">
+                <a th:href="@{/calls/{id}/programmes/{cspId}(id=${call.id},cspId=${p.id})}"
+                   th:text="#{calls.documentsHeading}">Documents</a>
+                <a th:href="@{/calls/{id}/programmes/{cspId}/mentors(id=${call.id},cspId=${p.id})}"
+                   th:text="#{calls.mentorsHeading}">Mentors</a>
+            </td>
         </tr>
         </tbody>
     </table>
 
-    <h3 th:text="#{calls.addProgramme}">Add a study programme</h3>
-    <form method="post" th:action="@{/calls/{id}/programmes(id=${call.id})}">
+    <h3 th:if="${editable}" th:text="#{calls.addProgramme}">Add a study programme</h3>
+    <form th:if="${editable}" method="post" th:action="@{/calls/{id}/programmes(id=${call.id})}">
         <label for="studyProgramId" th:text="#{my.applications.programme}">Programme</label>
         <select id="studyProgramId" name="studyProgramId" required>
             <option th:each="sp : ${allStudyPrograms}" th:value="${sp.id}" th:text="${sp.name}">INF</option>
@@ -47,6 +106,9 @@
 
         <label for="availableSlots" th:text="#{calls.slots}">Free places</label>
         <input type="number" id="availableSlots" name="availableSlots" min="1" value="10" required>
+
+        <label for="studyDurationYears" th:text="#{calls.duration}">Duration in years</label>
+        <input type="number" id="studyDurationYears" name="studyDurationYears" min="3" placeholder="3">
 
         <label for="tuitionAmount" th:text="#{calls.tuition}">Tuition</label>
         <input type="text" id="tuitionAmount" name="tuitionAmount" value="60000" required>

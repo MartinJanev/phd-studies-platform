@@ -33,6 +33,10 @@
         <label for="name" th:text="#{calls.name}">Name</label>
         <input type="text" id="name" name="name" required>
 
+        <label for="organizerUnit" th:text="#{calls.organizerUnit}">Organizer</label>
+        <input type="text" id="organizerUnit" name="organizerUnit"
+               th:value="#{calls.organizerUnitDefault}" required>
+
         <label for="teachingStartsOn" th:text="#{calls.teachingStarts}">Teaching starts</label>
         <input type="date" id="teachingStartsOn" name="teachingStartsOn" required>
 

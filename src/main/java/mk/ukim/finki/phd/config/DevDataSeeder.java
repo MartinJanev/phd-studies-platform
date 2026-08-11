@@ -76,12 +76,19 @@ public class DevDataSeeder implements CommandLineRunner {
         StudyProgram kni = studyProgram("KNI", "Компјутерски науки и инженерство",
                 "Computer Science and Engineering");
 
+        // Seeded the way a coordinator builds one: DRAFT first, then programmes, documents
+        // and accredited mentors, and only then published. V15 refuses publication of a
+        // конкурс whose programmes have no mentors (Art. 20(3)), so the order is the rule.
         Call call = new Call();
         call.setAcademicYear("2026/2027");
         call.setName("Конкурс за запишување на трет циклус студии 2026/2027");
         call.setNameEn("Call for third-cycle studies 2026/2027");
-        call.setStatus("PUBLISHED");
-        call.setPublishedOn(LocalDate.of(2026, 3, 1));
+        call.setStatus("DRAFT");
+        call.setOrganizerUnit("Факултет за информатички науки и компјутерско инженерство, УКИМ");
+        call.setSelectionCriteria("""
+                Просечен успех од претходно завршеното образование (60%), \
+                релевантност на истражувачкиот интерес за студиската програма (25%), \
+                и претходно истражувачко искуство (15%).""");
         call.setTeachingStartsOn(LocalDate.of(2026, 10, 1));
         call.setSubmissionDeadline(Instant.parse("2026-12-31T21:59:00Z"));
         call.setPreliminaryListDate(Instant.parse("2027-01-15T10:00:00Z"));
@@ -129,6 +136,13 @@ public class DevDataSeeder implements CommandLineRunner {
         // (Art. 20(3): the конкурс is tied to a list of accredited mentors with places).
         accredit(infCsp, biljana, 3);
         accredit(kniCsp, biljana, 3);
+
+        // Now the конкурс can go out (V15). The publication date is set explicitly rather
+        // than via CallService.advance(): Art. 20(4) wants five months' notice, and a demo
+        // конкурс whose teaching starts this October could not be published today.
+        call.setStatus("PUBLISHED");
+        call.setPublishedOn(LocalDate.of(2026, 3, 1));
+        calls.save(call);
 
         // The demo account: may switch to any role, and reach the administration screen.
         // It has its own candidate record so it can also act as a candidate and apply.
@@ -185,6 +199,12 @@ public class DevDataSeeder implements CommandLineRunner {
         csp.setGpaMin(new BigDecimal("8.00"));
         csp.setGpaMinException(gpaException);
         csp.setEnglishLevelMin("B2");
+        // studyDurationYears left null: this конкурс states no duration of its own, so the
+        // programme's three years stand (Art. 20(5), V15).
+        csp.setAdmissionConditions("""
+                Завршен втор циклус со најмалку 300 ЕКТС од прв и втор циклус збирно, \
+                просечен успех од најмалку 8.00 (посебно по циклус), и познавање \
+                англиски јазик на ниво Б2.""");
         return callStudyPrograms.save(csp);
     }
 

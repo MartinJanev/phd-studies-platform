@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="mk">
+<head th:replace="~{fragments :: head}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container">
+    <p class="notice" th:if="${noticeKey}" th:text="#{${noticeKey}}"></p>
+    <p class="error"  th:if="${error}"  th:text="${error}"></p>
+
+    <h1 th:text="#{calls.mentorsHeading}">Accredited mentors</h1>
+    <p class="lead">
+        <span th:text="${programme.studyProgram.name}">Информатика</span> ·
+        <span th:text="${call.name}">Конкурс</span> ·
+        <strong th:text="#{'callStatus.' + ${call.status}}">DRAFT</strong>
+    </p>
+    <p class="hint" th:text="#{calls.mentorsHint}">
+        The list must be established before the конкурс is published (Art. 20(3)); publication is
+        refused while a programme has no accredited mentor. No candidate can be admitted beyond a
+        mentor's places.
+    </p>
+
+    <table th:unless="${accredited.isEmpty()}">
+        <thead>
+        <tr>
+            <th th:text="#{calls.mentor}">Mentor</th>
+            <th th:text="#{calls.mentorSlots}">Places</th>
+            <th th:text="#{calls.mentorUsed}">Taken</th>
+            <th th:text="#{calls.mentorFree}">Free</th>
+            <th th:text="#{calls.configure}">Change</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="m : ${accredited}">
+            <td th:text="${m.displayName}">проф. д-р Билјана</td>
+            <td th:text="${m.slots}">3</td>
+            <td th:text="${m.used}">0</td>
+            <td th:text="${m.free()}" th:classappend="${m.free() == 0} ? 'missing' : 'ok'">3</td>
+            <td class="actions">
+                <form class="inline-form" method="post"
+                      th:action="@{/calls/{id}/programmes/{cspId}/mentors(id=${call.id},cspId=${programme.id})}">
+                    <input type="hidden" name="mentorId" th:value="${m.mentorId}">
+                    <input type="number" name="slots" min="1" th:value="${m.slots}" required>
+                    <button class="btn small" type="submit" th:text="#{calls.saveSlots}">Save</button>
+                </form>
+                <form class="inline-form" method="post"
+                      th:action="@{/calls/{id}/programmes/{cspId}/mentors/{mentorId}/withdraw(id=${call.id},cspId=${programme.id},mentorId=${m.mentorId})}">
+                    <button class="btn small danger" type="submit"
+                            th:text="#{calls.withdraw}"
+                            th:attr="onclick=|return confirm('${#messages.msg('calls.confirmWithdraw')}')|">Withdraw</button>
+                </form>
+            </td>
+        </tr>
+        </tbody>
+    </table>
+    <p th:if="${accredited.isEmpty()}" class="missing" th:text="#{calls.noMentors}">
+        No accredited mentors yet — this конкурс cannot be published.
+    </p>
+
+    <h2 th:text="#{calls.accreditHeading}">Accredit a mentor</h2>
+    <p th:if="${available.isEmpty()}" th:text="#{calls.noAvailableMentors}">
+        Every active mentor is already accredited for this programme.
+    </p>
+    <form th:unless="${available.isEmpty()}" method="post"
+          th:action="@{/calls/{id}/programmes/{cspId}/mentors(id=${call.id},cspId=${programme.id})}">
+        <label for="mentorId" th:text="#{calls.mentor}">Mentor</label>
+        <select id="mentorId" name="mentorId" required>
+            <option th:each="m : ${available}" th:value="${m.id}" th:text="${m.displayName()}">проф. д-р</option>
+        </select>
+
+        <label for="slots" th:text="#{calls.mentorSlots}">Places</label>
+        <input type="number" id="slots" name="slots" min="1" value="3" required>
+
+        <button class="btn" type="submit" th:text="#{calls.accredit}">Accredit</button>
+    </form>
+
+    <p class="actions">
+        <a th:href="@{/calls/{id}/programmes/{cspId}(id=${call.id},cspId=${programme.id})}"
+           th:text="#{calls.documentsHeading}">Documents</a>
+        <a th:href="@{/calls/{id}(id=${call.id})}" th:text="#{calls.backToCall}">Back to the конкурс</a>
+    </p>
+</main>
+</body>
+</html>

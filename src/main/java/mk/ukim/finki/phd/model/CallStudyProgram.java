@@ -69,6 +69,39 @@ public class CallStudyProgram {
     @Column(nullable = false, length = 8)
     private String englishLevelMin;
 
+    /**
+     * Art. 20(5) времетраење на студиите, as <em>this конкурс</em> states it (V15).
+     * Restated per programme because one конкурс may advertise programmes of different
+     * lengths. Null means the конкурс states no duration of its own and the study
+     * programme's own duration stands — so read it through
+     * {@link #effectiveDurationYears()}, never directly.
+     */
+    private Short studyDurationYears;
+
+    /** Art. 20(5) "и другите давачки", beyond {@link #tuitionAmount} (V15). */
+    @Column(columnDefinition = "text")
+    private String otherFees;
+
+    /**
+     * Art. 20(5) условите за запишување, as the конкурс states them (V15).
+     * <strong>Prose only.</strong> U1–U3 are evaluated from {@link #ectsMin},
+     * {@link #gpaMin} and {@link #englishLevelMin}; nothing may parse this text.
+     */
+    @Column(columnDefinition = "text")
+    private String admissionConditions;
+
+    /** Art. 23(2) / U5 дополнителни услови — the text the U5 decision is taken against. */
+    @Column(columnDefinition = "text")
+    private String additionalConditions;
+
+    /**
+     * The duration this конкурс advertises for the programme (Art. 20(5)): its own value
+     * where it states one, otherwise the study programme's.
+     */
+    public Short effectiveDurationYears() {
+        return studyDurationYears != null ? studyDurationYears : studyProgram.getDurationYears();
+    }
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;

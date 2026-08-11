@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="mk">
+<head th:replace="~{fragments :: head}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container">
+    <p class="notice" th:if="${noticeKey}" th:text="#{${noticeKey}}"></p>
+    <p class="error"  th:if="${error}"  th:text="${error}"></p>
+
+    <h1 th:text="${programme.studyProgram.name}">Информатика</h1>
+    <p class="lead">
+        <span th:text="${call.name}">Конкурс</span> ·
+        <strong th:text="#{'callStatus.' + ${call.status}}">DRAFT</strong>
+    </p>
+
+    <!-- Art. 25: the required-document list this конкурс/programme asks for. -->
+    <h2 th:text="#{calls.documentsHeading}">Required documents</h2>
+    <p class="hint" th:text="#{calls.documentsHint}">
+        The eight document types are fixed; OTHER covers "други документи утврдени во конкурсот".
+        A mandatory document is refused at submission by the database, not just by the form.
+    </p>
+
+    <form method="post" th:action="@{/calls/{id}/programmes/{cspId}/documents(id=${call.id},cspId=${programme.id})}">
+        <table>
+            <thead>
+            <tr>
+                <th th:text="#{my.documents.type}">Document</th>
+                <th th:text="#{calls.requirementHeading}">Requirement</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="d : ${documents}">
+                <td th:text="#{'docType.' + ${d.documentTypeCode}}">CV</td>
+                <td>
+                    <input type="hidden" name="code" th:value="${d.documentTypeCode}">
+                    <select name="requirement" th:disabled="${!editable}">
+                        <option th:each="r : ${requirements}" th:value="${r}"
+                                th:selected="${r == d.requirement}"
+                                th:text="#{'calls.requirement.' + ${r}}">Not required</option>
+                    </select>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+        <button th:if="${editable}" class="btn" type="submit" th:text="#{calls.saveDocuments}">Save</button>
+    </form>
+
+    <!-- Art. 20(5): the per-programme statements the конкурс must carry. -->
+    <h2 th:text="#{calls.programmeTextHeading}">Conditions and fees</h2>
+    <table>
+        <tbody>
+        <tr>
+            <th th:text="#{calls.tuition}">Tuition</th>
+            <td>
+                <span th:text="${programme.tuitionAmount}">60000</span>
+                <span th:text="${programme.tuitionCurrency}">MKD</span>
+            </td>
+        </tr>
+        <tr>
+            <th th:text="#{calls.otherFees}">Other fees</th>
+            <td th:text="${programme.otherFees} ?: '—'">—</td>
+        </tr>
+        <tr>
+            <th th:text="#{calls.admissionConditions}">Admission conditions</th>
+            <td th:text="${programme.admissionConditions} ?: '—'">—</td>
+        </tr>
+        <tr>
+            <th th:text="#{calls.additionalConditions}">Additional conditions (U5)</th>
+            <td th:text="${programme.additionalConditions} ?: '—'">—</td>
+        </tr>
+        </tbody>
+    </table>
+
+    <form th:if="${editable}" method="post"
+          th:action="@{/calls/{id}/programmes/{cspId}/text(id=${call.id},cspId=${programme.id})}">
+        <label for="otherFees" th:text="#{calls.otherFees}">Other fees</label>
+        <textarea id="otherFees" name="otherFees" rows="2" th:text="${programme.otherFees}"></textarea>
+
+        <label for="admissionConditions" th:text="#{calls.admissionConditions}">Admission conditions</label>
+        <textarea id="admissionConditions" name="admissionConditions" rows="3"
+                  th:text="${programme.admissionConditions}"></textarea>
+
+        <label for="additionalConditions" th:text="#{calls.additionalConditions}">Additional conditions</label>
+        <textarea id="additionalConditions" name="additionalConditions" rows="3"
+                  th:text="${programme.additionalConditions}"></textarea>
+
+        <p class="hint" th:text="#{calls.conditionsHint}">
+            Stated for the конкурс (Art. 20(5)). The eligibility check still runs on the configured
+            thresholds — this text is never parsed.
+        </p>
+        <button class="btn" type="submit" th:text="#{calls.saveDetails}">Save</button>
+    </form>
+    <p class="hint" th:unless="${editable}" th:text="#{calls.notEditable}">
+        A published конкурс can no longer be edited.
+    </p>
+
+    <p class="actions">
+        <a th:href="@{/calls/{id}/programmes/{cspId}/mentors(id=${call.id},cspId=${programme.id})}"
+           th:text="#{calls.mentorsHeading}">Mentors</a>
+        <a th:href="@{/calls/{id}(id=${call.id})}" th:text="#{calls.backToCall}">Back to the конкурс</a>
+    </p>
+</main>
+</body>
+</html>
