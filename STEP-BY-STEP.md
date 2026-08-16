@@ -122,8 +122,8 @@ docker rm -f phd-db     # throw the database away and start clean
 The `dev` profile is what seeds the demo data — without it the database is empty, every
 screen is behind a login, and there are no accounts, so you cannot get in.
 
-Flyway builds the whole schema on startup (V1 through V14). Watch for
-`Successfully applied 13 migrations` the first time.
+Flyway builds the whole schema on startup (V1 through V16). Watch for
+`Successfully applied 15 migrations` the first time.
 
 Open **http://localhost:8080**.
 
@@ -342,9 +342,9 @@ Flyway checksums them and will refuse to start.
 src/main/resources/db/migration/V15__what_it_does.sql
 ```
 
-**The next free number is V15.** (V13 does not exist and never did — it was skipped while
+**The next free number is V17.** (V13 does not exist and never did — it was skipped while
 numbering. Nothing is missing.) **Claim your number in the group chat** before you write it,
-so two people don't both create a V15.
+so two people don't both create a V17.
 
 Every migration cites the article of the Правилник it enforces, in a comment at the top.
 Copy that habit from any existing file.

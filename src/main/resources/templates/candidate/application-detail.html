@@ -21,6 +21,12 @@
         · <strong th:text="#{'status.' + ${app.status}}">DRAFT</strong>
     </p>
 
+    <p th:if="${app.status == 'PRELIMINARY_REJECTED' or app.status == 'INELIGIBLE'
+                or app.status == 'APPEAL_SUBMITTED'}">
+        <a th:href="@{/my/applications/{id}/appeal(id=${app.id})}"
+           th:text="#{my.appeal.link}">Приговор</a>
+    </p>
+
     <h2 th:text="#{my.priorEducation.heading}">Prior education</h2>
     <p th:if="${priorEducation.isEmpty()}" th:text="#{my.priorEducation.empty}">None added.</p>
     <table th:unless="${priorEducation.isEmpty()}">

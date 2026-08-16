@@ -113,6 +113,14 @@ class SecurityConfigTest {
     }
 
     @Test
+    @WithMockUser(username = "ana", roles = "CANDIDATE")
+    void a_candidate_may_not_open_the_appeals_area() throws Exception {
+        // Art. 28(2) addresses приговори to the совет; the candidate files, and sees only
+        // their own приговор under /my/**.
+        mvc.perform(get("/appeals")).andExpect(status().isForbidden());
+    }
+
+    @Test
     void the_password_is_stored_hashed_not_in_plaintext() throws Exception {
         AppUser stored = users.findByUsernameIgnoreCase("ana").orElseThrow();
         assertThat(stored.getPasswordHash()).isNotEqualTo("tajna").startsWith("$2");
