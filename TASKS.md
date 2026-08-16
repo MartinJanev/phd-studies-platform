@@ -5,7 +5,7 @@ next all live here. No other file tracks status: `CLAUDE.md` holds the conventio
 decisions, `STEP-BY-STEP.md` holds the commands and the build pattern, and this file holds
 what is left to do.
 
-**Last verified against the code: 2026-08-11.** Verified means each ❌/🟡 below was checked
+**Last verified against the code: 2026-08-12.** Verified means each ❌/🟡 below was checked
 by reading `src/`, not copied forward from an older note.
 
 ---
@@ -81,10 +81,10 @@ mentors. *Everything above depends on it, and it is now built.*
 | Slice | Owner | Tasks | Done | State |
 |---|---|---|---|---|
 | **0 — Coordinator setup** | *done* | 5 | 5 | ✅ a конкурс can be built and driven from the UI |
-| **1 — Candidate portal** | *(built)* | 1 | 0 | ✅ except the appeal screen |
+| **1 — Candidate portal** | *done* | 1 | 1 | ✅ complete — the appeal screen |
 | **2 — Administrative review** | *done* | 4 | 4 | ✅ queue, detail, both transitions, all tested |
 | **3 — Academic review & ranking** | *unclaimed* | 9 | 0 | ❌ **largest** |
-| **4 — Appeals & final list** | *unclaimed* | 9 | 0 | ❌ |
+| **4 — Appeals & final list** | *in progress* | 9 | 6 | 🟡 приговори work end to end; the final list (T4.6, T4.7) waits on Slice 3 |
 | **5 — Enrollment & contract** | *unclaimed* | 10 | 0 | ❌ mentor half partly built |
 | **X — Cross-cutting** | *unclaimed* | 5 | 0 | 🟡 polish |
 
@@ -144,9 +144,9 @@ other slice can now be demoed against a конкурс built through the UI rath
 - **T0.1:** creating *new* document types is deliberately **not** allowed. The coordinator
   picks from the eight fixed types; `OTHER` is the escape hatch for *"други документи
   утврдени во конкурсот"*.
-- **Migration numbering: V15 is applied. The next free number is V16.** There is no V13 —
+- **Migration numbering: V16 is applied. The next free number is V17.** There is no V13 —
   it was skipped while numbering and never existed. **Never edit an applied migration** —
-  Flyway checksums them, and V15 is now in everyone's database.
+  Flyway checksums them, and V16 is now in everyone's database.
 - **T0.4 covers two Art. 20(5) elements the audit had ticked as done.** Reading the
   Правилник rather than the notes turned up *"износот на школарината **и другите
   давачки**"* (plural — only tuition was modelled) and *"условите за запишување"* as prose
@@ -167,7 +167,7 @@ other slice can now be demoed against a конкурс built through the UI rath
 
 ---
 
-## Slice 1 — Candidate portal · ✅ essentially done
+## Slice 1 — Candidate portal · ✅ done
 
 > **This is the worked example.** Everything a кандидат does alone: make an account, fill in
 > an application, attach paperwork, submit. The only slice a member of the public touches.
@@ -178,23 +178,34 @@ other slice can now be demoed against a конкурс built through the UI rath
 > **Built:** self-registration, list my applications, create a draft, add prior education
 > (просек per cycle, Art. 21 *посебно*), propose an accredited mentor, upload documents
 > against the конкурс's required-document checklist, delete a draft, and submit — where the
-> submit is refused **by the database** if a required document is missing.
+> submit is refused **by the database** if a required document is missing. And, once a
+> preliminary outcome is against them, **file a приговор** (Art. 28) with тип, образложение
+> and прилози, then watch for the council's ruling.
 >
 > **Entities:** none left. `Candidate`, `Application`, `PriorEducation`,
-> `ApplicationDocument`, `DocumentType`, `CallStudyProgramRequiredDocument` all exist.
+> `ApplicationDocument`, `DocumentType`, `CallStudyProgramRequiredDocument`, `Appeal` and
+> `AppealDocument` all exist.
 >
 > **Read before building any other slice:** `web/candidate/CandidateApplicationController`,
 > `service/impl/CandidateApplicationServiceImpl`, `templates/candidate/application-detail.html`.
 
 | ☐ | # | Task | Size | Blocked by | Files |
 |---|---|---|---|---|---|
-| ☐ | **T1.1** | **Appeal-filing screen.** A candidate whose outcome was `PRELIMINARY_REJECTED` or `INELIGIBLE` writes an образложение, attaches evidence, and files. Performs T11/T12 | M | **T4.1** (shares the `Appeal` entity) | `service/`, `web/candidate/`, `templates/candidate/` |
+| ☑ | **T1.1** | **Appeal-filing screen.** A candidate whose outcome was `PRELIMINARY_REJECTED` or `INELIGIBLE` writes an образложение, attaches evidence, and files. Performs T11/T12 | M | **T4.1** (shares the `Appeal` entity) | `service/AppealService`, `web/candidate/CandidateAppealController`, `templates/candidate/appeal.html` |
 
 **⚠️ Notes**
-- **T1.1 shares the `Appeal` entity with Slice 4.** Agree in the group chat who writes the
-  class — then the other person just uses it. This is the one genuine cross-slice collision
-  on the board.
-- The appeal window is a deadline on the `Call`; the DB rejects filing outside it.
+- **T1.1 shared the `Appeal` entity with Slice 4**, so it was built together with T4.1 and
+  T4.2 in one PR. `AppealService` holds the candidate half only; the council's `decide(...)`
+  is T4.3 and adds one method.
+- **The appeal window is a deadline on the `Call` — and until V16 nothing enforced it.**
+  This file used to claim the database rejected a late filing; it did not. `appeal_window_tg`
+  (V16) now does, which is what the spec's *"во рок утврден со конкурсот"* requires.
+- **`/my/**` already covers the screen** in `SecurityConfig`, so T1.1 touched no shared
+  config. `/appeals/**` for the council is still T4.8.
+- **A no-op transition is not an illegal one.** V2's guard returns early when the new status
+  equals the old, so re-filing an appeal slipped through as a silent no-op until
+  `AppealService` refused it explicitly. Worth knowing in any slice that assumes the guard
+  rejects re-entry into the current status.
 
 ---
 
@@ -312,20 +323,42 @@ Take `role` from `currentUser.role().orElseThrow()` — **never** hardcode `Acto
 
 | ☐ | # | Task | Size | Blocked by | Files |
 |---|---|---|---|---|---|
-| ☐ | **T4.1** | **`Appeal` entity** → `appeal` (V8). Fields: `application`, `appealTypeCode`, `preliminaryStatus`, `rationale` (**required**), `submittedAt`, `decision`, `decisionRationale`, `decidedBy`, `decidedAt`. **Coordinate with T1.1** | S | — | `model/Appeal.java` |
-| ☐ | **T4.2** | **`AppealDocument` entity** → `appeal_document` (V8). Fields: `appeal`, `fileName`, `contentType` (FK to `allowed_document_format`), `storageRef`, `uploadedAt` | S | T4.1 | `model/AppealDocument.java` |
-| ☐ | **T4.3** | `AppealService` — decide an appeal, once and only once | M | T4.1 | `service/`, `service/impl/` |
-| ☐ | **T4.4** | **Appeal inbox** (council) — appeals awaiting a decision, with rationale and attached evidence | S | T4.3 | `web/appeals/`, `templates/appeals/` |
-| ☐ | **T4.5** | **Decide screen** — accept / partially accept / reject, with a written rationale. **Warn before saving: this cannot be undone** (Art. 28(3)) | M | T4.3 | `web/appeals/`, `templates/appeals/` |
+| ☑ | **T4.1** | **`Appeal` entity** → `appeal` (V8). Fields: `application`, `appealTypeCode`, `preliminaryStatus`, `rationale` (**required**), `submittedAt`, `decision`, `decisionRationale`, `decidedBy`, `decidedAt`. **Coordinate with T1.1** | S | — | `model/Appeal.java` |
+| ☑ | **T4.2** | **`AppealDocument` entity** → `appeal_document` (V8). Fields: `appeal`, `fileName`, `contentType` (FK to `allowed_document_format`), `storageRef`, `uploadedAt` | S | T4.1 | `model/AppealDocument.java` |
+| ☑ | **T4.3** | `AppealService` — decide an appeal, once and only once | M | T4.1 | `service/`, `service/impl/` |
+| ☑ | **T4.4** | **Appeal inbox** (council) — appeals awaiting a decision, with rationale and attached evidence | S | T4.3 | `web/appeals/`, `templates/appeals/` |
+| ☑ | **T4.5** | **Decide screen** — accept / reject, with a written rationale. **Warn before saving: this cannot be undone** (Art. 28(3)) | M | T4.3 | `web/appeals/`, `templates/appeals/` |
 | ☐ | **T4.6** | `FinalListService` — confirm + publish. Reuses `AdmissionList` with `listType = 'FINAL'` | M | T3.7, T4.3 | `service/`, `service/impl/` |
 | ☐ | **T4.7** | **Board screen** — preliminary lists per programme, *Утврди конечна листа*, publish | M | T4.6 | `web/board/`, `templates/board/` |
-| ☐ | **T4.8** | Add `/appeals/**` to `SecurityConfig` for `SP_COUNCIL` | S | — | `config/SecurityConfig.java` ⚠️ shared |
+| ☑ | **T4.8** | Add `/appeals/**` to `SecurityConfig` for `SP_COUNCIL` | S | — | `config/SecurityConfig.java` ⚠️ shared |
 | ☐ | **T4.9** | **Tests** — decide-once enforcement, the CHECK on `preliminaryStatus`, only the Board authoring `FINAL_*` | M | T4.7 | `src/test/java/` |
 
 **⚠️ Notes**
+- **T4.1–T4.5 and T4.8 are done.** Filing (T1.1) and ruling both live in `AppealService`;
+  the совет's screens are `/appeals` (inbox) and `/appeals/{id}` (decide), linked from the
+  nav for `SP_COUNCIL`. **Only the final list is left: T4.6, T4.7, T4.9.**
+- **`PARTIALLY_ACCEPTED` is deliberately not implemented.** The совет accepts or rejects;
+  `decide()` refuses any other value. V8's CHECK still permits it — an applied migration
+  cannot be edited — but nothing produces it.
+- **Upholding an appeal can be refused, and that is correct.** `→ PRELIMINARY_ACCEPTED`
+  passes V3, which requires an accredited proposed mentor **with Art. 31 initial consent**
+  and a free place on both the mentor and the programme. The decide screen shows the consent
+  state up front and names those causes when the database refuses; the whole ruling rolls
+  back, leaving the приговор open.
+- **`AppealService.file()` refuses a second приговор itself**, because the transition guard
+  will not: V2 returns early when the new status equals the old, so `APPEAL_SUBMITTED →
+  APPEAL_SUBMITTED` is a silent no-op. `appeal_application_uq` is the authority behind it.
 - **Two CHECKs on `appeal` to know about:** `preliminaryStatus` may only be
   `PRELIMINARY_REJECTED` or `INELIGIBLE`; and if `decision` is set then `decidedBy` and
-  `decidedAt` **must** be too.
+  `decidedAt` **must** be too — set all three together in T4.3.
+- **T4.6/T4.7 are blocked on Slice 3, not on Slice 4.** `FinalListService` reuses
+  `AdmissionList` with `listType = 'FINAL'`, and neither `AdmissionList` nor
+  `AdmissionListEntry` exists in Java yet — those are T3.1–T3.3, with T3.7 on top. The V7
+  tables are there; only the entities are missing.
+- **New question for T4.6, not answered:** Art. 29(1) and the spec both have the совет
+  *доставува* the list to the Стручен совет, and the spec's use-case list gives совет
+  *"Потврдување конечна листа"*. Nothing models that handoff — the Board just authors
+  `FINAL_*`. Ask before inventing an artifact for it.
 - **Which of Art. 27(2)'s two lists is appealable is still an open question** — see
   `docs/notes/open-regulatory-questions.md` #2. Reading A is now a database constraint, so
   changing it costs a migration. Don't silently widen it.
@@ -397,7 +430,7 @@ Take `role` from `currentUser.role().orElseThrow()` — **never** hardcode `Acto
 | ☐ | **TX.2** | **Friendly "disallowed document format" message.** The FK rejects it, but the user sees a raw database error | S | — | `web/candidate/` |
 | ☐ | **TX.3** | **Stop surfacing raw `e.getMessage()` to users** — several controllers pass exception text straight to the view. Related to TX.1 and TX.2 | M | TX.1 | `web/**` |
 | ☐ | **TX.4** | **Status history timeline** on the candidate's application detail. `application_status_change` already holds every step with actor and timestamp; nothing displays it | S | — | `web/candidate/`, `templates/candidate/` |
-| ☐ | **TX.5** | **`@WebMvcTest` coverage for the new screens.** Only `HomeControllerTest` and `StudyProgramControllerTest` exist today | M | per slice | `src/test/java/.../web/` |
+| ☐ | **TX.5** | **`@WebMvcTest` coverage for the new screens.** `HomeControllerTest`, `StudyProgramControllerTest`, `CandidateAppealControllerTest` and `AppealControllerTest` exist; the конкурс, mentor and candidate-application screens have none | M | per slice | `src/test/java/.../web/` |
 
 **⚠️ Notes**
 - **TX.1 edits `messages*.properties`, the highest-collision file on the project.** Add keys
@@ -493,7 +526,8 @@ error is raw → **TX.2** · почитувани рокови ✅ DB trigger.
 | Area | State |
 |---|---|
 | Preliminary lists, anonymised by шифра | 🟡 schema + immutability done; no screens → **Slice 3** |
-| Appeals (submit, decide, finality) | 🟡 schema + transitions done; no screens → **Slice 1 T1.1, Slice 4** |
+| Appeals — submit | ✅ candidate files тип, образложение and прилози; рок enforced by V16 |
+| Appeals — decide, finality | ✅ council inbox + decide screen; ruled once, irreversibly (Art. 28(3)) |
 | Final list by the Стручен совет | 🟡 schema done; no screens → **Slice 4** |
 | Enrollment, contract, three signatures, dossier | 🟡 schema done; no screens → **Slice 5** |
 | Following one's own application status | ✅ shown on list and detail; a history timeline would be better → **TX.4** |
@@ -502,17 +536,17 @@ error is raw → **TX.2** · почитувани рокови ✅ DB trigger.
 
 | Thing | Where |
 |---|---|
-| Database V1–V15, every rule enforced, each migration citing its article | `src/main/resources/db/migration/` |
+| Database V1–V16, every rule enforced, each migration citing its article | `src/main/resources/db/migration/` |
 | Eligibility rules U1–U5 — pure Java, no Spring, no DB | `eligibility/` |
 | `EligibilityService` — runs the rules, records the result | `service/` |
 | `ApplicationTransitionService` — **the only legal way to change status** | `service/` |
 | Login + seven roles + `CurrentUser` | `config/SecurityConfig` |
 | Self-registration (already fully i18n'd) | `service/RegistrationService`, `web/RegistrationController` |
-| 14 entities + repositories | `model/`, `repository/` |
+| 16 entities + repositories | `model/`, `repository/` |
 | Document upload, local disk | `service/DocumentStorage` + `impl/LocalDiskDocumentStorage` |
 | Конкурс setup: create, Art. 20(5) fields, programmes, documents, mentors, full lifecycle | `service/CallService`, `service/MentorService`, `web/call/` |
 | Mentor consent (Art. 31) | `service/MentorService`, `web/mentor/` |
 | Administration — role switch, force status, edit/delete | `service/AdminService`, `web/admin/` |
 | Layout, FINKI theme, MK/EN i18n | `templates/fragments.html`, `static/css/app.css` |
 | Demo data — 2 programmes, an open конкурс, an accredited mentor, 7 accounts | `config/DevDataSeeder` |
-| 11 test classes, 96 tests | `src/test/java/` |
+| 15 test classes, 126 tests | `src/test/java/` |

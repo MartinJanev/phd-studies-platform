@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="mk">
+<head th:replace="~{fragments :: head}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container">
+
+    <p class="error"  th:if="${errorKey}"  th:text="#{${errorKey}}">error</p>
+    <p class="notice" th:if="${noticeKey}" th:text="#{${noticeKey}}">ok</p>
+
+    <h1 th:text="#{appeals.heading}">Приговори</h1>
+    <p class="lead" th:text="#{appeals.intro}">Appeals awaiting a decision by the council.</p>
+
+    <p th:if="${appeals.isEmpty()}" th:text="#{appeals.empty}">No appeals are waiting.</p>
+
+    <table th:unless="${appeals.isEmpty()}">
+        <thead>
+        <tr>
+            <th th:text="#{my.applications.code}">Code</th>
+            <th th:text="#{admin.candidate}">Candidate</th>
+            <th th:text="#{my.applications.programme}">Programme</th>
+            <th th:text="#{my.appeal.type}">Type</th>
+            <th th:text="#{my.appeal.contested}">Contested status</th>
+            <th th:text="#{my.appeal.rationale}">Rationale</th>
+            <th th:text="#{appeals.evidenceCount}">Evidence</th>
+            <th th:text="#{my.appeal.submittedAt}">Filed on</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="a : ${appeals}">
+            <td>
+                <a th:href="@{/appeals/{id}(id=${a.id})}"
+                   th:text="${a.application.applicationCode} ?: '—'">INF-2026-ABCDEF</a>
+            </td>
+            <td th:text="|${a.application.candidate.firstName} ${a.application.candidate.lastName}|">Ана</td>
+            <td th:text="${a.application.callStudyProgram.studyProgram.name}">Информатика</td>
+            <td th:text="#{'appealType.' + ${a.appealTypeCode}}">ELIGIBILITY</td>
+            <td th:text="#{'status.' + ${a.preliminaryStatus}}">PRELIMINARY_REJECTED</td>
+            <!-- Образложение is a TEXT column; the decide screen shows it whole. -->
+            <td th:text="${#strings.abbreviate(a.rationale, 80)}">Просекот е пресметан погрешно.</td>
+            <td th:text="${evidenceCounts.getOrDefault(a.id, 0)}">2</td>
+            <td th:text="${#temporals.format(a.submittedAt, 'dd.MM.yyyy')}">25.01.2027</td>
+        </tr>
+        </tbody>
+    </table>
+</main>
+</body>
+</html>

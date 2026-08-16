@@ -1,0 +1,105 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="mk">
+<head th:replace="~{fragments :: head}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container">
+
+    <p class="error"  th:if="${errorKey}"  th:text="#{${errorKey}}">error</p>
+    <p class="notice" th:if="${noticeKey}" th:text="#{${noticeKey}}">ok</p>
+
+    <h1 th:text="#{appeals.decideHeading}">Одлучување по приговор</h1>
+    <p class="lead">
+        <span th:text="${appeal.application.applicationCode} ?: '—'">INF-2026-ABCDEF</span>
+        · <span th:text="${appeal.application.callStudyProgram.studyProgram.name}">Информатика</span>
+        · <strong th:text="#{'status.' + ${appeal.application.status}}">Поднесен приговор</strong>
+    </p>
+
+    <table>
+        <tr>
+            <th th:text="#{admin.candidate}">Candidate</th>
+            <td th:text="|${appeal.application.candidate.firstName} ${appeal.application.candidate.lastName}|">Ана</td>
+        </tr>
+        <tr>
+            <th th:text="#{my.appeal.type}">Type</th>
+            <td th:text="#{'appealType.' + ${appeal.appealTypeCode}}">ELIGIBILITY</td>
+        </tr>
+        <tr>
+            <th th:text="#{my.appeal.contested}">Contested status</th>
+            <td th:text="#{'status.' + ${appeal.preliminaryStatus}}">PRELIMINARY_REJECTED</td>
+        </tr>
+        <tr>
+            <th th:text="#{my.appeal.submittedAt}">Filed on</th>
+            <td th:text="${#temporals.format(appeal.submittedAt, 'dd.MM.yyyy')}">25.01.2027</td>
+        </tr>
+        <tr>
+            <th th:text="#{my.appeal.rationale}">Rationale</th>
+            <td th:text="${appeal.rationale}">...</td>
+        </tr>
+        <tr>
+            <th th:text="#{appeals.mentorConsent}">Mentor consent</th>
+            <td>
+                <span th:if="${mentorConsent}" class="ok" th:text="#{appeals.mentorConsentGranted}">granted</span>
+                <span th:unless="${mentorConsent}" class="missing" th:text="#{appeals.mentorConsentMissing}">missing</span>
+            </td>
+        </tr>
+    </table>
+
+    <h2 th:text="#{my.appeal.evidenceHeading}">Прилози</h2>
+    <p th:if="${evidence.isEmpty()}" th:text="#{my.appeal.noEvidence}">Nothing attached.</p>
+    <table th:unless="${evidence.isEmpty()}">
+        <tr th:each="d : ${evidence}">
+            <td><a th:href="@{/appeals/documents/{id}(id=${d.id})}" th:text="${d.fileName}">dokaz.pdf</a></td>
+            <td th:text="${#temporals.format(d.uploadedAt, 'dd.MM.yyyy')}">25.01.2027</td>
+        </tr>
+    </table>
+
+    <!-- Already ruled on: show it and offer nothing (Art. 28(3)). -->
+    <div th:if="${appeal.decision != null}">
+        <h2 th:text="#{my.appeal.decisionHeading}">Одлука</h2>
+        <table>
+            <tr>
+                <th th:text="#{my.appeal.decision}">Decision</th>
+                <td><strong th:text="#{'appealDecision.' + ${appeal.decision}}">ACCEPTED</strong></td>
+            </tr>
+            <tr>
+                <th th:text="#{my.appeal.decisionRationale}">Reasons</th>
+                <td th:text="${appeal.decisionRationale}">...</td>
+            </tr>
+            <tr>
+                <th th:text="#{appeals.decidedBy}">Decided by</th>
+                <td>
+                    <span th:text="${appeal.decidedBy}">sovet</span>,
+                    <span th:text="${#temporals.format(appeal.decidedAt, 'dd.MM.yyyy')}">01.02.2027</span>
+                </td>
+            </tr>
+        </table>
+        <p class="hint" th:text="#{my.appeal.decisionFinal}">The decision is final (Art. 28(3)).</p>
+    </div>
+
+    <div th:if="${appeal.decision == null}">
+        <h2 th:text="#{appeals.rule}">Одлучи</h2>
+        <p class="hint" th:text="#{appeals.acceptHint}">
+            Upholding an appeal requires a proposed mentor with consent and a free place.</p>
+
+        <form method="post" th:action="@{/appeals/{id}/decide(id=${appeal.id})}"
+              th:attr="onsubmit=|return confirm('#{appeals.confirmDecide}')|">
+            <label for="decisionRationale" th:text="#{my.appeal.decisionRationale}">Reasons</label>
+            <textarea id="decisionRationale" name="decisionRationale" rows="6" required></textarea>
+
+            <p class="hint"><strong th:text="#{appeals.warning}">
+                The council's decision on an appeal is final and cannot be undone.</strong></p>
+
+            <div class="actions">
+                <button class="btn" type="submit" name="decision" value="ACCEPTED"
+                        th:text="#{appeals.accept}">Accept</button>
+                <button class="btn danger" type="submit" name="decision" value="REJECTED"
+                        th:text="#{appeals.reject}">Reject</button>
+            </div>
+        </form>
+    </div>
+
+    <p><a th:href="@{/appeals}" th:text="#{appeals.back}">Back</a></p>
+</main>
+</body>
+</html>
