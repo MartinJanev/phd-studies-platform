@@ -121,6 +121,22 @@ h2, h3 { color: var(--brand); }
 .btn.small { padding: 0.3rem 0.6rem; font-size: 0.85rem; margin-top: 0; }
 .btn.danger { background: #b00020; }
 .btn.danger:hover { background: #8a0018; }
+
+/* Приговор (Art. 28) — the accent orange, "used sparingly", spent on the one
+   action a rejected candidate still has. Deliberately the same shape, padding and
+   weight as every other .btn: the colour alone sets it apart, which is as much
+   attention as a legal act needs. The .filed variant takes over once the приговор
+   exists — the act is done, so the link stays reachable without asking for notice. */
+.btn.appeal { background: #b5701c; }
+.btn.appeal:hover { background: #965c13; }
+.btn.appeal:focus-visible { outline: 3px solid var(--brand-2); outline-offset: 2px; }
+.btn.appeal.filed {
+    background: none;
+    color: #965c13;
+    border: 1px solid var(--line);
+    font-weight: 400;
+}
+.btn.appeal.filed:hover { background: #faf7f2; }
 .actions { display: flex; gap: 0.4rem; align-items: center; flex-wrap: wrap; }
 .inline-form { display: inline-flex; gap: 0.3rem; align-items: center; margin: 0; }
 .inline-form select { width: auto; margin: 0; padding: 0.3rem; font-size: 0.85rem; }

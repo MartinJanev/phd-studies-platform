@@ -17,6 +17,7 @@
             <th th:text="#{my.applications.code}">Code</th>
             <th th:text="#{my.applications.programme}">Programme</th>
             <th th:text="#{my.applications.status}">Status</th>
+            <th></th>
         </tr>
         </thead>
         <tbody>
@@ -33,6 +34,16 @@
                       th:attr="onsubmit=|return confirm('#{my.application.confirmDelete}')|">
                     <button class="btn small danger" type="submit" th:text="#{my.application.deleteDraft}">Delete</button>
                 </form>
+
+                <!-- Art. 28: the приговор is reachable from the list, not only from the
+                     application, so a rejected candidate sees the right without hunting
+                     for it. Straight to the form — the detail page is not on the way. -->
+                <a th:if="${a.status == 'PRELIMINARY_REJECTED' or a.status == 'INELIGIBLE'
+                            or a.status == 'APPEAL_SUBMITTED'}"
+                   class="btn small appeal"
+                   th:classappend="${a.status == 'APPEAL_SUBMITTED'} ? 'filed' : ''"
+                   th:href="@{/my/applications/{id}/appeal(id=${a.id})}"
+                   th:text="#{my.appeal.link}">Приговор</a>
             </td>
         </tr>
         </tbody>
