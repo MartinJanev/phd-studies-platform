@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="mk">
+<head th:replace="~{fragments :: head}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container">
+    <p class="notice" th:if="${noticeKey}" th:text="#{${noticeKey}}"></p>
+    <p class="error"  th:if="${errorKey}"  th:text="#{${errorKey}}"></p>
+
+    <h1 th:text="${app.applicationCode}">INF-0001</h1>
+    <p class="lead">
+        <span th:text="${app.callStudyProgram.studyProgram.name}">Информатика</span>
+        · <span th:text="${app.callStudyProgram.call.academicYear}">2026/2027</span>
+        · <strong th:text="#{'status.' + ${app.status}}">SUBMITTED</strong>
+    </p>
+
+    <h2 th:text="#{review.detail.candidate}">Candidate</h2>
+    <table class="kv">
+        <tr>
+            <th th:text="#{register.firstName}">First name</th>
+            <td th:text="${app.candidate.firstName}">Ана</td>
+        </tr>
+        <tr>
+            <th th:text="#{register.lastName}">Last name</th>
+            <td th:text="${app.candidate.lastName}">Стојанова</td>
+        </tr>
+        <tr>
+            <th th:text="#{register.email}">Email</th>
+            <td th:text="${app.candidate.email}">ana@example.mk</td>
+        </tr>
+        <tr>
+            <th th:text="#{register.phone}">Phone</th>
+            <td th:text="${app.candidate.phone} ?: '—'">—</td>
+        </tr>
+        <tr>
+            <th th:text="#{register.dateOfBirth}">Date of birth</th>
+            <td th:text="${app.candidate.dateOfBirth}">1998-04-12</td>
+        </tr>
+        <tr>
+            <th th:text="#{register.citizenship}">Citizenship</th>
+            <td th:text="${app.candidate.citizenship}">MK</td>
+        </tr>
+        <tr>
+            <th th:text="#{register.documentType}">Identity document</th>
+            <td>
+                <span th:text="${app.candidate.identityDocumentType == 'NATIONAL_ID'} ? #{register.nationalId} : #{register.passport}">ЕМБГ</span>
+                · <span th:text="${app.candidate.identityDocumentNumber}">1204998455012</span>
+            </td>
+        </tr>
+    </table>
+
+    <h2 th:text="#{review.detail.researchInterest}">Research interest</h2>
+    <p th:text="${app.researchInterest} ?: '—'">—</p>
+
+    <h2 th:text="#{my.priorEducation.heading}">Prior education</h2>
+    <p th:if="${priorEducation.isEmpty()}" th:text="#{my.priorEducation.empty}">None added.</p>
+    <table th:unless="${priorEducation.isEmpty()}">
+        <thead>
+        <tr>
+            <th th:text="#{my.priorEducation.kind}">Kind</th>
+            <th th:text="#{my.priorEducation.institution}">Institution</th>
+            <th th:text="#{my.priorEducation.ects}">ECTS</th>
+            <th th:text="#{my.priorEducation.gpa}">GPA</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="pe : ${priorEducation}">
+            <td th:text="#{'studyKind.' + ${pe.kind}}">FIRST_CYCLE</td>
+            <td th:text="${pe.institution}">ФИНКИ</td>
+            <td th:text="${pe.ects}">180</td>
+            <td th:text="${pe.gpa}">8.50</td>
+        </tr>
+        </tbody>
+    </table>
+
+    <h2 th:text="#{my.documents.heading}">Documents</h2>
+    <p th:if="${requiredDocuments.isEmpty()}" th:text="#{my.documents.noneRequired}">
+        This call requires no documents.</p>
+    <table th:unless="${requiredDocuments.isEmpty()}">
+        <thead>
+        <tr>
+            <th th:text="#{my.documents.type}">Document</th>
+            <th th:text="#{my.documents.status}">Status</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="r : ${requiredDocuments}">
+            <td>
+                <span th:text="#{'docType.' + ${r.documentTypeCode}}">CV</span>
+                <span th:if="${r.mandatory}" class="req">*</span>
+            </td>
+            <td>
+                <span th:if="${r.attached}" class="ok" th:text="#{my.documents.attached}">attached</span>
+                <span th:unless="${r.attached}" class="missing" th:text="#{my.documents.missing}">missing</span>
+            </td>
+        </tr>
+        </tbody>
+    </table>
+    <p class="hint" th:text="#{my.documents.legend}">* required for this call</p>
+
+    <hr>
+    <div class="actions">
+        <form method="post" class="inline-form"
+              th:action="@{/review/applications/{id}/to-academic(id=${app.id})}">
+            <button class="btn" type="submit" th:text="#{review.detail.toAcademic}">
+                Pass to academic review</button>
+        </form>
+    </div>
+
+    <h3 th:text="#{review.detail.rejectHeading}">Reject — incomplete documentation</h3>
+    <form method="post" th:action="@{/review/applications/{id}/reject(id=${app.id})}"
+          th:attr="onsubmit=|return confirm('#{review.detail.confirmReject}')|">
+        <label for="note" th:text="#{review.detail.rejectReason}">Reason</label>
+        <textarea id="note" name="note" rows="3" required></textarea>
+        <button class="btn danger" type="submit" th:text="#{review.detail.reject}">
+            Reject — incomplete documentation</button>
+    </form>
+
+    <p><a th:href="@{/review/queue}" th:text="#{review.detail.back}">Back to the queue</a></p>
+</main>
+</body>
+</html>

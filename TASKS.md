@@ -82,7 +82,7 @@ mentors. *Everything above depends on it, and it is now built.*
 |---|---|---|---|---|
 | **0 — Coordinator setup** | *done* | 5 | 5 | ✅ a конкурс can be built and driven from the UI |
 | **1 — Candidate portal** | *(built)* | 1 | 0 | ✅ except the appeal screen |
-| **2 — Administrative review** | *unclaimed* | 4 | 0 | ❌ smallest remaining slice |
+| **2 — Administrative review** | *done* | 4 | 4 | ✅ queue, detail, both transitions, all tested |
 | **3 — Academic review & ranking** | *unclaimed* | 9 | 0 | ❌ **largest** |
 | **4 — Appeals & final list** | *unclaimed* | 9 | 0 | ❌ |
 | **5 — Enrollment & contract** | *unclaimed* | 10 | 0 | ❌ mentor half partly built |
@@ -198,7 +198,7 @@ other slice can now be demoed against a конкурс built through the UI rath
 
 ---
 
-## Slice 2 — Administrative review
+## Slice 2 — Administrative review · ✅ done
 
 > **The paperwork gate.** Someone in the служба opens a submitted application and answers
 > one question: *is the documentation complete?* If yes it goes to the academics; if no it
@@ -226,10 +226,10 @@ other slice can now be demoed against a конкурс built through the UI rath
 
 | ☐ | # | Task | Size | Blocked by | Files |
 |---|---|---|---|---|---|
-| ☐ | **T2.1** | `AdministrativeReviewService` + impl — two methods, each a thin call to `ApplicationTransitionService`. Almost no logic of your own | S | — | `service/`, `service/impl/` |
-| ☐ | **T2.2** | **Queue screen** — applications with status `SUBMITTED`: шифра, programme, submission date, newest first, each linking to the detail | S | T2.1 | `web/review/`, `templates/review/queue.html` |
-| ☐ | **T2.3** | **Detail screen** — candidate data, prior education, and the document list with each required item marked present/missing. Two actions: *Премини на академска проверка* and *Одбиј — некомплетна документација* (**must** collect a reason) | M | T2.1 | `web/review/`, `templates/review/detail.html` |
-| ☐ | **T2.4** | **Tests** — both transitions **and their rejection paths**: wrong role refused, `INELIGIBLE` without a reason refused, illegal from→to refused | S | T2.1 | `src/test/java/.../service/` |
+| ☑ | **T2.1** | `AdministrativeReviewService` + impl — two methods, each a thin call to `ApplicationTransitionService`. Almost no logic of your own | S | — | `service/`, `service/impl/` |
+| ☑ | **T2.2** | **Queue screen** — applications with status `SUBMITTED`: шифра, programme, submission date, newest first, each linking to the detail | S | T2.1 | `web/review/`, `templates/review/queue.html` |
+| ☑ | **T2.3** | **Detail screen** — candidate data, prior education, and the document list with each required item marked present/missing. Two actions: *Премини на академска проверка* and *Одбиј — некомплетна документација* (**must** collect a reason) | M | T2.1 | `web/review/`, `templates/review/detail.html` |
+| ☑ | **T2.4** | **Tests** — both transitions **and their rejection paths**: wrong role refused, `INELIGIBLE` without a reason refused, illegal from→to refused | S | T2.1 | `src/test/java/.../service/` |
 
 **⚠️ The three transitions you own**
 

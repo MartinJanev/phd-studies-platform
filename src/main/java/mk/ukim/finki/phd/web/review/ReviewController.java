@@ -1,0 +1,82 @@
+package mk.ukim.finki.phd.web.review;
+
+import mk.ukim.finki.phd.service.AdministrativeReviewService;
+import mk.ukim.finki.phd.service.CurrentUser;
+import mk.ukim.finki.phd.workflow.TransitionNotAllowedException;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PathVariable;
+import org.springframework.web.bind.annotation.PostMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+/**
+ * The paperwork gate. The acting user and role always come from {@link CurrentUser} —
+ * never from a request parameter, per CLAUDE.md's "never hardcode an actor role" rule.
+ */
+@Controller
+@RequestMapping("/review")
+public class ReviewController {
+
+    private final AdministrativeReviewService review;
+    private final CurrentUser currentUser;
+
+    public ReviewController(AdministrativeReviewService review, CurrentUser currentUser) {
+        this.review = review;
+        this.currentUser = currentUser;
+    }
+
+    @GetMapping
+    public String index() {
+        return "redirect:/review/queue";
+    }
+
+    @GetMapping("/queue")
+    public String queue(Model model) {
+        model.addAttribute("applications", review.submittedApplications());
+        return "review/queue";
+    }
+
+    @GetMapping("/applications/{id}")
+    public String detail(@PathVariable Long id, Model model) {
+        model.addAttribute("app", review.applicationDetail(id));
+        model.addAttribute("priorEducation", review.priorEducation(id));
+        model.addAttribute("requiredDocuments", review.requiredDocuments(id));
+        return "review/detail";
+    }
+
+    @PostMapping("/applications/{id}/to-academic")
+    public String toAcademic(@PathVariable Long id, RedirectAttributes redirect) {
+        try {
+            review.passToAcademicReview(id, currentUser.role().orElseThrow(), currentUser.requireUsername());
+            redirect.addFlashAttribute("noticeKey", "review.detail.toAcademicOk");
+            // Decided: the application has left this reviewer's queue, so send them back
+            // to it rather than leaving them stranded on a detail page for a case that's
+            // no longer theirs to act on.
+            return "redirect:/review/queue";
+        } catch (TransitionNotAllowedException e) {
+            redirect.addFlashAttribute("errorKey", "review.error.transition");
+            return "redirect:/review/applications/" + id;
+        }
+    }
+
+    @PostMapping("/applications/{id}/reject")
+    public String reject(@PathVariable Long id, @RequestParam String note, RedirectAttributes redirect) {
+        try {
+            review.rejectIncompleteDocuments(id, currentUser.role().orElseThrow(), currentUser.requireUsername(), note);
+            redirect.addFlashAttribute("noticeKey", "review.detail.rejectOk");
+            // As above: rejected means INELIGIBLE, off this reviewer's plate — back to the queue.
+            return "redirect:/review/queue";
+        } catch (IllegalArgumentException e) {
+            // No note, or blank — rejectIncompleteDocuments refuses before it transitions.
+            // Nothing changed, so stay on the detail page: that's where the form is.
+            redirect.addFlashAttribute("errorKey", "review.error.reasonRequired");
+            return "redirect:/review/applications/" + id;
+        } catch (TransitionNotAllowedException e) {
+            redirect.addFlashAttribute("errorKey", "review.error.transition");
+            return "redirect:/review/applications/" + id;
+        }
+    }
+}

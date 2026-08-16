@@ -68,4 +68,15 @@ public interface ApplicationRepository extends JpaRepository<Application, Long> 
            ORDER BY a.id DESC
            """)
     List<Application> findAllForDisplay();
+
+    /** Submitted applications waiting for the administrative-office paperwork gate. */
+    @Query("""
+           SELECT a FROM Application a
+           JOIN FETCH a.callStudyProgram csp
+           JOIN FETCH csp.studyProgram
+           JOIN FETCH a.candidate
+           WHERE a.status = 'SUBMITTED'
+           ORDER BY a.submittedAt DESC, a.id DESC
+           """)
+    List<Application> findSubmittedForAdministrativeReview();
 }
