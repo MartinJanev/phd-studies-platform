@@ -23,7 +23,8 @@
 
     <p th:if="${app.status == 'PRELIMINARY_REJECTED' or app.status == 'INELIGIBLE'
                 or app.status == 'APPEAL_SUBMITTED'}">
-        <a th:href="@{/my/applications/{id}/appeal(id=${app.id})}"
+        <a class="btn appeal" th:href="@{/my/applications/{id}/appeal(id=${app.id})}"
+           th:classappend="${app.status == 'APPEAL_SUBMITTED'} ? 'filed' : ''"
            th:text="#{my.appeal.link}">Приговор</a>
     </p>
 
