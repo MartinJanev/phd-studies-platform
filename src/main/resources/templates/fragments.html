@@ -20,6 +20,7 @@
         <a th:href="@{/study-programs}" th:text="#{nav.studyPrograms}">Study programmes</a>
         <a th:href="@{/open-calls}" th:text="#{nav.openCalls}">Open calls</a>
         <a sec:authorize="hasRole('CANDIDATE')" th:href="@{/my/applications}" th:text="#{nav.myApplications}">My applications</a>
+        <a sec:authorize="hasAnyRole('ADMIN_OFFICE','COORDINATOR','SP_COUNCIL')" th:href="@{/review/queue}" th:text="#{nav.reviewQueue}">Review</a>
         <span class="lang">
             <a th:href="@{''(lang=mk)}">MK</a> ·
             <a th:href="@{''(lang=en)}">EN</a>
