@@ -1,0 +1,165 @@
+package mk.ukim.finki.phd.service.impl;
+
+import mk.ukim.finki.phd.model.AppUser;
+import mk.ukim.finki.phd.model.Application;
+import mk.ukim.finki.phd.model.DoctoralStudent;
+import mk.ukim.finki.phd.model.StudyContract;
+import mk.ukim.finki.phd.model.StudyContractSignature;
+import mk.ukim.finki.phd.model.StudyContractSignatureId;
+import mk.ukim.finki.phd.repository.AppUserRepository;
+import mk.ukim.finki.phd.repository.ApplicationRepository;
+import mk.ukim.finki.phd.repository.DoctoralStudentRepository;
+import mk.ukim.finki.phd.repository.StudyContractRepository;
+import mk.ukim.finki.phd.repository.StudyContractSignatureRepository;
+import mk.ukim.finki.phd.service.ApplicationTransitionService;
+import mk.ukim.finki.phd.service.EnrollmentService;
+import mk.ukim.finki.phd.workflow.ActorRole;
+import mk.ukim.finki.phd.workflow.ApplicationStatus;
+import mk.ukim.finki.phd.workflow.SignatoryRole;
+import org.springframework.security.access.AccessDeniedException;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.util.StringUtils;
+
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+
+/** Implements the app-side of V6; PostgreSQL remains the authority for its invariants. */
+@Service
+public class EnrollmentServiceImpl implements EnrollmentService {
+    private final ApplicationRepository applications;
+    private final AppUserRepository users;
+    private final StudyContractRepository contracts;
+    private final StudyContractSignatureRepository signatures;
+    private final DoctoralStudentRepository students;
+    private final ApplicationTransitionService transitions;
+
+    public EnrollmentServiceImpl(ApplicationRepository applications, AppUserRepository users,
+                                 StudyContractRepository contracts,
+                                 StudyContractSignatureRepository signatures,
+                                 DoctoralStudentRepository students,
+                                 ApplicationTransitionService transitions) {
+        this.applications = applications;
+        this.users = users;
+        this.contracts = contracts;
+        this.signatures = signatures;
+        this.students = students;
+        this.transitions = transitions;
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<StudyContract> contractsAwaitingEnrollment() {
+        return contracts.findAll().stream()
+                .filter(c -> "FINAL_ACCEPTED".equals(c.getApplication().getStatus()))
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Application> acceptedApplicationsForCandidate(String username) {
+        AppUser user = candidateUser(username);
+        return applications.findByCandidateIdForDisplay(user.getCandidate().getId()).stream()
+                .filter(a -> "FINAL_ACCEPTED".equals(a.getStatus()) || "ENROLLED".equals(a.getStatus()))
+                .toList();
+    }
+
+    @Override
+    @Transactional
+    public StudyContract generateContract(Long applicationId, String candidateUsername, String note) {
+        Application application = candidateOwns(applicationId, candidateUsername);
+        if (!"FINAL_ACCEPTED".equals(application.getStatus())) {
+            throw new IllegalStateException("a contract can only be generated for FINAL_ACCEPTED application");
+        }
+        return contracts.findByApplicationId(applicationId).orElseGet(() -> {
+            StudyContract contract = new StudyContract();
+            contract.setApplication(application);
+            contract.setContractNumber("DS-" + applicationId + "-" + System.currentTimeMillis());
+            contract.setGeneratedAt(Instant.now());
+            contract.setNote(StringUtils.hasText(note) ? note.strip() : null);
+            return contracts.saveAndFlush(contract);
+        });
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<StudyContract> contractForDisplay(Long applicationId) {
+        return contracts.findByApplicationIdForDisplay(applicationId);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<StudyContractSignature> signaturesFor(Long applicationId) {
+        return contracts.findByApplicationId(applicationId)
+                .map(c -> signatures.findByStudyContractIdOrderBySignedAtAsc(c.getId()))
+                .orElse(List.of());
+    }
+
+    @Override
+    @Transactional
+    public void sign(Long applicationId, ActorRole actorRole, String actorUsername) {
+        SignatoryRole signatory = SignatoryRole.forActor(actorRole)
+                .orElseThrow(() -> new AccessDeniedException("this role cannot sign a study contract"));
+        StudyContract contract = contracts.findByApplicationId(applicationId)
+                .orElseThrow(() -> new IllegalStateException("generate the study contract before signing"));
+        if (signatory == SignatoryRole.STUDENT) {
+            candidateOwns(applicationId, actorUsername);
+        }
+        StudyContractSignatureId id = new StudyContractSignatureId(contract.getId(), signatory.name());
+        if (signatures.existsById(id)) {
+            throw new IllegalStateException("this contract role has already signed");
+        }
+        StudyContractSignature signature = new StudyContractSignature();
+        signature.setId(id);
+        signature.setStudyContract(contract);
+        signature.setSignedBy(actorUsername);
+        signature.setSignedAt(Instant.now());
+        signatures.saveAndFlush(signature);
+    }
+
+    @Override
+    @Transactional
+    public DoctoralStudent enroll(Long applicationId, String candidateUsername, String matriculationNumber) {
+        candidateOwns(applicationId, candidateUsername);
+        if (!StringUtils.hasText(matriculationNumber)) {
+            throw new IllegalArgumentException("matriculation number is required");
+        }
+        if (students.findByApplicationId(applicationId).isPresent()) {
+            throw new IllegalStateException("a doctoral dossier already exists for this application");
+        }
+        // CANDIDATE is intentionally explicit: Art. 32/T17 is candidate confirmation.
+        transitions.transition(applicationId, ApplicationStatus.ENROLLED, ActorRole.CANDIDATE, candidateUsername);
+        Application enrolled = applications.findById(applicationId).orElseThrow();
+        DoctoralStudent student = new DoctoralStudent();
+        student.setApplication(enrolled);
+        student.setMatriculationNumber(matriculationNumber.strip());
+        student.setEnrolledAt(Instant.now());
+        return students.saveAndFlush(student);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<DoctoralStudent> dossierForDisplay(Long applicationId) {
+        return students.findByApplicationIdForDisplay(applicationId);
+    }
+
+    private AppUser candidateUser(String username) {
+        AppUser user = users.findByUsernameIgnoreCase(username)
+                .orElseThrow(() -> new AccessDeniedException("no such user"));
+        if (user.getCandidate() == null) {
+            throw new AccessDeniedException("this account is not linked to a candidate");
+        }
+        return user;
+    }
+
+    private Application candidateOwns(Long applicationId, String username) {
+        AppUser user = candidateUser(username);
+        Application application = applications.findById(applicationId)
+                .orElseThrow(() -> new IllegalArgumentException("no application " + applicationId));
+        if (!user.getCandidate().getId().equals(application.getCandidate().getId())) {
+            throw new AccessDeniedException("this application belongs to another candidate");
+        }
+        return application;
+    }
+}
