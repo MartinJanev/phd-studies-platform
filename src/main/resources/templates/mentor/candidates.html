@@ -31,9 +31,13 @@
             <td th:text="#{'status.' + ${a.status}}">SUBMITTED</td>
             <td class="actions">
                 <form method="post" th:action="@{/mentor/candidates/{id}/consent(id=${a.id})}" class="inline-form">
+                    <!-- Opens on the stage last recorded for this candidate, so submitting
+                         does not drop every row back to INITIAL. -->
                     <select name="stage">
-                        <option value="INITIAL"  th:text="#{mentor.initial}">Initial</option>
-                        <option value="FINAL"    th:text="#{mentor.final}">Final</option>
+                        <option value="INITIAL" th:text="#{mentor.initial}"
+                                th:selected="${lastStage[a.id] != 'FINAL'}">Initial</option>
+                        <option value="FINAL"   th:text="#{mentor.final}"
+                                th:selected="${lastStage[a.id] == 'FINAL'}">Final</option>
                     </select>
                     <button class="btn small" name="granted" value="true"  type="submit" th:text="#{mentor.grant}">Grant</button>
                     <button class="btn small danger" name="granted" value="false" type="submit" th:text="#{mentor.refuse}">Refuse</button>

@@ -97,6 +97,48 @@ distinct roles (a coordinator who runs admissions vs. a head who signs contracts
 
 ---
 
+## 5. What happens to the студентско досие when an enrollment is reversed?
+
+**Status: open. Encoded reading: nothing — and that is currently a data-integrity hole,
+not a decision.**
+
+Found by clicking, 2026-09-01. `SYSTEM_ADMIN` moved an application `ENROLLED →
+FINAL_ACCEPTED` through the administrative override (V10, fully audited). The
+`doctoral_student` row survived it, because V6's guard 3
+(`enforce_dossier_for_enrolled`) checks the status **only at INSERT** and nothing
+re-checks it afterwards. The result is a матичен број belonging to an application that is
+not enrolled:
+
+```
+application 5 | FINAL_ACCEPTED |  doctoral_student 123456789101
+```
+
+**Why this is a regulatory question and not just a bug.** Art. 32 describes запишување as
+something that happens — the договор is signed "при запишувањето" — and the Правилник
+nowhere contemplates *un*-enrolling someone. So there is no article to cite for what the
+досие should then do, and three readings are all defensible:
+
+- **A — the transition is refused while a досие exists.** Enrollment is undone by removing
+  the досие first, explicitly. Closest to Art. 32's one-way reading, and the cheapest to
+  enforce (one trigger).
+- **B — the досие is removed with it,** by cascade or by the same audited action.
+  Convenient, but it destroys a матичен број, which is an identifier that may already have
+  been issued to the student and used elsewhere.
+- **C — the досие is kept and marked inactive.** `doctoral_student.academic_status` already
+  exists and its CHECK currently permits exactly one value (`ENROLLED_DOCTORAL`), so this
+  reading is the one the schema half-anticipates — but adding a second value is asserting an
+  academic status the Правилник does not name.
+
+**What breaks if we guess wrong.** B is irreversible; C invents a status; A blocks a
+correction the администрација may legitimately need. That is why nothing is encoded yet.
+
+**What is guarded meanwhile.** `EnrollmentServiceImpl.withdrawSignature` treats *either* an
+`ENROLLED` status *or* an existing досие as "enrollment confirmed", so the Art. 32(2)
+signatures behind a matriculated student cannot be edited even in this inconsistent state.
+That is a containment, not an answer. Filed as **TX.8** in `TASKS.md`.
+
+---
+
 ## Findings that are settled
 
 Not questions — verified readings. The first has since been **folded into CLAUDE.md** (see
