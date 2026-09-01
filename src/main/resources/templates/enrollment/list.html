@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="mk">
+<head th:replace="~{fragments :: head}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container">
+    <p class="error" th:if="${errorKey}" th:text="#{${errorKey}}">Error</p>
+    <p class="notice" th:if="${noticeKey}" th:text="#{${noticeKey}}">Done</p>
+    <h1 th:text="#{enrollment.heading}">Enrollment</h1>
+    <p class="lead" th:if="${candidate}" th:text="#{enrollment.candidateIntro}">Accepted applications</p>
+    <p class="lead" th:unless="${candidate}" th:text="#{enrollment.staffIntro}">Contracts awaiting signatures</p>
+    <p th:if="${applications.isEmpty()}" th:text="#{enrollment.empty}">Nothing to show.</p>
+    <table th:unless="${applications.isEmpty()}">
+        <thead><tr><th th:text="#{enrollment.application}">Application</th><th th:unless="${candidate}" th:text="#{enrollment.candidate}">Candidate</th><th th:text="#{enrollment.programme}">Programme</th><th th:text="#{enrollment.status}">Status</th><th></th></tr></thead>
+        <tbody>
+        <tr th:each="item : ${applications}">
+            <td th:text="${candidate ? item.applicationCode : item.application.applicationCode}">INF-1</td>
+            <td th:unless="${candidate}"
+                th:text="|${item.application.candidate.firstName} ${item.application.candidate.lastName}|">Ана Стојанова</td>
+            <td th:text="${candidate ? item.callStudyProgram.studyProgram.name : item.application.callStudyProgram.studyProgram.name}">Informatics</td>
+            <td th:text="#{'status.' + ${candidate ? item.status : item.application.status}}">FINAL_ACCEPTED</td>
+            <td>
+                <form th:if="${candidate and item.status == 'FINAL_ACCEPTED' and !withContract.contains(item.id)}" method="post" th:action="@{/enrollment/{id}/contract(id=${item.id})}" class="inline">
+                    <button th:text="#{enrollment.generateContract}">Generate contract</button>
+                </form>
+                <a th:unless="${candidate}" th:href="@{/enrollment/{id}(id=${item.application.id})}" th:text="#{enrollment.open}">Open</a>
+                <a th:if="${candidate and withContract.contains(item.id)}" th:href="@{/enrollment/{id}(id=${item.id})}" th:text="#{enrollment.open}">Open</a>
+            </td>
+        </tr>
+        </tbody>
+    </table>
+</main>
+</body>
+</html>

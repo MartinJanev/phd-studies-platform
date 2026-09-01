@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="mk">
+<head th:replace="~{fragments :: head}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container">
+    <p class="error" th:if="${errorKey}" th:text="#{${errorKey}}">Error</p>
+    <p class="notice" th:if="${noticeKey}" th:text="#{${noticeKey}}">Done</p>
+    <h1 th:text="#{enrollment.contractHeading}">Study contract</h1>
+    <table>
+        <tr><th th:text="#{enrollment.application}">Application</th><td th:text="${contract.application.applicationCode}">INF-1</td></tr>
+        <!-- Art. 32(2) names the три потписници; a signature page identified only by шифра
+             would not say who is being contracted with. Art. 26(3)'s anonymisation binds the
+             published листи (V7's published_admission_list view), not this screen. -->
+        <tr><th th:text="#{enrollment.candidate}">Candidate</th>
+            <td th:text="|${contract.application.candidate.firstName} ${contract.application.candidate.lastName}|">Ана Стојанова</td></tr>
+        <tr><th th:text="#{enrollment.programme}">Programme</th><td th:text="${contract.application.callStudyProgram.studyProgram.name}">Informatics</td></tr>
+        <tr><th th:text="#{enrollment.contractNumber}">Contract number</th><td th:text="${contract.contractNumber}">DS-1</td></tr>
+        <tr><th th:text="#{enrollment.generatedAt}">Generated</th><td th:text="${#temporals.format(contract.generatedAt, 'dd.MM.yyyy HH:mm')}">date</td></tr>
+    </table>
+    <h2 th:text="#{enrollment.signatures}">Signatures</h2>
+    <p th:text="#{enrollment.signatureHint}">Three signatures are required.</p>
+    <table><tbody>
+        <tr th:each="role : ${T(mk.ukim.finki.phd.workflow.SignatoryRole).values()}"
+            th:with="signature=${signaturesByRole.get(role.name())}">
+            <td th:text="#{'enrollment.role.' + ${role}}">STUDENT</td>
+            <td>
+                <span th:if="${signature != null}" class="ok" th:text="${signature.signedBy}">signed</span>
+                <span th:if="${signature == null}" class="missing" th:text="#{enrollment.unsigned}">unsigned</span>
+            </td>
+            <td class="actions">
+                <!-- Only your own signature, and only while the договор is still preparatory:
+                     once ENROLLED, V18 freezes it (Art. 32(1)). -->
+                <form th:if="${signature != null and canSign != null
+                              and canSign.name() == role.name() and dossier == null}"
+                      method="post" th:action="@{/enrollment/{id}/unsign(id=${contract.application.id})}"
+                      class="inline">
+                    <button class="btn small danger" type="submit"
+                            th:text="#{enrollment.withdrawSignature}">Withdraw signature</button>
+                </form>
+            </td>
+        </tr>
+    </tbody></table>
+    <form th:if="${canSign != null and signaturesByRole.get(canSign.name()) == null and dossier == null}"
+          method="post" th:action="@{/enrollment/{id}/sign(id=${contract.application.id})}" class="actions">
+        <button type="submit" th:text="#{enrollment.signAs}">Sign</button>
+    </form>
+    <div th:if="${candidate and dossier == null}">
+        <h2 th:text="#{enrollment.confirmHeading}">Confirm enrollment</h2>
+        <form method="post" th:action="@{/enrollment/{id}/confirm(id=${contract.application.id})}">
+            <label for="matriculationNumber" th:text="#{enrollment.matriculationNumber}">Matriculation number</label>
+            <input id="matriculationNumber" name="matriculationNumber" maxlength="32" required>
+            <p class="hint" th:text="#{enrollment.confirmWarning}">Enrollment is final.</p>
+            <button type="submit" th:text="#{enrollment.confirm}">Confirm enrollment</button>
+        </form>
+    </div>
+    <div th:if="${dossier != null}" class="notice"><span th:text="#{enrollment.enrolled}">Enrolled</span>: <strong th:text="${dossier.matriculationNumber}">123</strong></div>
+    <p><a th:href="@{/enrollment}" th:text="#{enrollment.back}">Back</a></p>
+</main>
+</body>
+</html>
