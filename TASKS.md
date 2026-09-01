@@ -85,7 +85,7 @@ mentors. *Everything above depends on it, and it is now built.*
 | **2 — Administrative review** | *done* | 4 | 4 | ✅ queue, detail, both transitions, all tested |
 | **3 — Academic review & ranking** | *unclaimed* | 9 | 0 | ❌ **largest** |
 | **4 — Appeals & final list** | *in progress* | 9 | 6 | 🟡 приговори work end to end; the final list (T4.6, T4.7) waits on Slice 3 |
-| **5 — Enrollment & contract** | *done* | 10 | 10 | ✅ contract, signatures, enrollment and dossier flow |
+| **5 — Enrollment & contract** | *unclaimed* | 10 | 0 | ❌ mentor half partly built |
 | **X — Cross-cutting** | *unclaimed* | 5 | 0 | 🟡 polish |
 
 **Suggested order:** Slice 2 → 3 → 4, with 5 running in parallel (its Half B only needs
@@ -379,9 +379,7 @@ Take `role` from `currentUser.role().orElseThrow()` — **never** hardcode `Acto
 >
 > **Receives:** nothing for Half A; `FINAL_ACCEPTED` for Half B.
 > **Hands on:** `ENROLLED` and a row in `doctoral_student_full`. End of the line.
-> **Routes `/mentor/**` and `/enrollment/**` are wired.** Enrollment permits the candidate,
-> coordinator, administrative office and system admin; the service maps each signer to the
-> one allowed contract role.
+> **Route `/mentor/**` is wired** to `MENTOR`. **`/enrollment/**` is not** — see T5.9.
 >
 > **Half A is partly built.** `Mentor`, `CallStudyProgramMentor`, `MentorConsent` and
 > `MentorService` (`candidatesFor`, `consentsFor`, `recordConsent`) all exist, and
@@ -401,16 +399,16 @@ Take `role` from `currentUser.role().orElseThrow()` — **never** hardcode `Acto
 
 | ☐ | # | Task | Size | Blocked by | Files |
 |---|---|---|---|---|---|
-| ☑ | **T5.1** | **`StudyContract` entity** → `study_contract` (V6). Fields: `application`, `contractNumber`, `generatedAt`, `note` | S | — | `model/StudyContract.java` |
-| ☑ | **T5.2** | **`StudyContractSignature` entity** → `study_contract_signature` (V6). Fields: `studyContract`, `signatoryRole` (**студент / раководител / декан**), `signedBy`, `signedAt`. **Composite key** on contract + role | M | T5.1 | `model/StudyContractSignature.java` |
-| ☑ | **T5.3** | **`DoctoralStudent` entity** → `doctoral_student` (V6). Fields: `application`, `matriculationNumber` (матичен број, unique), `academicStatus`, `enrolledAt` | S | — | `model/DoctoralStudent.java` |
-| ☑ | **T5.4** | Repositories for all three | S | T5.3 | `repository/` |
-| ☑ | **T5.5** | `EnrollmentService` — confirm, generate contract, collect signatures, open dossier | **L** | T5.4 | `service/`, `service/impl/` |
-| ☑ | **T5.6** | **Enrollment confirmation screen** — candidate with `FINAL_ACCEPTED` confirms. Performs T17 | M | T5.5 | `web/enrollment/`, `templates/enrollment/` |
-| ☑ | **T5.7** | **Contract generation screen** | M | T5.5 | `web/enrollment/`, `templates/enrollment/` |
-| ☑ | **T5.8** | **Signature collection** — the three signatures. The DB refuses enrollment at fewer than 3 | M | T5.7 | `web/enrollment/`, `templates/enrollment/` |
-| ☑ | **T5.9** | Add `/enrollment/**` to `SecurityConfig` | S | — | `config/SecurityConfig.java` ⚠️ shared |
-| ☑ | **T5.10** | **Tests** — the three-signature trigger, contract only for `FINAL_ACCEPTED`, matriculation uniqueness, dossier only when `ENROLLED` | M | T5.8 | `src/test/java/` |
+| ☐ | **T5.1** | **`StudyContract` entity** → `study_contract` (V6). Fields: `application`, `contractNumber`, `generatedAt`, `note` | S | — | `model/StudyContract.java` |
+| ☐ | **T5.2** | **`StudyContractSignature` entity** → `study_contract_signature` (V6). Fields: `studyContract`, `signatoryRole` (**студент / раководител / декан**), `signedBy`, `signedAt`. **Composite key** on contract + role | M | T5.1 | `model/StudyContractSignature.java` |
+| ☐ | **T5.3** | **`DoctoralStudent` entity** → `doctoral_student` (V6). Fields: `application`, `matriculationNumber` (матичен број, unique), `academicStatus`, `enrolledAt` | S | — | `model/DoctoralStudent.java` |
+| ☐ | **T5.4** | Repositories for all three | S | T5.3 | `repository/` |
+| ☐ | **T5.5** | `EnrollmentService` — confirm, generate contract, collect signatures, open dossier | **L** | T5.4 | `service/`, `service/impl/` |
+| ☐ | **T5.6** | **Enrollment confirmation screen** — candidate with `FINAL_ACCEPTED` confirms. Performs T17 | M | T5.5 | `web/enrollment/`, `templates/enrollment/` |
+| ☐ | **T5.7** | **Contract generation screen** | M | T5.5 | `web/enrollment/`, `templates/enrollment/` |
+| ☐ | **T5.8** | **Signature collection** — the three signatures. The DB refuses enrollment at fewer than 3 | M | T5.7 | `web/enrollment/`, `templates/enrollment/` |
+| ☐ | **T5.9** | Add `/enrollment/**` to `SecurityConfig` | S | — | `config/SecurityConfig.java` ⚠️ shared |
+| ☐ | **T5.10** | **Tests** — the three-signature trigger, contract only for `FINAL_ACCEPTED`, matriculation uniqueness, dossier only when `ENROLLED` | M | T5.8 | `src/test/java/` |
 
 **⚠️ Notes**
 - **Transition you own:** `FINAL_ACCEPTED → ENROLLED`, role `CANDIDATE` (one of the two
