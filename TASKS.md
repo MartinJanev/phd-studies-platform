@@ -86,7 +86,7 @@ mentors. *Everything above depends on it, and it is now built.*
 | **3 — Academic review & ranking** | *unclaimed* | 9 | 0 | ❌ **largest** |
 | **4 — Appeals & final list** | *in progress* | 9 | 6 | 🟡 приговори work end to end; the final list (T4.6, T4.7) waits on Slice 3 |
 | **5 — Enrollment & contract** | *done* | 10 | 10 | ✅ contract, signatures, enrollment and dossier flow |
-| **X — Cross-cutting** | *unclaimed* | 5 | 0 | 🟡 polish |
+| **X — Cross-cutting** | *unclaimed* | 9 | 0 | 🟡 polish |
 
 **Suggested order:** Slice 2 → 3 → 4, with 5 running in parallel (its Half B only needs
 `FINAL_ACCEPTED`, which you can force as `admin` while developing). Slice 0 is done, so every
@@ -433,11 +433,44 @@ Take `role` from `currentUser.role().orElseThrow()` — **never** hardcode `Acto
 | ☐ | **TX.3** | **Stop surfacing raw `e.getMessage()` to users** — several controllers pass exception text straight to the view. Related to TX.1 and TX.2 | M | TX.1 | `web/**` |
 | ☐ | **TX.4** | **Status history timeline** on the candidate's application detail. `application_status_change` already holds every step with actor and timestamp; nothing displays it | S | — | `web/candidate/`, `templates/candidate/` |
 | ☐ | **TX.5** | **`@WebMvcTest` coverage for the new screens.** `HomeControllerTest`, `StudyProgramControllerTest`, `CandidateAppealControllerTest` and `AppealControllerTest` exist; the конкурс, mentor and candidate-application screens have none | M | per slice | `src/test/java/.../web/` |
+| ☐ | **TX.6** | **Let `SYSTEM_ADMIN` edit a конкурс, and let a `DRAFT` конкурс's рокови be edited.** The admin tools edit applications but not конкурси; and a конкурс's five deadlines cannot be changed after creation even while it is still `DRAFT` and nobody has applied | M | — | `web/call/`, `web/admin/`, `templates/call/` |
+| ☐ | **TX.8** | **A студентско досие outlives its enrollment.** `SYSTEM_ADMIN` can move an application out of `ENROLLED` and `doctoral_student` stays — V6 guard 3 checks the status only at INSERT. Leaves a матичен број on an application that is not enrolled. **Read `open-regulatory-questions.md` #5 first: what the досие should do is genuinely unanswered** | M | — | `db/migration/`, `service/impl/` |
+| ☐ | **TX.9** | **Nothing scopes a `COORDINATOR` to a programme.** Any координатор may affix the Art. 32(2) `HEAD` signature to *any* договор in the system, and the same gap will apply to Slice 3's academic-review screens. **Not a quick fix: no coordinator↔programme link exists** in the model or the schema, so this is modelling work before it is authorization work | **L** | — | `model/`, `db/migration/`, `service/impl/` |
+| ☐ | **TX.7** | **Make the mentor's consent screen readable.** One flat row per candidate with a stage dropdown, and a second table of recorded consents that does not say *whose* they are | M | — | `web/mentor/`, `templates/mentor/` |
 
 **⚠️ Notes**
 - **TX.1 edits `messages*.properties`, the highest-collision file on the project.** Add keys
   to **all three** bundles (`messages`, `messages_en`, `messages_mk`) — they are currently
   key-complete with no drift, and it's worth keeping that true.
+- **TX.6 — what "editable" has to mean, and where it stops.** Two separate things:
+  - **The конкурс itself.** `AdminController` can edit and force-status an *application*, but
+    there is no equivalent for a конкурс: once created, only `CallController`'s own screens
+    touch it. A typo in `name`, `organizerUnit` or `selectionCriteria` currently has no fix
+    in the UI.
+  - **The рокови, while `DRAFT`.** All five live on `call` (V1) and are fixed at creation.
+    While the конкурс is `DRAFT` nothing depends on them — it is unpublished, no application
+    can exist against it — so editing them is free. **After `PUBLISHED` it is not**, and the
+    task must not quietly allow it: Art. 20(5) requires the рокови to be *in* the published
+    конкурс, candidates rely on them, and V16/V17 enforce two of them. Gate the edit on
+    `status = 'DRAFT'`, in the database as well as the screen.
+  - `call_deadline_order_ck` (V1) still applies to any edit — the five must stay in order —
+    and so does Art. 20(4) via `call_publication_lead_ck`. Expect the DB to refuse an
+    out-of-order set; surface that as a message rather than a raw error (see **TX.3**).
+  - Open question this brushes against: **#3 in `open-regulatory-questions.md`** — what
+    "верзионирање на конкурсот" means. Editing a *published* конкурс is exactly the case that
+    question is about, which is another reason to keep this task to `DRAFT` only.
+- **TX.7 — the concrete complaints**, from using the screen:
+  - `templates/mentor/candidates.html` gives **every** candidate the same row: a stage
+    dropdown (INITIAL/FINAL) plus Grant and Refuse. Nothing shows what has already been
+    decided for *that* candidate, so the mentor cannot tell at a glance who still needs
+    something. With more than a handful of candidates it is a wall of identical controls.
+  - The **"Recorded consents" table below it has no candidate column at all** — it lists
+    stage, granted and date, so a mentor with several candidates cannot tell which consent
+    belongs to whom. That is the sharpest bug of the two and is a one-column fix.
+  - The stage dropdown asks the mentor to know which stage is due. It is derivable: INITIAL
+    is due while the application is pre-decision, FINAL only after `FINAL_ACCEPTED` (V3
+    gates `ENROLLED` on it). Showing the *due* action per row beats offering both.
+  - Worth grouping by state — awaiting my consent / decided — rather than one flat list.
 
 ---
 
