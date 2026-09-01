@@ -40,6 +40,7 @@
         <a sec:authorize="hasRole('MENTOR')" th:href="@{/mentor/candidates}" th:text="#{nav.mentorCandidates}">My candidates</a>
         <a sec:authorize="hasAnyRole('CANDIDATE','COORDINATOR','ADMIN_OFFICE','SYSTEM_ADMIN')" th:href="@{/enrollment}" th:text="#{nav.enrollment}">Enrollment</a>
         <a sec:authorize="hasRole('SYSTEM_ADMIN')" th:href="@{/admin/applications}" th:text="#{nav.admin}">Admin</a>
+        <a sec:authorize="hasAnyRole('DOCTORAL_BOARD','SYSTEM_ADMIN')" th:href="@{/board/programmes}" th:text="#{nav.board}">Board</a>
         <span sec:authorize="isAuthenticated()" class="whoami">
             <span sec:authentication="name">user</span>
             <form method="post" th:action="@{/logout}" class="inline">

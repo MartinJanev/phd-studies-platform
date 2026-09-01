@@ -244,6 +244,18 @@ class AppealFilingTest {
     }
 
     @Test
+    void the_database_check_refuses_an_invalid_preliminary_status_value() {
+        // Authority: appeal_preliminary_status_ck (V8).
+        Long id = application("ana", openCsp, "PRELIMINARY_REJECTED", "INF-2026-KKKKKK", 2030);
+
+        assertThatThrownBy(() -> jdbc.update("""
+                INSERT INTO appeal (application_id, appeal_type_code, preliminary_status,
+                                    rationale, submitted_at)
+                VALUES (?, 'OTHER', 'SUBMITTED', 'x', now())
+                """, id)).isInstanceOf(Exception.class);
+    }
+
+    @Test
     void a_blank_rationale_is_refused() {
         // Art. 28(2): приговорот се поднесува во писмена форма. NOT NULL would accept "".
         Long id = application("ana", openCsp, "PRELIMINARY_REJECTED", "INF-2026-GGGGGG", 2030);

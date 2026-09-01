@@ -109,7 +109,13 @@ class SecurityConfigTest {
     @Test
     @WithMockUser(username = "ana", roles = "CANDIDATE")
     void a_candidate_may_not_open_the_board_area() throws Exception {
-        mvc.perform(get("/board/final-list")).andExpect(status().isForbidden());
+        mvc.perform(get("/board/programmes")).andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(username = "admin", roles = "SYSTEM_ADMIN")
+    void a_system_admin_may_open_the_board_area() throws Exception {
+        mvc.perform(get("/board/programmes")).andExpect(status().isOk());
     }
 
     @Test

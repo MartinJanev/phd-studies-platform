@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="mk">
+<head th:replace="~{fragments :: head}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container">
+    <p class="notice" th:if="${noticeKey}" th:text="#{${noticeKey}}"></p>
+    <p class="error"  th:if="${errorKey}"  th:text="#{${errorKey}}"></p>
+
+    <h1 th:text="#{board.heading}">Board — Final Lists</h1>
+    <p class="lead" th:text="#{board.intro}">Confirm and publish final lists per study programme.</p>
+
+    <div th:each="c : ${calls}" class="call-section">
+        <h2 th:text="${c.name} + ' (' + ${c.academicYear} + ')'">Call 2026/2027</h2>
+        
+        <p th:if="${callService.programmesOf(c.id).isEmpty()}" th:text="#{calls.noProgrammes}">No study programmes.</p>
+        
+        <table th:unless="${callService.programmesOf(c.id).isEmpty()}">
+            <thead>
+            <tr>
+                <th th:text="#{board.program}">Study Programme</th>
+                <th th:text="#{calls.slots}">Places</th>
+                <th th:text="#{admin.actions}">Actions</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="csp : ${callService.programmesOf(c.id)}">
+                <td th:text="${csp.studyProgram.name}">Informatics</td>
+                <td th:text="${csp.availableSlots}">10</td>
+                <td class="actions">
+                    <a class="btn small" th:href="@{/board/programmes/{id}(id=${csp.id})}"
+                       th:text="#{review.queue.open}">Open</a>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </div>
+
+    <p th:if="${calls.isEmpty()}" th:text="#{board.empty}">No calls available.</p>
+</main>
+</body>
+</html>
