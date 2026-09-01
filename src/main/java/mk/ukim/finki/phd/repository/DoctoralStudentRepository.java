@@ -1,0 +1,23 @@
+package mk.ukim.finki.phd.repository;
+
+import mk.ukim.finki.phd.model.DoctoralStudent;
+import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Query;
+
+import java.util.Optional;
+
+public interface DoctoralStudentRepository extends JpaRepository<DoctoralStudent, Long> {
+
+    Optional<DoctoralStudent> findByApplicationId(Long applicationId);
+
+    @Query("""
+           SELECT d FROM DoctoralStudent d
+           JOIN FETCH d.application a
+           JOIN FETCH a.callStudyProgram csp
+           JOIN FETCH csp.studyProgram
+           JOIN FETCH csp.call
+           JOIN FETCH a.candidate
+           WHERE a.id = :applicationId
+           """)
+    Optional<DoctoralStudent> findByApplicationIdForDisplay(Long applicationId);
+}
