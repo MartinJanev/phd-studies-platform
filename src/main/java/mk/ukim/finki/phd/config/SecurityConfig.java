@@ -56,7 +56,7 @@ public class SecurityConfig {
                 // each acting role to exactly one permitted signatory role.
                 .requestMatchers("/enrollment/**")
                     .hasAnyRole("CANDIDATE", "COORDINATOR", "ADMIN_OFFICE", "SYSTEM_ADMIN")
-                .requestMatchers("/board/**").hasRole("DOCTORAL_BOARD")
+                .requestMatchers("/board/**").hasAnyRole("DOCTORAL_BOARD", "SYSTEM_ADMIN")
                 // Administration/demo tooling
                 .requestMatchers("/admin/**", "/switch-role").hasRole("SYSTEM_ADMIN")
                 .anyRequest().authenticated())

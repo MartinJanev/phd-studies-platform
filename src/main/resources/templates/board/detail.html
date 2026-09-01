@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="mk">
+<head th:replace="~{fragments :: head}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container">
+    <p class="notice" th:if="${noticeKey}" th:text="#{${noticeKey}}"></p>
+    <p class="error"  th:if="${errorKey}"  th:text="#{${errorKey}}"></p>
+
+    <p class="backlink"><a th:href="@{/board/programmes}" th:text="'← ' + #{board.back}">Back</a></p>
+    <h1 th:text="${csp.studyProgram.name}">Informatics</h1>
+    <p class="lead">
+        <span th:text="${csp.call.name}">Call</span>
+        · <span th:text="${csp.call.academicYear}">2026/2027</span>
+    </p>
+
+    <!-- State 1: Final List Confirmed -->
+    <div th:if="${finalList != null}">
+        <div class="list-status-badge">
+            <h2 th:text="#{board.finalList}">Final List</h2>
+            <p th:if="${finalList.published}">
+                <span class="ok" th:text="#{board.finalListPublished}">Published</span>
+                <span class="meta">
+                    · <span th:text="${#temporals.format(finalList.publishedAt, 'dd.MM.yyyy HH:mm')}">date</span>
+                    · <span th:text="${finalList.publishedBy}">user</span>
+                </span>
+            </p>
+            <p th:unless="${finalList.published}">
+                <span class="notice-badge" th:text="#{status.DRAFT}">Draft</span>
+            </p>
+        </div>
+
+        <h3 th:text="#{board.finalAccepted}">Finally Accepted Candidates</h3>
+        <p th:if="${finalListEntries.isEmpty()}" th:text="#{calls.empty}">No candidates accepted.</p>
+        <table th:unless="${finalListEntries.isEmpty()}">
+            <thead>
+            <tr>
+                <th th:text="#{my.applications.code}">Code</th>
+                <th th:text="#{board.rank}">Rank</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="entry : ${finalListEntries}">
+                <td th:text="${entry.application.applicationCode}">INF-0001</td>
+                <td th:text="${entry.rank}">1</td>
+            </tr>
+            </tbody>
+        </table>
+
+        <h3 th:text="#{board.finalRejected}">Finally Rejected Candidates</h3>
+        <p th:if="${finalRejected.isEmpty()}" th:text="#{calls.empty}">No candidates rejected.</p>
+        <table th:unless="${finalRejected.isEmpty()}">
+            <thead>
+            <tr>
+                <th th:text="#{my.applications.code}">Code</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="app : ${finalRejected}">
+                <td th:text="${app.applicationCode}">INF-0002</td>
+            </tr>
+            </tbody>
+        </table>
+
+        <!-- Publish Action (if not published) -->
+        <div th:unless="${finalList.published}" class="actions-section">
+            <hr>
+            <form method="post" th:action="@{/board/programmes/{id}/publish(id=${csp.id})}"
+                  th:attr="onsubmit=|return confirm('#{board.publishPrompt}')|">
+                <button class="btn ok" type="submit" th:text="#{board.publishFinalList}">Publish Final List</button>
+            </form>
+        </div>
+    </div>
+
+    <!-- State 2: Final List Not Confirmed (Preview / Draft State) -->
+    <div th:unless="${finalList != null}">
+        <h2 th:text="#{board.preliminaryLists}">Preliminary Lists</h2>
+
+        <h3 th:text="#{board.preliminaryAccepted}">Preliminarily Accepted Candidates</h3>
+        <p th:if="${prelimAccepted.isEmpty()}" th:text="#{review.queue.empty}">No candidates.</p>
+        <table th:unless="${prelimAccepted.isEmpty()}">
+            <thead>
+            <tr>
+                <th th:text="#{my.applications.code}">Code</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="app : ${prelimAccepted}">
+                <td th:text="${app.applicationCode}">INF-0001</td>
+            </tr>
+            </tbody>
+        </table>
+
+        <h3 th:text="#{board.preliminaryRejected}">Preliminarily Rejected Candidates</h3>
+        <p th:if="${prelimRejected.isEmpty()}" th:text="#{review.queue.empty}">No candidates.</p>
+        <table th:unless="${prelimRejected.isEmpty()}">
+            <thead>
+            <tr>
+                <th th:text="#{my.applications.code}">Code</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="app : ${prelimRejected}">
+                <td th:text="${app.applicationCode}">INF-0002</td>
+            </tr>
+            </tbody>
+        </table>
+
+        <h3 th:text="#{board.ineligible}">Ineligible Candidates</h3>
+        <p th:if="${ineligible.isEmpty()}" th:text="#{review.queue.empty}">No candidates.</p>
+        <table th:unless="${ineligible.isEmpty()}">
+            <thead>
+            <tr>
+                <th th:text="#{my.applications.code}">Code</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="app : ${ineligible}">
+                <td th:text="${app.applicationCode}">INF-0003</td>
+            </tr>
+            </tbody>
+        </table>
+
+        <div class="actions-section">
+            <hr>
+            <!-- Art. 28 -> 29: appeals are decided before the конечна листа. Say so before the
+                 button rather than only refusing after it. -->
+            <div th:unless="${blocking.isEmpty()}" class="error">
+                <p th:text="#{board.error.notReady}">Unresolved candidatures remain.</p>
+                <ul>
+                    <li th:each="entry : ${blocking}">
+                        <span th:text="#{'status.' + ${entry.key}}">APPEAL_SUBMITTED</span>:
+                        <strong th:text="${entry.value}">1</strong>
+                    </li>
+                </ul>
+            </div>
+            <form th:if="${blocking.isEmpty()}" method="post"
+                  th:action="@{/board/programmes/{id}/confirm(id=${csp.id})}"
+                  th:attr="onsubmit=|return confirm('#{board.confirmPrompt}')|">
+                <button class="btn" type="submit" th:text="#{board.confirmFinalList}">Confirm Final List</button>
+            </form>
+        </div>
+    </div>
+
+    <p><a th:href="@{/board/programmes}" th:text="#{board.back}">Back</a></p>
+</main>
+</body>
+</html>

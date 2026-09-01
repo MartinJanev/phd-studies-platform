@@ -121,6 +121,11 @@ h2, h3 { color: var(--brand); }
 .btn.small { padding: 0.3rem 0.6rem; font-size: 0.85rem; margin-top: 0; }
 .btn.danger { background: #b00020; }
 .btn.danger:hover { background: #8a0018; }
+/* .ok is a text-colour utility for status labels ("потпишано"), and on a button it
+   overrode the white text .btn sets. Give the button its own success background and put
+   the white back — .btn.ok outranks .ok, so order in this file no longer matters. */
+.btn.ok { background: #14532d; color: #fff; }
+.btn.ok:hover { background: #0f3d21; }
 
 /* Приговор (Art. 28) — the accent orange, "used sparingly", spent on the one
    action a rejected candidate still has. Deliberately the same shape, padding and
@@ -147,3 +152,8 @@ h2, h3 { color: var(--brand); }
 .missing { color: #b00020; font-weight: 500; }
 .req { color: #b00020; }
 form input[type=file] { margin-top: 0.35rem; }
+
+/* A way back to the list from a detail screen, above the content rather than under it. */
+.backlink { margin: 0 0 0.35rem; font-size: 0.9rem; }
+.backlink a { color: var(--brand-dark); text-decoration: none; }
+.backlink a:hover { text-decoration: underline; }

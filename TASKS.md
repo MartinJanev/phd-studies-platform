@@ -84,7 +84,7 @@ mentors. *Everything above depends on it, and it is now built.*
 | **1 — Candidate portal** | *done* | 1 | 1 | ✅ complete — the appeal screen |
 | **2 — Administrative review** | *done* | 4 | 4 | ✅ queue, detail, both transitions, all tested |
 | **3 — Academic review & ranking** | *unclaimed* | 9 | 0 | ❌ **largest** |
-| **4 — Appeals & final list** | *in progress* | 9 | 6 | 🟡 приговори work end to end; the final list (T4.6, T4.7) waits on Slice 3 |
+| **4 — Appeals & final list** | *done* | 9 | 9 | ✅ приговори + final-list confirmation/publication are implemented end to end |
 | **5 — Enrollment & contract** | *done* | 10 | 10 | ✅ contract, signatures, enrollment and dossier flow |
 | **X — Cross-cutting** | *unclaimed* | 9 | 0 | 🟡 polish |
 
@@ -328,46 +328,36 @@ Take `role` from `currentUser.role().orElseThrow()` — **never** hardcode `Acto
 | ☑ | **T4.3** | `AppealService` — decide an appeal, once and only once | M | T4.1 | `service/`, `service/impl/` |
 | ☑ | **T4.4** | **Appeal inbox** (council) — appeals awaiting a decision, with rationale and attached evidence | S | T4.3 | `web/appeals/`, `templates/appeals/` |
 | ☑ | **T4.5** | **Decide screen** — accept / reject, with a written rationale. **Warn before saving: this cannot be undone** (Art. 28(3)) | M | T4.3 | `web/appeals/`, `templates/appeals/` |
-| ☐ | **T4.6** | `FinalListService` — confirm + publish. Reuses `AdmissionList` with `listType = 'FINAL'` | M | T3.7, T4.3 | `service/`, `service/impl/` |
-| ☐ | **T4.7** | **Board screen** — preliminary lists per programme, *Утврди конечна листа*, publish | M | T4.6 | `web/board/`, `templates/board/` |
+| ☑ | **T4.6** | `FinalListService` — confirm + publish. Reuses `AdmissionList` with `listType = 'FINAL'` | M | T3.7, T4.3 | `service/`, `service/impl/` |
+| ☑ | **T4.7** | **Board screen** — preliminary lists per programme, *Утврди конечна листа*, publish | M | T4.6 | `web/board/`, `templates/board/` |
 | ☑ | **T4.8** | Add `/appeals/**` to `SecurityConfig` for `SP_COUNCIL` | S | — | `config/SecurityConfig.java` ⚠️ shared |
-| ☐ | **T4.9** | **Tests** — decide-once enforcement, the CHECK on `preliminaryStatus`, only the Board authoring `FINAL_*` | M | T4.7 | `src/test/java/` |
+| ☑ | **T4.9** | **Tests** — decide-once enforcement, the CHECK on `preliminaryStatus`, only the Board authoring `FINAL_*` | M | T4.7 | `src/test/java/` |
 
 **⚠️ Notes**
-- **T4.1–T4.5 and T4.8 are done.** Filing (T1.1) and ruling both live in `AppealService`;
-  the совет's screens are `/appeals` (inbox) and `/appeals/{id}` (decide), linked from the
-  nav for `SP_COUNCIL`. **Only the final list is left: T4.6, T4.7, T4.9.**
-- **`PARTIALLY_ACCEPTED` is deliberately not implemented.** The совет accepts or rejects;
-  `decide()` refuses any other value. V8's CHECK still permits it — an applied migration
-  cannot be edited — but nothing produces it.
-- **Upholding an appeal can be refused, and that is correct.** `→ PRELIMINARY_ACCEPTED`
-  passes V3, which requires an accredited proposed mentor **with Art. 31 initial consent**
-  and a free place on both the mentor and the programme. The decide screen shows the consent
-  state up front and names those causes when the database refuses; the whole ruling rolls
-  back, leaving the приговор open.
-- **`AppealService.file()` refuses a second приговор itself**, because the transition guard
-  will not: V2 returns early when the new status equals the old, so `APPEAL_SUBMITTED →
-  APPEAL_SUBMITTED` is a silent no-op. `appeal_application_uq` is the authority behind it.
-- **Two CHECKs on `appeal` to know about:** `preliminaryStatus` may only be
-  `PRELIMINARY_REJECTED` or `INELIGIBLE`; and if `decision` is set then `decidedBy` and
-  `decidedAt` **must** be too — set all three together in T4.3.
-- **T4.6/T4.7 are blocked on Slice 3, not on Slice 4.** `FinalListService` reuses
-  `AdmissionList` with `listType = 'FINAL'`, and neither `AdmissionList` nor
-  `AdmissionListEntry` exists in Java yet — those are T3.1–T3.3, with T3.7 on top. The V7
-  tables are there; only the entities are missing.
-- **New question for T4.6, not answered:** Art. 29(1) and the spec both have the совет
-  *доставува* the list to the Стручен совет, and the spec's use-case list gives совет
-  *"Потврдување конечна листа"*. Nothing models that handoff — the Board just authors
-  `FINAL_*`. Ask before inventing an artifact for it.
-- **Which of Art. 27(2)'s two lists is appealable is still an open question** — see
-  `docs/notes/open-regulatory-questions.md` #2. Reading A is now a database constraint, so
-  changing it costs a migration. Don't silently widen it.
-- **T4.8 edits `SecurityConfig.java`, a shared file.** Keep the diff to one line and say so
-  in the group chat.
-- **Transitions you own:** council — `APPEAL_SUBMITTED → PRELIMINARY_ACCEPTED` / `→
-  PRELIMINARY_REJECTED`; board — `→ FINAL_ACCEPTED`, `→ FINAL_REJECTED`.
-- The hardest thing here is not code — it is **making irreversibility obvious before someone
-  clicks**.
+- **Slice 4 is complete.** Appeals are handled in `AppealService`; screens are `/appeals`,
+  `/appeals/{id}`, `/board/programmes`, and `/board/programmes/{id}`.
+- **Allowed outcomes are intentional:** council decides `PRELIMINARY_ACCEPTED` or
+  `PRELIMINARY_REJECTED` only (`PARTIALLY_ACCEPTED` is not produced by the app).
+- **Hard guards to preserve:** one appeal per application (`appeal_application_uq`);
+  `preliminaryStatus` limited to `PRELIMINARY_REJECTED|INELIGIBLE`; if `decision` is set,
+  `decidedBy` and `decidedAt` must be set too; only `DOCTORAL_BOARD` can author `FINAL_*`.
+- **Accepting an appeal may still fail by design** if mentor consent/capacity or programme
+  slots are missing; the ruling rolls back and the appeal remains open.
+- **Open regulatory point remains:** which Art. 27(2) list is appealable
+  (`docs/notes/open-regulatory-questions.md` #2). Do not widen behavior without a migration.
+- **The конечна листа will not be confirmed while candidatures are unresolved.** Art. 28(1) →
+  29(2), and V1's `call_deadline_order_ck` already required `appeal_deadline <
+  final_list_date`. `SUBMITTED`, `UNDER_ADMINISTRATIVE_REVIEW`, `UNDER_ACADEMIC_REVIEW`,
+  `ELIGIBLE`, `RANKED` and `APPEAL_SUBMITTED` all block it; `DRAFT` does not, since an
+  unsubmitted application is not a candidature. **V19 is the authority**; the service check
+  and the board screen's warning only make it legible. Without this, anyone in those statuses
+  was dropped from the list silently — and permanently, because confirmation refuses to run
+  twice.
+- **`rank` on the final list is INHERITED from the прелиминарна листа, never invented.** Until
+  Slice 3 builds that list there is nothing to inherit and `rank` stays NULL, which V7 permits
+  (`ale_rank_ck`). Numbering by `applicationCode` would publish arrival order looking like
+  merit. **When T3.6/T3.7 land, the inheritance path is already there** — it just starts
+  finding entries.
 
 ---
 
@@ -486,7 +476,7 @@ audit, as distinct from "what do I build next" above. Legend: ✅ done · 🟡 p
 | Кандидат | `CANDIDATE` | ✅ registers, applies, uploads, tracks |
 | Координатор на студиска програма | `COORDINATOR` | 🟡 full конкурс setup (Slice 0 ✅); academic-review screens missing → Slice 3 |
 | Ментор | `MENTOR` | ✅ sees candidates, grants Art. 31 consent |
-| Стручен совет за докторски студии | `DOCTORAL_BOARD` | 🟡 transitions exist, no screens → Slice 4 |
+| Стручен совет за докторски студии | `DOCTORAL_BOARD` | ✅ board area for confirm/publish of final lists (`/board/**`) |
 | Систем администратор | `SYSTEM_ADMIN` | ✅ role switching, edit/delete/force status |
 | Административна служба | `ADMIN_OFFICE` | 🟡 transitions exist, no screens → Slice 2 |
 | Совет на студиска програма | `SP_COUNCIL` | 🟡 transitions exist, no screens → Slice 3, 4 |
@@ -563,7 +553,7 @@ error is raw → **TX.2** · почитувани рокови ✅ DB trigger.
 | Preliminary lists, anonymised by шифра | 🟡 schema + immutability done; no screens → **Slice 3** |
 | Appeals — submit | ✅ candidate files тип, образложение and прилози; рок enforced by V16 |
 | Appeals — decide, finality | ✅ council inbox + decide screen; ruled once, irreversibly (Art. 28(3)) |
-| Final list by the Стручен совет | 🟡 schema done; no screens → **Slice 4** |
+| Final list by the Стручен совет | ✅ board screen + service implemented; confirm and publish flow complete |
 | Enrollment, contract, three signatures, dossier | 🟡 schema done; no screens → **Slice 5** |
 | Following one's own application status | ✅ shown on list and detail; a history timeline would be better → **TX.4** |
 
