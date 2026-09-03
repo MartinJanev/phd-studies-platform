@@ -11,6 +11,7 @@ import org.springframework.core.io.InputStreamResource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -31,6 +32,12 @@ import java.time.LocalDate;
 @Controller
 @RequestMapping("/my")
 public class CandidateApplicationController {
+
+    // Adding a prior study, a document or a mentor sends you back to the same long page, and
+    // landing at the top means scrolling to where you were every single time — worst when
+    // adding several documents in a row. Each of those posts returns to its own section.
+    // Submitting or deleting the application is not anchored: those change what the page
+    // means, and the top is where the new state is announced.
 
     private final CandidateApplicationService service;
     private final CallService calls;
@@ -94,7 +101,7 @@ public class CandidateApplicationController {
         } catch (RuntimeException e) {
             redirect.addFlashAttribute("error", rootMessage(e));
         }
-        return "redirect:/my/applications/" + id;
+        return "redirect:/my/applications/" + id + "#mentor";
     }
 
     @PostMapping("/applications/{id}/delete")
@@ -121,7 +128,7 @@ public class CandidateApplicationController {
             // A disallowed format is refused by the database (FK to allowed_document_format).
             redirect.addFlashAttribute("error", rootMessage(e));
         }
-        return "redirect:/my/applications/" + id;
+        return "redirect:/my/applications/" + id + "#documents";
     }
 
     @PostMapping("/applications/{id}/documents/{docId}/delete")
@@ -133,7 +140,7 @@ public class CandidateApplicationController {
         } catch (RuntimeException e) {
             redirect.addFlashAttribute("error", rootMessage(e));
         }
-        return "redirect:/my/applications/" + id;
+        return "redirect:/my/applications/" + id + "#documents";
     }
 
     @GetMapping("/documents/{docId}")
@@ -160,7 +167,7 @@ public class CandidateApplicationController {
                                     @RequestParam BigDecimal ects,
                                     @RequestParam BigDecimal gpa,
                                     @RequestParam(defaultValue = "false") boolean taughtInEnglish,
-                                    @RequestParam LocalDate completedOn,
+                                    @RequestParam @DateTimeFormat(pattern = "dd.MM.yyyy") LocalDate completedOn,
                                     RedirectAttributes redirect) {
         try {
             service.addPriorEducation(id, currentUser.requireUsername(), kind, institution,
@@ -169,7 +176,38 @@ public class CandidateApplicationController {
             // e.g. the same cycle declared twice, or a GPA outside 5–10 — the DB rejects it.
             redirect.addFlashAttribute("error", e.getMessage());
         }
-        return "redirect:/my/applications/" + id;
+        return "redirect:/my/applications/" + id + "#prior-education";
+    }
+
+    @PostMapping("/applications/{id}/prior-education/{peId}")
+    public String updatePriorEducation(@PathVariable Long id,
+                                       @PathVariable Long peId,
+                                       @RequestParam String kind,
+                                       @RequestParam String institution,
+                                       @RequestParam String programName,
+                                       @RequestParam BigDecimal ects,
+                                       @RequestParam BigDecimal gpa,
+                                       @RequestParam(defaultValue = "false") boolean taughtInEnglish,
+                                       @RequestParam @DateTimeFormat(pattern = "dd.MM.yyyy") LocalDate completedOn,
+                                       RedirectAttributes redirect) {
+        try {
+            service.updatePriorEducation(id, currentUser.requireUsername(), peId, kind, institution,
+                    programName, ects, gpa, taughtInEnglish, completedOn);
+        } catch (RuntimeException e) {
+            redirect.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/my/applications/" + id + "#prior-education-list";
+    }
+
+    @PostMapping("/applications/{id}/prior-education/{peId}/delete")
+    public String deletePriorEducation(@PathVariable Long id, @PathVariable Long peId,
+                                       RedirectAttributes redirect) {
+        try {
+            service.deletePriorEducation(id, currentUser.requireUsername(), peId);
+        } catch (RuntimeException e) {
+            redirect.addFlashAttribute("error", e.getMessage());
+        }
+        return "redirect:/my/applications/" + id + "#prior-education-list";
     }
 
     @PostMapping("/applications/{id}/submit")

@@ -90,7 +90,11 @@
                 <span th:if="${r.mandatory}" class="req">*</span>
             </td>
             <td>
-                <span th:if="${r.attached}" class="ok" th:text="#{my.documents.attached}">attached</span>
+                <!-- Art. 25 makes checking the documents this gate's job, so an attached one is
+                     a link to the file, not just the word "приложен". Opens inline. -->
+                <a th:if="${r.attached}" class="ok" target="_blank"
+                   th:href="@{/review/documents/{docId}(docId=${r.documentId})}"
+                   th:text="${r.fileName} ?: #{my.documents.attached}">CV.pdf</a>
                 <span th:unless="${r.attached}" class="missing" th:text="#{my.documents.missing}">missing</span>
             </td>
         </tr>
@@ -100,8 +104,11 @@
 
     <hr>
     <div class="actions">
+        <!-- Confirm first: this hands the case to the совет and takes it out of this queue,
+             and only a SYSTEM_ADMIN can bring it back. -->
         <form method="post" class="inline-form"
-              th:action="@{/review/applications/{id}/to-academic(id=${app.id})}">
+              th:action="@{/review/applications/{id}/to-academic(id=${app.id})}"
+              th:attr="onsubmit=|return confirm('#{review.detail.toAcademicConfirm}')|">
             <button class="btn" type="submit" th:text="#{review.detail.toAcademic}">
                 Pass to academic review</button>
         </form>

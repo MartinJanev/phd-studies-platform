@@ -27,7 +27,8 @@
         <input type="text" id="phone" name="phone">
 
         <label for="dateOfBirth" th:text="#{register.dateOfBirth}">Date of birth</label>
-        <input type="date" id="dateOfBirth" name="dateOfBirth" required>
+        <input id="dateOfBirth" name="dateOfBirth" required
+               type="text" class="datefield" data-datepicker autocomplete="off" inputmode="numeric" th:placeholder="#{date.placeholder}" th:data-months="#{date.months}" th:data-weekdays="#{date.weekdays}" th:data-today-label="#{date.today}" th:data-clear-label="#{date.clear}" th:data-out-of-range-label="#{date.outOfRange}">
 
         <label for="citizenship" th:text="#{register.citizenship}">Citizenship</label>
         <select id="citizenship" name="citizenship" required>

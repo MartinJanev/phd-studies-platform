@@ -139,6 +139,80 @@ That is a containment, not an answer. Filed as **TX.8** in `TASKS.md`.
 
 ---
 
+## 6. May a draft конкурс be discarded, and if so how?
+
+**Status: open. Encoded reading: deleted outright (V20), with the alternative one migration away.**
+
+V15 raised this and left it: its lifecycle trigger encodes exactly four forward steps, so
+`DRAFT → ARCHIVED` is illegal and a конкурс created by mistake could not be got rid of at
+all. Its header says so in terms — *"abandoning a draft конкурс without publishing it is
+currently impossible ... If the professor confirms a draft may be discarded, that is one
+extra pair in the CASE below."*
+
+**Art. 20 describes creating and publishing a конкурс and says nothing about abandoning one**,
+so neither route is written down. Two readings:
+
+- **A — delete it (encoded in V20).** A draft is a working document; nobody has seen it, no
+  candidature can exist against it (V1's submission guard refuses anything but PUBLISHED or
+  ACTIVE), and nothing cites it. Deleting leaves no trace because there is no history to
+  keep.
+- **B — allow `DRAFT → ARCHIVED`.** Keeps every конкурс row ever created. But ARCHIVED is a
+  stage of a конкурс that *ran*: parking never-published drafts there puts phantom конкурси
+  into archive listings, and into `UNIQUE (academic_year)` — so a mistyped draft for
+  2027/2028 would block the real one forever unless the uniqueness rule changed too.
+
+**What breaks if A is wrong:** a конкурс that someone did want a record of is gone, and the
+audit trail never mentions it — deletion writes no `application_status_change` row because no
+application existed. If the professor wants that record, B is one `INSERT` into V15's CASE
+plus dropping V20's trigger.
+
+**Ask, because it is cheap now and expensive later:** does the faculty want a register of
+конкурси that were drafted and abandoned?
+
+---
+
+## 7. May a конкурс's lifecycle step be reversed?
+
+**Status: open. Encoded reading: no, never — and that reading has now cost us once.**
+
+V15's trigger encodes the lifecycle as exactly four forward steps and refuses everything
+else, including every step backwards. Its header flags this as an assumption: *"no skips and
+no reversals."* Unlike V7's published-list immutability, it carries **no
+`app.admin_override` hatch**, so there is no sanctioned way back at all — not through the
+app, not through a plain `UPDATE`. Reversing one requires disabling the trigger.
+
+**Found in use, 2026-09-03.** A конкурс was archived by mistake minutes after being created,
+with two programmes and no applications. Nothing depended on it, nothing was at stake, and
+undoing it still needed `ALTER TABLE call DISABLE TRIGGER`. That is a large hammer for a
+misclick, and reaching for it routinely would hollow out the guard entirely.
+
+**What the Правилник says: nothing.** Art. 20 describes publishing a конкурс; Art. 30 puts
+the рокови in it. Neither describes withdrawing, reopening or un-archiving one. So the
+one-way rule is our reading, not the law's.
+
+The readings, in increasing order of how much they give up:
+
+- **A — keep it absolute (encoded).** Simple, and a published конкурс genuinely should not
+  become unpublished: candidates have relied on its рокови. But it makes every step a cliff,
+  including the two that carry no public weight at all (`ACTIVE → CLOSED`, `CLOSED →
+  ARCHIVED`, both after applications have closed).
+- **B — an audited override, like V7's.** `SET LOCAL app.admin_override = 'true'` plus a
+  recorded actor and reason. Fits the pattern the schema already uses for the конечна листа,
+  which is the *more* consequential artefact of the two.
+- **C — reversible only where nothing was published to the world.** `ARCHIVED → CLOSED` and
+  `CLOSED → ACTIVE` allowed; anything touching `PUBLISHED` never. Narrow, but needs a rule
+  about what "published to the world" means once the website integration exists.
+
+**What breaks under A, concretely:** an archived конкурс cannot be corrected, and there is no
+audit trail of the correction when someone inevitably does it by hand — as happened here.
+Note the audit gap: `call` has no status-change history at all, unlike `application`. Under
+B or C that history becomes necessary, which is a second migration.
+
+**Ask alongside [#6](#6-may-a-draft-конкурс-be-discarded-and-if-so-how):** both are the same
+question wearing different clothes — what may be undone, and by whom, once a конкурс exists.
+
+---
+
 ## Findings that are settled
 
 Not questions — verified readings. The first has since been **folded into CLAUDE.md** (see

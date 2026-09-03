@@ -3,6 +3,10 @@ package mk.ukim.finki.phd.web.review;
 import mk.ukim.finki.phd.service.AdministrativeReviewService;
 import mk.ukim.finki.phd.service.CurrentUser;
 import mk.ukim.finki.phd.workflow.TransitionNotAllowedException;
+import org.springframework.core.io.InputStreamResource;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -45,6 +49,18 @@ public class ReviewController {
         model.addAttribute("priorEducation", review.priorEducation(id));
         model.addAttribute("requiredDocuments", review.requiredDocuments(id));
         return "review/detail";
+    }
+
+    /** Art. 25: checking the documents is this gate's job, so it has to be able to open them. */
+    @GetMapping("/documents/{docId}")
+    public ResponseEntity<InputStreamResource> download(@PathVariable Long docId) {
+        var doc = review.download(docId);
+        return ResponseEntity.ok()
+                .header(HttpHeaders.CONTENT_DISPOSITION,
+                        "inline; filename=\"" + doc.fileName() + "\"")
+                .contentType(MediaType.parseMediaType(
+                        doc.contentType() == null ? "application/octet-stream" : doc.contentType()))
+                .body(new InputStreamResource(doc.content()));
     }
 
     @PostMapping("/applications/{id}/to-academic")

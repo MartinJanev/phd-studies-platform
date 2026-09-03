@@ -9,6 +9,8 @@ import mk.ukim.finki.phd.repository.CallStudyProgramRepository;
 import mk.ukim.finki.phd.repository.CallStudyProgramRequiredDocumentRepository;
 import mk.ukim.finki.phd.repository.DocumentTypeRepository;
 import mk.ukim.finki.phd.repository.StudyProgramRepository;
+import mk.ukim.finki.phd.repository.ApplicationRepository;
+import mk.ukim.finki.phd.service.CallNotDeletableException;
 import mk.ukim.finki.phd.service.CallService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -26,21 +28,43 @@ public class CallServiceImpl implements CallService {
     private static final List<String> LIFECYCLE =
             List.of("DRAFT", "PUBLISHED", "ACTIVE", "CLOSED", "ARCHIVED");
 
+    private final ApplicationRepository applications;
     private final CallRepository calls;
     private final CallStudyProgramRepository callStudyPrograms;
     private final StudyProgramRepository studyPrograms;
     private final CallStudyProgramRequiredDocumentRepository requiredDocuments;
     private final DocumentTypeRepository documentTypes;
 
-    public CallServiceImpl(CallRepository calls, CallStudyProgramRepository callStudyPrograms,
+    public CallServiceImpl(ApplicationRepository applications,
+                           CallRepository calls, CallStudyProgramRepository callStudyPrograms,
                            StudyProgramRepository studyPrograms,
                            CallStudyProgramRequiredDocumentRepository requiredDocuments,
                            DocumentTypeRepository documentTypes) {
+        this.applications = applications;
         this.calls = calls;
         this.callStudyPrograms = callStudyPrograms;
         this.studyPrograms = studyPrograms;
         this.requiredDocuments = requiredDocuments;
         this.documentTypes = documentTypes;
+    }
+
+    @Override
+    @Transactional
+    public void deleteDraft(Long callId) {
+        Call call = calls.findById(callId)
+                .orElseThrow(() -> new IllegalArgumentException("no конкурс " + callId));
+
+        // V20 refuses this at the database as well; checking here is what lets the screen say
+        // which of the two reasons applies instead of surfacing a constraint violation.
+        if (!"DRAFT".equals(call.getStatus())) {
+            throw CallNotDeletableException.alreadyPublished(call.getStatus());
+        }
+        // application.call_study_program_id is ON DELETE RESTRICT, so the database has always
+        // refused this — but opaquely, and only after cascading through half the конкурс.
+        if (applications.countByCallId(callId) > 0) {
+            throw CallNotDeletableException.hasApplications();
+        }
+        calls.delete(call);
     }
 
     @Override

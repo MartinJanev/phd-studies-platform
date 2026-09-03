@@ -36,7 +36,7 @@ public class RegistrationController {
                            @RequestParam String lastName,
                            @RequestParam String email,
                            @RequestParam(required = false) String phone,
-                           @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate dateOfBirth,
+                           @RequestParam @DateTimeFormat(pattern = "dd.MM.yyyy") LocalDate dateOfBirth,
                            @RequestParam String citizenship,
                            @RequestParam String identityDocumentType,
                            @RequestParam String identityDocumentNumber,

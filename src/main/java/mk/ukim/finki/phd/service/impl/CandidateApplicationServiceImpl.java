@@ -138,6 +138,47 @@ public class CandidateApplicationServiceImpl implements CandidateApplicationServ
 
     @Override
     @Transactional
+    public void updatePriorEducation(Long applicationId, String username, Long priorEducationId,
+                                     String kind, String institution, String programName,
+                                     BigDecimal ects, BigDecimal gpa, boolean taughtInEnglish,
+                                     LocalDate completedOn) {
+        Application a = requireOwned(applicationId, username);
+        requireDraft(a);
+        PriorEducation pe = requireOwnPriorEducation(a, priorEducationId);
+
+        pe.setKind(kind);
+        pe.setInstitution(institution);
+        pe.setProgramName(programName);
+        pe.setEcts(ects);
+        pe.setGpa(gpa);
+        pe.setTaughtInEnglish(taughtInEnglish);
+        pe.setCompletedOn(completedOn);
+        // Same DB rules as on the way in: one row per cycle, GPA within 5–10, ECTS >= 0.
+        priorEducations.save(pe);
+    }
+
+    @Override
+    @Transactional
+    public void deletePriorEducation(Long applicationId, String username, Long priorEducationId) {
+        Application a = requireOwned(applicationId, username);
+        requireDraft(a);
+        priorEducations.delete(requireOwnPriorEducation(a, priorEducationId));
+    }
+
+    /**
+     * The row must belong to this application. Without it, a candidate could edit somebody
+     * else's prior education by guessing an id — requireOwned only proves they own the
+     * APPLICATION, not the row they named.
+     */
+    private PriorEducation requireOwnPriorEducation(Application a, Long priorEducationId) {
+        return priorEducations.findById(priorEducationId)
+                .filter(pe -> pe.getApplication().getId().equals(a.getId()))
+                .orElseThrow(() -> new IllegalArgumentException(
+                        "no prior education " + priorEducationId + " on application " + a.getId()));
+    }
+
+    @Override
+    @Transactional
     public void submit(Long applicationId, String username) {
         Application a = requireOwned(applicationId, username);
         requireDraft(a);

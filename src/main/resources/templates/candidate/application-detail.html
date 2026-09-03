@@ -28,7 +28,7 @@
            th:text="#{my.appeal.link}">Приговор</a>
     </p>
 
-    <h2 th:text="#{my.priorEducation.heading}">Prior education</h2>
+    <h2 id="prior-education-list" th:text="#{my.priorEducation.heading}">Prior education</h2>
     <p th:if="${priorEducation.isEmpty()}" th:text="#{my.priorEducation.empty}">None added.</p>
     <table th:unless="${priorEducation.isEmpty()}">
         <thead>
@@ -37,6 +37,7 @@
             <th th:text="#{my.priorEducation.institution}">Institution</th>
             <th th:text="#{my.priorEducation.ects}">ECTS</th>
             <th th:text="#{my.priorEducation.gpa}">GPA</th>
+            <th th:if="${app.status == 'DRAFT'}"></th>
         </tr>
         </thead>
         <tbody>
@@ -45,11 +46,76 @@
             <td th:text="${pe.institution}">ФИНКИ</td>
             <td th:text="${pe.ects}">180</td>
             <td th:text="${pe.gpa}">8.50</td>
+            <!-- Editable only while a draft: after submission these rows are what U1 and U2
+                 were computed from (Art. 21), so they are the basis of somebody's decision. -->
+            <td th:if="${app.status == 'DRAFT'}" class="row-actions">
+                <button type="button" class="icon-btn" th:title="#{my.priorEducation.edit}"
+                        th:attr="onclick=|document.getElementById('pe-edit-${pe.id}').showModal()|">✎</button>
+                <form method="post" class="inline"
+                      th:action="@{/my/applications/{id}/prior-education/{peId}/delete(id=${app.id},peId=${pe.id})}"
+                      th:attr="onsubmit=|return confirm('#{my.priorEducation.deleteConfirm}')|">
+                    <button type="submit" class="icon-btn danger"
+                            th:title="#{my.priorEducation.delete}">🗑</button>
+                </form>
+            </td>
         </tr>
         </tbody>
     </table>
 
-    <h2 th:text="#{my.mentor.heading}">Proposed mentor</h2>
+    <!-- One dialog per row. Native <dialog>, so the only script is showModal/close: the
+         table stays a table and the form only exists when it is being used. -->
+    <dialog th:each="pe : ${priorEducation}" th:if="${app.status == 'DRAFT'}"
+            th:id="|pe-edit-${pe.id}|" class="modal">
+        <form method="post"
+              th:action="@{/my/applications/{id}/prior-education/{peId}(id=${app.id},peId=${pe.id})}">
+            <h3 th:text="#{my.priorEducation.editHeading}">Edit prior education</h3>
+
+            <label th:for="|k${pe.id}|" th:text="#{my.priorEducation.kind}">Kind</label>
+            <select th:id="|k${pe.id}|" name="kind" required>
+                <option th:each="k : ${T(mk.ukim.finki.phd.eligibility.StudyKind).values()}"
+                        th:value="${k}" th:text="#{'studyKind.' + ${k}}"
+                        th:selected="${k.name() == pe.kind}">FIRST_CYCLE</option>
+            </select>
+
+            <label th:for="|i${pe.id}|" th:text="#{my.priorEducation.institution}">Institution</label>
+            <input th:id="|i${pe.id}|" name="institution" th:value="${pe.institution}" required>
+
+            <label th:for="|p${pe.id}|" th:text="#{my.priorEducation.programName}">Programme</label>
+            <input th:id="|p${pe.id}|" name="programName" th:value="${pe.programName}" required>
+
+            <label th:for="|e${pe.id}|" th:text="#{my.priorEducation.ects}">ECTS</label>
+            <input th:id="|e${pe.id}|" name="ects" type="number" step="0.01" min="0"
+                   th:value="${pe.ects}" required>
+
+            <label th:for="|g${pe.id}|" th:text="#{my.priorEducation.gpa}">GPA</label>
+            <input th:id="|g${pe.id}|" name="gpa" type="number" step="0.01" min="5" max="10"
+                   th:value="${pe.gpa}" required>
+
+            <label th:for="|c${pe.id}|" th:text="#{my.priorEducation.completedOn}">Completed on</label>
+            <input th:id="|c${pe.id}|" name="completedOn" class="datefield" data-datepicker
+                   autocomplete="off" inputmode="numeric" required
+                   th:value="${#temporals.format(pe.completedOn, 'dd.MM.yyyy')}"
+                   th:placeholder="#{date.placeholder}"
+                   th:data-months="#{date.months}" th:data-weekdays="#{date.weekdays}"
+                   th:data-today-label="#{date.today}" th:data-clear-label="#{date.clear}"
+                   th:data-out-of-range-label="#{date.outOfRange}">
+
+            <label class="checkbox">
+                <input type="checkbox" name="taughtInEnglish" value="true"
+                       th:checked="${pe.taughtInEnglish}">
+                <span th:text="#{my.priorEducation.taughtInEnglish}">Taught in English</span>
+            </label>
+
+            <div class="modal-actions">
+                <button type="button" class="btn ghost"
+                        onclick="this.closest('dialog').close()"
+                        th:text="#{my.priorEducation.cancel}">Cancel</button>
+                <button class="btn" type="submit" th:text="#{my.priorEducation.save}">Save</button>
+            </div>
+        </form>
+    </dialog>
+
+    <h2 id="mentor" th:text="#{my.mentor.heading}">Proposed mentor</h2>
     <p th:if="${availableMentors.isEmpty()}" th:text="#{my.mentor.noneAccredited}">
         No accredited mentors for this programme yet.</p>
     <form th:unless="${availableMentors.isEmpty()}" method="post"
@@ -66,7 +132,7 @@
                 th:text="#{my.mentor.save}">Save</button>
     </form>
 
-    <h2 th:text="#{my.documents.heading}">Documents</h2>
+    <h2 id="documents" th:text="#{my.documents.heading}">Documents</h2>
 
     <p th:if="${requiredDocuments.isEmpty()}" th:text="#{my.documents.noneRequired}">
         This call requires no documents.</p>
@@ -126,7 +192,7 @@
         </form>
 
         <hr>
-        <h3 th:text="#{my.priorEducation.addHeading}">Add prior education</h3>
+        <h3 id="prior-education" th:text="#{my.priorEducation.addHeading}">Add prior education</h3>
         <form method="post" th:action="@{/my/applications/{id}/prior-education(id=${app.id})}">
             <label for="kind" th:text="#{my.priorEducation.kind}">Kind</label>
             <select id="kind" name="kind" required>
@@ -147,7 +213,8 @@
             <input type="text" id="gpa" name="gpa" required>
 
             <label for="completedOn" th:text="#{my.priorEducation.completedOn}">Completed on</label>
-            <input type="date" id="completedOn" name="completedOn" required>
+            <input id="completedOn" name="completedOn" required
+               type="text" class="datefield" data-datepicker autocomplete="off" inputmode="numeric" th:placeholder="#{date.placeholder}" th:data-months="#{date.months}" th:data-weekdays="#{date.weekdays}" th:data-today-label="#{date.today}" th:data-clear-label="#{date.clear}" th:data-out-of-range-label="#{date.outOfRange}">
 
             <label class="checkbox">
                 <input type="checkbox" name="taughtInEnglish" value="true">

@@ -22,6 +22,21 @@ public interface CallService {
 
     List<Call> allCalls();
 
+    /**
+     * Delete a конкурс that is still a DRAFT.
+     *
+     * <p>Refused once it has been published: from then on it is the public instrument the
+     * whole procedure hangs from (Art. 20(1), Art. 30), and lists, приговори and решенија
+     * cite it. Refused as well while any candidature exists — that one the database has
+     * always enforced through {@code application.call_study_program_id} being ON DELETE
+     * RESTRICT; this only turns it into something a user can read.
+     *
+     * <p>Deleting a draft takes its programmes with it (and their mentors, required-document
+     * lists and any admission list), which is safe precisely because a draft cannot carry a
+     * decision. V20 is the authority for the DRAFT rule.
+     */
+    void deleteDraft(Long callId);
+
     Call call(Long id);
 
     List<CallStudyProgram> programmesOf(Long callId);

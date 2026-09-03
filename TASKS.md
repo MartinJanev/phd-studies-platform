@@ -83,10 +83,10 @@ mentors. *Everything above depends on it, and it is now built.*
 | **0 — Coordinator setup** | *done* | 5 | 5 | ✅ a конкурс can be built and driven from the UI |
 | **1 — Candidate portal** | *done* | 1 | 1 | ✅ complete — the appeal screen |
 | **2 — Administrative review** | *done* | 4 | 4 | ✅ queue, detail, both transitions, all tested |
-| **3 — Academic review & ranking** | *unclaimed* | 9 | 0 | ❌ **largest** |
+| **3 — Academic review & ranking** | *in progress* | 9 | 5 | 🟡 3a done (queue + eligibility); ranking and lists left |
 | **4 — Appeals & final list** | *done* | 9 | 9 | ✅ приговори + final-list confirmation/publication are implemented end to end |
 | **5 — Enrollment & contract** | *done* | 10 | 10 | ✅ contract, signatures, enrollment and dossier flow |
-| **X — Cross-cutting** | *unclaimed* | 9 | 0 | 🟡 polish |
+| **X — Cross-cutting** | *unclaimed* | 12 | 0 | 🟡 polish |
 
 **Suggested order:** Slice 2 → 3 → 4, with 5 running in parallel (its Half B only needs
 `FINAL_ACCEPTED`, which you can force as `admin` while developing). Slice 0 is done, so every
@@ -277,17 +277,32 @@ Take `role` from `currentUser.role().orElseThrow()` — **never** hardcode `Acto
 
 | ☐ | # | Task | Size | Blocked by | Files |
 |---|---|---|---|---|---|
-| ☐ | **T3.1** | **`AdmissionList` entity** → `admission_list` (V7). Fields: `callStudyProgram`, `listType`, `published`, `publishedAt`, `publishedBy`, `createdAt` | S | — | `model/AdmissionList.java` |
-| ☐ | **T3.2** | **`AdmissionListEntry` entity** → `admission_list_entry` (V7). Fields: `admissionList`, `application`, `rank`, `note` | S | T3.1 | `model/AdmissionListEntry.java` |
-| ☐ | **T3.3** | Repositories for both | S | T3.2 | `repository/` |
-| ☐ | **T3.4** | **Review queue screen** — applications in `UNDER_ACADEMIC_REVIEW` | S | — | `web/council/`, `templates/council/` |
-| ☐ | **T3.5** | **Eligibility screen** — *the heart of it.* Show the computed facts (total ECTS **summed**, the **worst** per-cycle просек, English proven or not) with U1–U3 already decided. Then two radio groups for the human decisions: **U4** соодветност на претходните студии, **U5** additional conditions. On save the overall outcome appears | **L** | T3.4 | `web/council/`, `templates/council/` |
+| ☑ | **T3.1** | **`AdmissionList` entity** → `admission_list` (V7). Fields: `callStudyProgram`, `listType`, `published`, `publishedAt`, `publishedBy`, `createdAt` | S | — | `model/AdmissionList.java` |
+| ☑ | **T3.2** | **`AdmissionListEntry` entity** → `admission_list_entry` (V7). Fields: `admissionList`, `application`, `rank`, `note` | S | T3.1 | `model/AdmissionListEntry.java` |
+| ☑ | **T3.3** | Repositories for both | S | T3.2 | `repository/` |
+| ☑ | **T3.4** | **Review queue screen** — applications in `UNDER_ACADEMIC_REVIEW` | S | — | `web/council/`, `templates/council/` |
+| ☑ | **T3.5** | **Eligibility screen** — *the heart of it.* Show the computed facts (total ECTS **summed**, the **worst** per-cycle просек, English proven or not) with U1–U3 already decided. Then two radio groups for the human decisions: **U4** соодветност на претходните студии, **U5** additional conditions. On save the overall outcome appears | **L** | T3.4 | `web/council/`, `templates/council/` |
 | ☐ | **T3.6** | `RankingService` + **ranking screen** — eligible candidates for one programme, a rank number per row | M | T3.5 | `service/`, `web/council/` |
 | ☐ | **T3.7** | `AdmissionListService` — build / preview / publish | M | T3.3, T3.6 | `service/`, `service/impl/` |
 | ☐ | **T3.8** | **Preliminary lists screen** — build both lists, preview, then publish. **Publishing is one-way; warn before the button.** Lists show шифра, **never a name** | M | T3.7 | `web/council/`, `templates/council/` |
 | ☐ | **T3.9** | **Tests** — every U1–U5 outcome path, every transition **including the rejection paths**, and the immutability of a published list | M | T3.8 | `src/test/java/` |
 
 **⚠️ Notes**
+- **3a is built: T3.4 and T3.5, with T3.1–T3.3 arriving with Slice 4.** `/council/queue` lists
+  everyone at the gate; `/council/applications/{id}` is the eligibility screen. What is left
+  is **3b — T3.6, T3.7, T3.8 and the rest of T3.9**: ranking, `AdmissionListService`, and the
+  preliminary-lists screen.
+- **The screen offers `PENDING`, and that is the point.** A condition nobody has answered is
+  not a rejection: saving with U4 pending records the work and leaves the application at the
+  gate. Only a conclusive evaluation transitions it. `AcademicReviewServiceTest` covers all
+  three landings.
+- **`ELIGIBLE_WITH_EXCEPTION` and `ELIGIBLE` are the same status**, deliberately — the Art. 21
+  7.50 route qualifies *how* someone is eligible and lives on the U2 condition row, not on
+  `application.status`.
+- **When you build T3.6/T3.7, Slice 4 is already waiting for you.** `FinalListServiceImpl`
+  inherits its `rank` from a `PRELIMINARY_ADMITTED` list and leaves it NULL while none exists.
+  The moment T3.7 writes that list, final-list ranks start being real. Nothing there needs
+  changing.
 - **Do not re-implement the rules.** `EligibilityService` already runs U1–U5:
   ```java
   var evaluation = eligibilityService.evaluateAndRecord(
@@ -426,6 +441,9 @@ Take `role` from `currentUser.role().orElseThrow()` — **never** hardcode `Acto
 | ☐ | **TX.6** | **Let `SYSTEM_ADMIN` edit a конкурс, and let a `DRAFT` конкурс's рокови be edited.** The admin tools edit applications but not конкурси; and a конкурс's five deadlines cannot be changed after creation even while it is still `DRAFT` and nobody has applied | M | — | `web/call/`, `web/admin/`, `templates/call/` |
 | ☐ | **TX.8** | **A студентско досие outlives its enrollment.** `SYSTEM_ADMIN` can move an application out of `ENROLLED` and `doctoral_student` stays — V6 guard 3 checks the status only at INSERT. Leaves a матичен број on an application that is not enrolled. **Read `open-regulatory-questions.md` #5 first: what the досие should do is genuinely unanswered** | M | — | `db/migration/`, `service/impl/` |
 | ☐ | **TX.9** | **Nothing scopes a `COORDINATOR` to a programme.** Any координатор may affix the Art. 32(2) `HEAD` signature to *any* договор in the system, and the same gap will apply to Slice 3's academic-review screens. **Not a quick fix: no coordinator↔programme link exists** in the model or the schema, so this is modelling work before it is authorization work | **L** | — | `model/`, `db/migration/`, `service/impl/` |
+| ☐ | **TX.10** | **`application.status` can drift apart from the records that describe it.** `eligibility_outcome` and `doctoral_student` are both written beside a status change and then never re-checked, so an out-of-band edit desyncs them: an application can be missing from *both* `/council/queue` and `/council/decided`, or appear in both at once. Same family as **TX.8** — read that and `open-regulatory-questions.md` #5 together | M | — | `db/migration/`, `service/impl/` |
+| ☐ | **TX.11** | **A конкурс's lifecycle cannot be stepped back, at all.** V15 permits four forward steps and carries no `app.admin_override` hatch, so undoing an accidental archive needs `ALTER TABLE ... DISABLE TRIGGER`. Hit for real on 2026-09-03. **Read `open-regulatory-questions.md` #7 first** — whether reversal is allowed, and how far, is unanswered; `call` also has no status history to audit one with | M | — | `db/migration/`, `service/impl/`, `web/call/` |
+| ☐ | **TX.12** | **`prior_education` has no database guard at all.** The DRAFT-only rule for adding, editing and deleting a prior study lives solely in `CandidateApplicationServiceImpl.requireDraft` — the table has only a touch trigger. These rows are what U1 and U2 are computed from (Art. 21), so editing one after submission rewrites the basis of a decision | M | — | `db/migration/`, `service/impl/` |
 | ☐ | **TX.7** | **Make the mentor's consent screen readable.** One flat row per candidate with a stage dropdown, and a second table of recorded consents that does not say *whose* they are | M | — | `web/mentor/`, `templates/mentor/` |
 
 **⚠️ Notes**
@@ -449,6 +467,40 @@ Take `role` from `currentUser.role().orElseThrow()` — **never** hardcode `Acto
   - Open question this brushes against: **#3 in `open-regulatory-questions.md`** — what
     "верзионирање на конкурсот" means. Editing a *published* конкурс is exactly the case that
     question is about, which is another reason to keep this task to `DRAFT` only.
+- **TX.10 — the pattern, now seen three times.** Every one of these is the same shape: a guard
+  checks a condition *at the moment of writing* and nothing re-checks it afterwards, so a
+  later out-of-band change leaves two records disagreeing.
+  - `doctoral_student` survives its application leaving `ENROLLED` (**TX.8**; V6 guard 3 checks
+    only at INSERT).
+  - `application.eligibility_outcome` survives its application leaving `ELIGIBLE`/`INELIGIBLE`,
+    and can equally be cleared while the status stays — found by exactly that, when the two
+    council screens key on different columns (`status` for the queue,
+    `eligibility_outcome` for the decided list) and an application fell through both.
+  - The `SYSTEM_ADMIN` override is the realistic way in for both, and it is audited — the
+    force-status tool moves a status without touching anything written alongside it.
+  - **Do not "fix" this by making the screens agree.** The screens are right to key on what
+    they key on: the queue asks "is this at the gate", the decided list asks "did this gate
+    rule". The defect is that the two can disagree at all. The fix is either a trigger that
+    clears the dependent record when the status rewinds, or one that refuses the rewind — and
+    which of those is correct is the same unanswered question as
+    `open-regulatory-questions.md` #5.
+- **TX.11 and TX.6 overlap; do them together.** TX.6 wants a `DRAFT` конкурс's рокови
+  editable, TX.11 wants a lifecycle step reversible. Both are "undo something about a
+  конкурс", both stop at the same line — whether the конкурс has been published — and both
+  need the same thing that does not exist yet: a **status history for `call`**. `application`
+  has had one since V2 (`application_status_change`, actor + timestamp + reason); `call` has
+  only `updated_at`, so there is nowhere to record who reversed what or why. Any answer to
+  #7 other than "never" needs that table first.
+- **TX.12 — why it was not just done.** Every other rule of this weight got a trigger
+  (V17–V20), and this one should too. It was deliberately deferred rather than written
+  blind: **the test seeds insert `prior_education` directly for applications already past
+  DRAFT** (`AcademicReviewServiceTest` and the hand-run fixtures in
+  `src/test/resources/db` both do), so a naive `BEFORE INSERT OR UPDATE OR DELETE` trigger
+  breaks half the suite the moment it lands. Scoping it to UPDATE and DELETE covers the real
+  risk — rewriting the basis of a decision — and leaves the seeds working; that is the
+  version to write. Note it also makes `AcademicReviewServiceTest`'s
+  "a_recorded_decision_is_shown_as_stored_even_if_the_data_changes_underneath_it" scenario
+  impossible, so that test needs rewriting in the same change.
 - **TX.7 — the concrete complaints**, from using the screen:
   - `templates/mentor/candidates.html` gives **every** candidate the same row: a stage
     dropdown (INITIAL/FINAL) plus Grant and Refuse. Nothing shows what has already been

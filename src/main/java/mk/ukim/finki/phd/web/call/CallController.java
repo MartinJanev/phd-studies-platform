@@ -1,6 +1,7 @@
 package mk.ukim.finki.phd.web.call;
 
 import mk.ukim.finki.phd.repository.StudyProgramRepository;
+import mk.ukim.finki.phd.service.CallNotDeletableException;
 import mk.ukim.finki.phd.service.CallService;
 import mk.ukim.finki.phd.service.MentorService;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -61,12 +62,12 @@ public class CallController {
                          @RequestParam String name,
                          @RequestParam(required = false) String nameEn,
                          @RequestParam String organizerUnit,
-                         @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate teachingStartsOn,
-                         @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate submissionDeadline,
-                         @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate preliminaryListDate,
-                         @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate appealDeadline,
-                         @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate finalListDate,
-                         @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate enrollmentDeadline,
+                         @RequestParam @DateTimeFormat(pattern = "dd.MM.yyyy") LocalDate teachingStartsOn,
+                         @RequestParam @DateTimeFormat(pattern = "dd.MM.yyyy") LocalDate submissionDeadline,
+                         @RequestParam @DateTimeFormat(pattern = "dd.MM.yyyy") LocalDate preliminaryListDate,
+                         @RequestParam @DateTimeFormat(pattern = "dd.MM.yyyy") LocalDate appealDeadline,
+                         @RequestParam @DateTimeFormat(pattern = "dd.MM.yyyy") LocalDate finalListDate,
+                         @RequestParam @DateTimeFormat(pattern = "dd.MM.yyyy") LocalDate enrollmentDeadline,
                          RedirectAttributes redirect) {
         try {
             var created = calls.createCall(academicYear, name, nameEn, organizerUnit, teachingStartsOn,
@@ -74,10 +75,29 @@ public class CallController {
                     endOfDay(finalListDate), endOfDay(enrollmentDeadline));
             return "redirect:/calls/" + created.getId();
         } catch (RuntimeException e) {
-            // Deadline order, the academic-year format and one-per-year are DB rules.
-            redirect.addFlashAttribute("error", rootMessage(e));
+            // Deadline order, the academic-year format and one-per-year are DB rules. The
+            // ordering one is reachable by hand — the picker greys those dates out, but a
+            // typed date or a client without JavaScript still gets here — so it earns a real
+            // message rather than the raw constraint text.
+            if (rootMessage(e).contains("call_deadline_order_ck")) {
+                redirect.addFlashAttribute("errorKey", "calls.error.deadlineOrder");
+            } else {
+                redirect.addFlashAttribute("error", rootMessage(e));
+            }
             return "redirect:/calls";
         }
+    }
+
+    @PostMapping("/{id}/delete")
+    public String delete(@PathVariable Long id, RedirectAttributes redirect) {
+        try {
+            calls.deleteDraft(id);
+            redirect.addFlashAttribute("noticeKey", "calls.deleted");
+        } catch (CallNotDeletableException e) {
+            redirect.addFlashAttribute("errorKey",
+                    e.isPublished() ? "calls.error.deletePublished" : "calls.error.deleteHasApplications");
+        }
+        return "redirect:/calls";
     }
 
     /** Art. 20(5): организатор/единица, критериуми за селекција, други елементи. */

@@ -38,6 +38,23 @@ public interface AdministrativeReviewService {
      */
     void rejectIncompleteDocuments(Long applicationId, ActorRole role, String actorUser, String note);
 
-    /** One row of the document checklist. */
-    record DocumentStatus(String documentTypeCode, boolean mandatory, boolean attached) {}
+    /**
+     * Open an attached document so the reviewer can actually read it.
+     *
+     * <p>No ownership check, unlike the candidate's own download: {@code /review/**} is
+     * already gated to ADMIN_OFFICE, COORDINATOR and SP_COUNCIL, and checking documents is
+     * precisely this gate's job (Art. 25). The candidate's endpoint cannot be reused because
+     * it refuses anyone who is not the owner.
+     */
+    Download download(Long documentId);
+
+    /**
+     * One row of the document checklist. {@code documentId} is null when nothing is
+     * attached — it is what lets an attached row become a link.
+     */
+    record DocumentStatus(String documentTypeCode, boolean mandatory, boolean attached,
+                          Long documentId, String fileName) {}
+
+    /** A document ready to stream back to the browser. */
+    record Download(String fileName, String contentType, java.io.InputStream content) {}
 }
