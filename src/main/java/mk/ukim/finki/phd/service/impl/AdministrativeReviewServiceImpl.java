@@ -12,13 +12,16 @@ import mk.ukim.finki.phd.repository.DocumentTypeRepository;
 import mk.ukim.finki.phd.repository.PriorEducationRepository;
 import mk.ukim.finki.phd.service.AdministrativeReviewService;
 import mk.ukim.finki.phd.service.ApplicationTransitionService;
+import mk.ukim.finki.phd.service.DocumentStorage;
 import mk.ukim.finki.phd.workflow.ActorRole;
 import mk.ukim.finki.phd.workflow.ApplicationStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
 
@@ -31,19 +34,22 @@ public class AdministrativeReviewServiceImpl implements AdministrativeReviewServ
     private final CallStudyProgramRequiredDocumentRepository requiredDocuments;
     private final DocumentTypeRepository documentTypes;
     private final ApplicationTransitionService transitions;
+    private final DocumentStorage storage;
 
     public AdministrativeReviewServiceImpl(ApplicationRepository applications,
                                            PriorEducationRepository priorEducations,
                                            ApplicationDocumentRepository documents,
                                            CallStudyProgramRequiredDocumentRepository requiredDocuments,
                                            DocumentTypeRepository documentTypes,
-                                           ApplicationTransitionService transitions) {
+                                           ApplicationTransitionService transitions,
+                                           DocumentStorage storage) {
         this.applications = applications;
         this.priorEducations = priorEducations;
         this.documents = documents;
         this.requiredDocuments = requiredDocuments;
         this.documentTypes = documentTypes;
         this.transitions = transitions;
+        this.storage = storage;
     }
 
     @Override
@@ -70,9 +76,12 @@ public class AdministrativeReviewServiceImpl implements AdministrativeReviewServ
     public List<DocumentStatus> requiredDocuments(Long applicationId) {
         Application a = applicationDetail(applicationId);
 
-        Set<String> attached = documents.findByApplicationIdOrderByUploadedAtDesc(applicationId).stream()
-                .map(ApplicationDocument::getDocumentTypeCode)
-                .collect(Collectors.toSet());
+        // Keep the row itself, not just its type code: the screen needs the id to link to it
+        // and the file name to show what was uploaded. Newest first, so a re-upload wins.
+        Map<String, ApplicationDocument> attachedByType = new HashMap<>();
+        for (ApplicationDocument d : documents.findByApplicationIdOrderByUploadedAtDesc(applicationId)) {
+            attachedByType.putIfAbsent(d.getDocumentTypeCode(), d);
+        }
         Set<String> mandatory = requiredDocuments.findByCallStudyProgramId(a.getCallStudyProgram().getId()).stream()
                 .filter(rd -> Boolean.TRUE.equals(rd.getMandatory()))
                 .map(CallStudyProgramRequiredDocument::getDocumentTypeCode)
@@ -81,11 +90,24 @@ public class AdministrativeReviewServiceImpl implements AdministrativeReviewServ
         // Every document type, same order as the candidate's own checklist (V14
         // sort_order) — a type the candidate could have used but didn't still shows.
         return documentTypes.findAllByOrderBySortOrderAsc().stream()
-                .map(dt -> new DocumentStatus(
-                        dt.getCode(),
-                        mandatory.contains(dt.getCode()),
-                        attached.contains(dt.getCode())))
+                .map(dt -> {
+                    ApplicationDocument d = attachedByType.get(dt.getCode());
+                    return new DocumentStatus(
+                            dt.getCode(),
+                            mandatory.contains(dt.getCode()),
+                            d != null,
+                            d == null ? null : d.getId(),
+                            d == null ? null : d.getFileName());
+                })
                 .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public Download download(Long documentId) {
+        ApplicationDocument doc = documents.findById(documentId)
+                .orElseThrow(() -> new IllegalArgumentException("no document " + documentId));
+        return new Download(doc.getFileName(), doc.getContentType(), storage.read(doc.getStorageRef()));
     }
 
     @Override

@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="mk">
+<head th:replace="~{fragments :: head}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container">
+    <p class="notice" th:if="${noticeKey}" th:text="#{${noticeKey}}"></p>
+    <p class="error"  th:if="${errorKey}"  th:text="#{${errorKey}}"></p>
+
+    <h1 th:text="#{council.queue.heading}">Academic review</h1>
+    <p class="lead" th:text="#{council.queue.intro}">Applications waiting for the academic check.</p>
+
+    <p><a th:href="@{/council/decided}" th:text="#{council.decided.link}">Already decided</a></p>
+
+    <p th:if="${applications.isEmpty()}" th:text="#{council.queue.empty}">Nothing waiting.</p>
+
+    <table th:unless="${applications.isEmpty()}">
+        <thead>
+        <tr>
+            <th th:text="#{my.applications.code}">Code</th>
+            <th th:text="#{council.candidate}">Candidate</th>
+            <th th:text="#{my.applications.programme}">Programme</th>
+            <th th:text="#{review.queue.submittedAt}">Submitted</th>
+            <th th:text="#{admin.actions}">Actions</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="a : ${applications}">
+            <td>
+                <a th:href="@{/council/applications/{id}(id=${a.id})}"
+                   th:text="${a.applicationCode}">INF-0001</a>
+            </td>
+            <!-- Not anonymised: Art. 26(3) applies to the PUBLISHED листи, and the code↔identity
+                 mapping is expressly known to the совет на студиската програма. This is that
+                 council's own working screen. -->
+            <td th:text="|${a.candidate.firstName} ${a.candidate.lastName}|">Ана Стојанова</td>
+            <td th:text="${a.callStudyProgram.studyProgram.name}">Информатика</td>
+            <td th:text="${#temporals.format(a.submittedAt, 'dd.MM.yyyy HH:mm')}">20.04.2026 10:00</td>
+            <td class="actions">
+                <a class="btn small" th:href="@{/council/applications/{id}(id=${a.id})}"
+                   th:text="#{review.queue.open}">Open</a>
+            </td>
+        </tr>
+        </tbody>
+    </table>
+</main>
+</body>
+</html>

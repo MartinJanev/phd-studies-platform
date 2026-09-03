@@ -175,4 +175,59 @@ class CandidateApplicationServiceTest {
         String codeB = applications.findById(b).orElseThrow().getApplicationCode();
         assertThat(codeA).isNotEqualTo(codeB);
     }
+
+    @Test
+    void prior_education_can_be_corrected_and_removed_while_the_application_is_a_draft() {
+        Long id = service.createDraft("ana", cspId, null).getId();
+        service.addPriorEducation(id, "ana", "FIRST_CYCLE", "ФИНКИ", "СИИС",
+                new BigDecimal("180"), new BigDecimal("8.50"), false, LocalDate.parse("2020-07-01"));
+        Long peId = service.priorEducation(id, "ana").get(0).getId();
+
+        service.updatePriorEducation(id, "ana", peId, "FIRST_CYCLE", "ПМФ", "Математика",
+                new BigDecimal("240"), new BigDecimal("9.10"), true, LocalDate.parse("2021-07-01"));
+
+        var corrected = service.priorEducation(id, "ana").get(0);
+        assertThat(corrected.getInstitution()).isEqualTo("ПМФ");
+        assertThat(corrected.getEcts()).isEqualByComparingTo(new BigDecimal("240"));
+        assertThat(corrected.getGpa()).isEqualByComparingTo(new BigDecimal("9.10"));
+        assertThat(corrected.getTaughtInEnglish()).isTrue();
+
+        service.deletePriorEducation(id, "ana", peId);
+        assertThat(service.priorEducation(id, "ana")).isEmpty();
+    }
+
+    @Test
+    void prior_education_is_frozen_once_the_application_leaves_draft() {
+        Long id = service.createDraft("ana", cspId, null).getId();
+        service.addPriorEducation(id, "ana", "FIRST_CYCLE", "ФИНКИ", "СИИС",
+                new BigDecimal("300"), new BigDecimal("9.00"), true, LocalDate.parse("2020-07-01"));
+        Long peId = service.priorEducation(id, "ana").get(0).getId();
+        service.submit(id, "ana");
+
+        // These rows are what U1 and U2 are computed from (Art. 21). After submission they are
+        // the basis of somebody's decision, not the candidate's to revise.
+        assertThatThrownBy(() -> service.updatePriorEducation(id, "ana", peId, "FIRST_CYCLE",
+                "ПМФ", "Математика", new BigDecimal("60"), new BigDecimal("6.00"), false,
+                LocalDate.parse("2021-07-01")))
+                .isInstanceOf(IllegalStateException.class);
+        assertThatThrownBy(() -> service.deletePriorEducation(id, "ana", peId))
+                .isInstanceOf(IllegalStateException.class);
+
+        assertThat(service.priorEducation(id, "ana")).hasSize(1);
+        assertThat(service.priorEducation(id, "ana").get(0).getInstitution()).isEqualTo("ФИНКИ");
+    }
+
+    @Test
+    void a_candidate_cannot_edit_a_prior_study_that_is_not_on_their_application() {
+        Long mine = service.createDraft("ana", cspId, null).getId();
+        service.addPriorEducation(mine, "ana", "FIRST_CYCLE", "ФИНКИ", "СИИС",
+                new BigDecimal("180"), new BigDecimal("8.50"), false, LocalDate.parse("2020-07-01"));
+        Long peId = service.priorEducation(mine, "ana").get(0).getId();
+
+        // Owning the application is not the same as owning the row named in the URL.
+        Long other = service.createDraft("bob", cspId, null).getId();
+        assertThatThrownBy(() -> service.deletePriorEducation(other, "bob", peId))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(service.priorEducation(mine, "ana")).hasSize(1);
+    }
 }

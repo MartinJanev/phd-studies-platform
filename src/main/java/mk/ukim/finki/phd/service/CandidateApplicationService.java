@@ -27,6 +27,22 @@ public interface CandidateApplicationService {
                            boolean taughtInEnglish, LocalDate completedOn);
 
     /**
+     * Change a prior study, while the application is still a draft.
+     *
+     * <p>These rows are what U1 and U2 are computed from (Art. 21), so once the application
+     * has been submitted they are the basis of somebody's decision and stop being the
+     * candidate's to edit. {@code requireDraft} is what enforces that — the database does not
+     * yet, which is filed as TX.12.
+     */
+    void updatePriorEducation(Long applicationId, String username, Long priorEducationId,
+                              String kind, String institution, String programName,
+                              BigDecimal ects, BigDecimal gpa, boolean taughtInEnglish,
+                              LocalDate completedOn);
+
+    /** Remove a prior study, while the application is still a draft. */
+    void deletePriorEducation(Long applicationId, String username, Long priorEducationId);
+
+    /**
      * Submit the application: assigns the шифра/код and submission instant, then moves
      * DRAFT → SUBMITTED through the guarded transition service. The database enforces the
      * window, the document checklist and code immutability.

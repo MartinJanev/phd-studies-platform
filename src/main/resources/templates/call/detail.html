@@ -19,8 +19,11 @@
         </span>
     </p>
 
-    <!-- The lifecycle: one step at a time. V15 refuses anything else. -->
-    <form th:if="${nextStatus}" method="post" th:action="@{/calls/{id}/advance(id=${call.id})}">
+    <!-- The lifecycle: one step at a time, and one way. V15 refuses anything else — including
+         every step backwards, so each of these buttons is irreversible. Confirm before, not
+         apologise after: the messages name what specifically cannot be undone. -->
+    <form th:if="${nextStatus}" method="post" th:action="@{/calls/{id}/advance(id=${call.id})}"
+          th:attr="onsubmit=|return confirm('#{'calls.advanceConfirm.' + ${nextStatus}}')|">
         <input type="hidden" name="toStatus" th:value="${nextStatus}">
         <button class="btn" type="submit" th:text="#{'calls.advanceTo.' + ${nextStatus}}">Advance</button>
         <p class="hint" th:if="${nextStatus == 'PUBLISHED'}" th:text="#{calls.publishHint}">

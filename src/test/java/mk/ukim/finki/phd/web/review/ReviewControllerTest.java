@@ -34,6 +34,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.model;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
@@ -78,7 +79,7 @@ class ReviewControllerTest {
         given(review.applicationDetail(1L)).willReturn(application());
         given(review.priorEducation(1L)).willReturn(List.of());
         given(review.requiredDocuments(1L)).willReturn(List.of(
-                new AdministrativeReviewService.DocumentStatus("CV", true, false)));
+                new AdministrativeReviewService.DocumentStatus("CV", true, false, 9L, "CV.pdf")));
 
         mvc.perform(get("/review/applications/1"))
                 .andExpect(status().isOk())
@@ -178,5 +179,43 @@ class ReviewControllerTest {
         app.setStatus("SUBMITTED");
         app.setSubmittedAt(Instant.parse("2026-04-20T08:00:00Z"));
         return app;
+    }
+
+    @Test
+    @WithMockUser(username = "sluzba", roles = "ADMIN_OFFICE")
+    void an_attached_document_is_a_link_to_the_file() throws Exception {
+        given(currentUser.role()).willReturn(Optional.of(ActorRole.ADMIN_OFFICE));
+        given(review.applicationDetail(1L)).willReturn(application());
+        given(review.priorEducation(1L)).willReturn(List.of());
+        given(review.requiredDocuments(1L)).willReturn(List.of(
+                new AdministrativeReviewService.DocumentStatus("CV", true, true, 9L, "biografija.pdf"),
+                new AdministrativeReviewService.DocumentStatus("DIPLOMA", true, false, null, null)));
+
+        mvc.perform(get("/review/applications/1"))
+                .andExpect(status().isOk())
+                // Art. 25 makes checking them this gate's job, so it must be able to open them
+                .andExpect(content().string(containsString("/review/documents/9")))
+                .andExpect(content().string(containsString("biografija.pdf")))
+                // and passing the case on asks first
+                .andExpect(content().string(containsString("onsubmit")));
+    }
+
+    @Test
+    @WithMockUser(username = "sluzba", roles = "ADMIN_OFFICE")
+    void the_reviewer_can_open_a_document_without_owning_it() throws Exception {
+        // The candidate's own endpoint refuses anyone but the owner, so the gate needs its own.
+        given(review.download(9L)).willReturn(new AdministrativeReviewService.Download(
+                "biografija.pdf", "application/pdf",
+                new java.io.ByteArrayInputStream("hello".getBytes())));
+
+        mvc.perform(get("/review/documents/9"))
+                .andExpect(status().isOk())
+                .andExpect(header().string("Content-Disposition", containsString("biografija.pdf")));
+    }
+
+    @Test
+    void an_anonymous_user_cannot_read_a_candidates_documents() throws Exception {
+        mvc.perform(get("/review/documents/9"))
+                .andExpect(status().is3xxRedirection());
     }
 }

@@ -17,6 +17,35 @@ import mk.ukim.finki.phd.eligibility.HumanDecision;
  */
 public interface EligibilityService {
 
+    /**
+     * Evaluate without recording anything — what the conditions <em>would</em> be for these
+     * inputs. Used by the review screen so a case that has never been saved still shows the
+     * computable conditions (U1–U3) instead of five blank rows.
+     *
+     * <p>Deliberately separate from {@link #evaluateAndRecord}: an evaluation nobody has
+     * saved is not a legal act, must write no audit trail, and must never be mistaken for
+     * the recorded decision.
+     */
+    EligibilityEvaluation preview(Long applicationId,
+                                  EnglishProofStatus externalEnglishProof,
+                                  HumanDecision appropriateness,
+                                  HumanDecision additionalConditions);
+
+    /**
+     * Record the per-condition results <em>without</em> concluding the application.
+     *
+     * <p>Assessing a condition and deciding a candidature are two different acts, and a
+     * reviewer needs to do the first several times before the second. This writes the five
+     * condition rows and deliberately leaves {@code application.eligibility_outcome} unset —
+     * so a half-finished assessment cannot make the application look decided, and cannot
+     * desync the status from the outcome (TASKS.md TX.10).
+     */
+    EligibilityEvaluation recordConditions(Long applicationId,
+                                           EnglishProofStatus externalEnglishProof,
+                                           HumanDecision appropriateness,
+                                           HumanDecision additionalConditions,
+                                           String evaluatedBy);
+
     EligibilityEvaluation evaluateAndRecord(
             Long applicationId,
             EnglishProofStatus externalEnglishProof,

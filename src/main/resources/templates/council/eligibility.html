@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="mk">
+<head th:replace="~{fragments :: head}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container" th:with="c=${eligibilityCase}, app=${eligibilityCase.application},
+                                 csp=${eligibilityCase.application.callStudyProgram}">
+    <p class="backlink"><a th:href="@{/council/queue}" th:text="'← ' + #{council.back}">Back</a></p>
+    <p class="notice" th:if="${noticeKey}" th:text="#{${noticeKey}}"></p>
+    <p class="error"  th:if="${errorKey}"  th:text="#{${errorKey}}"></p>
+
+    <h1 th:text="#{council.eligibility.heading}">Eligibility</h1>
+    <p class="lead">
+        <span th:text="${app.applicationCode}">INF-0001</span>
+        · <span th:text="|${app.candidate.firstName} ${app.candidate.lastName}|">Ана Стојанова</span>
+        · <span th:text="${csp.studyProgram.name}">Информатика</span>
+    </p>
+
+    <!-- ── What the regulation actually computes ──────────────────────────────────────
+         Art. 21 aggregates the SAME prior studies two different ways, and the difference
+         decides admissions: ЕКТС збирно (summed across cycles), просек посебно (every cycle
+         must clear the bar on its own). So the просек shown here is the LOWEST one, never an
+         average — an average would admit candidates the article excludes. -->
+    <h2 th:text="#{council.facts.heading}">What Art. 21 computes</h2>
+    <table>
+        <tr>
+            <th th:text="#{council.facts.ects}">Total ECTS (summed)</th>
+            <td>
+                <strong th:text="${c.totalEcts}">300</strong>
+                <span class="meta" th:text="'/ ' + ${csp.ectsMin}">/ 300</span>
+                <span th:if="${c.totalEcts >= csp.ectsMin}" class="ok" th:text="#{council.facts.meets}">meets</span>
+                <span th:unless="${c.totalEcts >= csp.ectsMin}" class="missing" th:text="#{council.facts.short}">short</span>
+            </td>
+        </tr>
+        <tr>
+            <th th:text="#{council.facts.gpa}">Lowest per-cycle GPA</th>
+            <td>
+                <span th:if="${c.lowestGpa.isPresent()}">
+                    <strong th:text="${c.lowestGpa.get()}">8.20</strong>
+                    <span class="meta" th:text="'/ ' + ${csp.gpaMin}">/ 8.00</span>
+                    <span th:if="${csp.gpaMinException != null}" class="meta"
+                          th:text="'(' + #{council.facts.exceptionFloor} + ' ' + ${csp.gpaMinException} + ')'">(exception 7.50)</span>
+                </span>
+                <span th:unless="${c.lowestGpa.isPresent()}" class="missing"
+                      th:text="#{council.facts.noPriorStudies}">no prior studies recorded</span>
+            </td>
+        </tr>
+        <tr>
+            <th th:text="#{council.facts.english}">English from prior studies</th>
+            <td>
+                <span th:if="${c.englishFromPriorStudies}" class="ok"
+                      th:text="#{council.facts.englishFromDegree}">a prior degree was taught in English</span>
+                <span th:unless="${c.englishFromPriorStudies}" class="meta"
+                      th:text="#{council.facts.englishNeedsProof}">needs a separate certificate</span>
+            </td>
+        </tr>
+    </table>
+
+    <h2 th:text="#{council.priorStudies.heading}">Prior education</h2>
+    <p th:if="${c.priorStudies.isEmpty()}" class="missing" th:text="#{council.facts.noPriorStudies}">None recorded.</p>
+    <table th:unless="${c.priorStudies.isEmpty()}">
+        <thead>
+        <tr>
+            <th th:text="#{council.priorStudies.kind}">Cycle</th>
+            <th th:text="#{council.priorStudies.institution}">Institution</th>
+            <th th:text="#{my.priorEducation.ects}">ECTS</th>
+            <th th:text="#{my.priorEducation.gpa}">GPA</th>
+            <th th:text="#{council.priorStudies.english}">In English</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="p : ${c.priorStudies}">
+            <td th:text="#{'studyKind.' + ${p.kind}}">FIRST_CYCLE</td>
+            <td th:text="${p.institution}">ФИНКИ</td>
+            <td th:text="${p.ects}">180</td>
+            <td th:text="${p.gpa}">8.20</td>
+            <td th:text="${p.taughtInEnglish} ? #{council.yes} : #{council.no}">no</td>
+        </tr>
+        </tbody>
+    </table>
+
+    <h2 th:text="#{council.conditions.heading}">Conditions U1–U5</h2>
+    <!-- Before anything is saved this is a live preview, not a decision: U1–U3 need no human
+         input, so showing them beats five identical "not evaluated" rows. Once the council has
+         saved, the STORED result is shown verbatim and never recomputed — that one is the legal
+         act, and a later edit to the prior education must not silently rewrite it. -->
+    <p th:unless="${c.decisionRecorded}" class="hint" th:text="#{council.conditions.preview}">
+        Preview — nothing has been recorded yet.</p>
+    <table>
+        <tbody>
+        <tr th:each="r : ${c.conditions}">
+            <th th:text="#{'condition.' + ${r.condition()}}">U1</th>
+            <td>
+                <span th:class="${r.outcome().name() == 'NOT_MET'} ? 'missing'
+                              : (${r.outcome().name() == 'PENDING'} ? 'meta' : 'ok')"
+                      th:text="#{'conditionOutcome.' + ${r.outcome()}}">MET</span>
+                <span th:if="${r.reason() != null}" class="meta"
+                      th:text="' — ' + #{'rejectionReason.' + ${r.reason()}}">insufficient ECTS</span>
+            </td>
+        </tr>
+        </tbody>
+    </table>
+
+    <!-- ── The human decisions ────────────────────────────────────────────────────────
+         U1 and U2 fall out of the data above. U3 is part data (a degree taught in English
+         proves it) and part judgement (any other certificate). U4 is a decision the совет
+         must make and nothing can compute — Art. 27(1) has the council form the list "врз
+         основа на условите и критериумите". U5 is whatever else the programme requires
+         (Art. 22).
+
+         PENDING is offered deliberately: it is how the reviewer says "not yet", and it keeps
+         the application at the gate instead of forcing a verdict. -->
+    <!-- ── History, once the gate has closed ────────────────────────────────────────────
+         A decided application is read here, not re-decided. Offering the form again would
+         invite a save that overwrites the recorded per-condition results — the совет's actual
+         legal act under Art. 27(1). Correcting one goes the audited way, through the
+         SYSTEM_ADMIN override that returns it to the gate. -->
+    <div th:unless="${c.open}">
+        <h2 th:text="#{council.history.heading}">Recorded decision</h2>
+        <table>
+            <tr th:if="${app.eligibilityOutcome != null}">
+                <th th:text="#{council.decided.outcome}">Outcome</th>
+                <td>
+                    <span th:class="${app.eligibilityOutcome == 'INELIGIBLE'} ? 'missing' : 'ok'"
+                          th:text="#{'eligibilityOutcome.' + ${app.eligibilityOutcome}}">ELIGIBLE</span>
+                </td>
+            </tr>
+            <tr th:if="${app.eligibilityEvaluatedBy != null}">
+                <th th:text="#{council.history.by}">Decided by</th>
+                <td>
+                    <span th:text="${app.eligibilityEvaluatedBy}">sovet</span>
+                    <span class="meta" th:if="${app.eligibilityEvaluatedAt != null}"
+                          th:text="' · ' + ${#temporals.format(app.eligibilityEvaluatedAt, 'dd.MM.yyyy HH:mm')}">01.09.2026</span>
+                </td>
+            </tr>
+            <tr>
+                <th th:text="#{council.history.status}">Current status</th>
+                <td th:text="#{'status.' + ${app.status}}">ELIGIBLE</td>
+            </tr>
+        </table>
+        <p class="hint" th:text="#{council.history.readOnly}">
+            This decision has been recorded and is shown as it was made.</p>
+    </div>
+
+    <h2 th:if="${c.open}" th:text="#{council.decide.heading}">Decisions</h2>
+    <form th:if="${c.open}" method="post" th:action="@{/council/applications/{id}/decide(id=${app.id})}">
+        <fieldset>
+            <legend th:text="#{council.decide.english}">English (U3)</legend>
+            <label th:each="v : ${T(mk.ukim.finki.phd.eligibility.EnglishProofStatus).values()}">
+                <input type="radio" name="englishProof" th:value="${v}"
+                       th:checked="${v == c.recordedEnglishProof}">
+                <span th:text="#{'englishProof.' + ${v}}">proven</span>
+            </label>
+        </fieldset>
+
+        <fieldset>
+            <legend th:text="#{council.decide.appropriateness}">Appropriateness of prior studies (U4)</legend>
+            <label th:each="v : ${T(mk.ukim.finki.phd.eligibility.HumanDecision).values()}">
+                <input type="radio" name="appropriateness" th:value="${v}"
+                       th:checked="${v == c.recordedAppropriateness}">
+                <span th:text="#{'humanDecision.' + ${v}}">approved</span>
+            </label>
+        </fieldset>
+
+        <fieldset>
+            <legend th:text="#{council.decide.additional}">Additional conditions (U5)</legend>
+            <label th:each="v : ${T(mk.ukim.finki.phd.eligibility.HumanDecision).values()}">
+                <input type="radio" name="additionalConditions" th:value="${v}"
+                       th:checked="${v == c.recordedAdditionalConditions}">
+                <span th:text="#{'humanDecision.' + ${v}}">approved</span>
+            </label>
+        </fieldset>
+
+        <p class="hint" th:text="#{council.decide.hint}">
+            Saving records your assessment and keeps the application here. Concluding it is a
+            separate, deliberate act.</p>
+        <!-- Two buttons because these are two different acts. Recording an assessment is
+             revisitable; concluding the candidature is not. One button doing both meant a
+             candidate who failed U1 was rejected on the first save, with U3/U4 frozen at
+             PENDING and no way ever to complete the record. -->
+        <button class="btn" type="submit"
+                th:formaction="@{/council/applications/{id}/save(id=${app.id})}"
+                th:text="#{council.decide.saveOnly}">Save assessment</button>
+        <button class="btn ok" type="submit"
+                th:formaction="@{/council/applications/{id}/decide(id=${app.id})}"
+                th:attr="onclick=|return confirm('#{council.decide.confirm}')|"
+                th:text="#{council.decide.conclude}">Conclude</button>
+    </form>
+</main>
+</body>
+</html>

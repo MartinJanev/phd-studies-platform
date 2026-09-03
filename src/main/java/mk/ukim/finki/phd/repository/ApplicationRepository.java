@@ -79,4 +79,34 @@ public interface ApplicationRepository extends JpaRepository<Application, Long> 
            ORDER BY a.submittedAt DESC, a.id DESC
            """)
     List<Application> findSubmittedForAdministrativeReview();
+
+    /**
+     * Applications waiting for the academic gate (Art. 21/22; spec Фаза 3). Fetched deeply
+     * enough for the queue screen to render after the transaction closes —
+     * {@code open-in-view=false} makes anything left lazy a white-label error, not a slow page.
+     */
+    @Query("""
+           SELECT a FROM Application a
+           JOIN FETCH a.callStudyProgram csp
+           JOIN FETCH csp.studyProgram
+           JOIN FETCH a.candidate
+           WHERE a.status = 'UNDER_ACADEMIC_REVIEW'
+           ORDER BY a.submittedAt ASC, a.id ASC
+           """)
+    List<Application> findAwaitingAcademicReview();
+
+    /** Candidatures anywhere on a конкурс — deleting one is refused while any exists. */
+    @Query("SELECT count(a) FROM Application a WHERE a.callStudyProgram.call.id = :callId")
+    long countByCallId(Long callId);
+
+    /** Applications the academic gate has already ruled on, most recently decided first. */
+    @Query("""
+           SELECT a FROM Application a
+           JOIN FETCH a.callStudyProgram csp
+           JOIN FETCH csp.studyProgram
+           JOIN FETCH a.candidate
+           WHERE a.eligibilityOutcome IS NOT NULL
+           ORDER BY a.eligibilityEvaluatedAt DESC, a.id DESC
+           """)
+    List<Application> findDecidedAtAcademicGate();
 }

@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="mk">
+<head th:replace="~{fragments :: head}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container">
+    <p class="backlink"><a th:href="@{/council/queue}" th:text="'← ' + #{council.back}">Back</a></p>
+
+    <h1 th:text="#{council.decided.heading}">Already decided</h1>
+    <p class="lead" th:text="#{council.decided.intro}">Applications this gate has ruled on.</p>
+
+    <p th:if="${applications.isEmpty()}" th:text="#{council.decided.empty}">Nothing decided yet.</p>
+
+    <table th:unless="${applications.isEmpty()}">
+        <thead>
+        <tr>
+            <th th:text="#{my.applications.code}">Code</th>
+            <th th:text="#{council.candidate}">Candidate</th>
+            <th th:text="#{my.applications.programme}">Programme</th>
+            <th th:text="#{council.decided.outcome}">Outcome</th>
+            <th th:text="#{admin.actions}">Actions</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="a : ${applications}">
+            <td th:text="${a.applicationCode}">INF-0001</td>
+            <td th:text="|${a.candidate.firstName} ${a.candidate.lastName}|">Ана Стојанова</td>
+            <td th:text="${a.callStudyProgram.studyProgram.name}">Информатика</td>
+            <td>
+                <span th:class="${a.eligibilityOutcome == 'INELIGIBLE'} ? 'missing' : 'ok'"
+                      th:text="#{'eligibilityOutcome.' + ${a.eligibilityOutcome}}">ELIGIBLE</span>
+            </td>
+            <td class="actions">
+                <a class="btn small" th:href="@{/council/applications/{id}(id=${a.id})}"
+                   th:text="#{council.decided.review}">Review</a>
+            </td>
+        </tr>
+        </tbody>
+    </table>
+</main>
+</body>
+</html>
