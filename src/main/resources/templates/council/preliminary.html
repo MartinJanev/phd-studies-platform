@@ -1,0 +1,132 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="mk">
+<head th:replace="~{fragments :: head}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container">
+    <p class="backlink"><a th:href="@{/council/programmes}" th:text="'← ' + #{council.lists.back}">Back</a></p>
+    <p class="notice" th:if="${noticeKey}" th:text="#{${noticeKey}}"></p>
+    <p class="error"  th:if="${errorKey}"  th:text="#{${errorKey}}"></p>
+
+    <h1 th:text="${csp.studyProgram.name}">Информатика</h1>
+    <p class="lead">
+        <span th:text="${csp.call.name}">Конкурс</span>
+        · <span th:text="${csp.call.academicYear}">2030/2031</span>
+        · <span th:text="#{calls.slots} + ': ' + ${view.availableSlots()}">Places: 3</span>
+    </p>
+
+    <!-- ── Not yet formed ───────────────────────────────────────────────────────────── -->
+    <div th:unless="${view.formed()}">
+        <div th:unless="${view.blocking().isEmpty()}" class="error">
+            <p th:text="#{council.lists.error.notReady}">Candidatures are still under review.</p>
+            <ul>
+                <li th:each="e : ${view.blocking()}">
+                    <span th:text="#{'status.' + ${e.key}}">SUBMITTED</span>:
+                    <strong th:text="${e.value}">1</strong>
+                </li>
+            </ul>
+        </div>
+
+        <h2 th:text="#{council.lists.rankHeading}">Ranking</h2>
+        <p class="hint" th:text="#{council.lists.rankHint}">
+            The order is yours (Art. 27(1)). The places decide where the line falls.</p>
+        <p th:if="${csp.call.selectionCriteria != null}" class="hint">
+            <strong th:text="#{calls.selectionCriteria}">Criteria</strong>:
+            <span th:text="${csp.call.selectionCriteria}">Просек и истражувачки интерес.</span>
+        </p>
+
+        <p th:if="${view.toRank().isEmpty()}" th:text="#{council.lists.noneEligible}">Nobody is eligible.</p>
+        <form th:unless="${view.toRank().isEmpty()}" method="post"
+              th:action="@{/council/programmes/{id}/form(id=${csp.id})}"
+              th:attr="onsubmit=|return confirm('#{council.lists.formConfirm}')|">
+            <table>
+                <thead>
+                <tr>
+                    <th th:text="#{council.lists.place}">Place</th>
+                    <th th:text="#{my.applications.code}">Code</th>
+                    <th th:text="#{council.candidate}">Candidate</th>
+                    <th th:text="#{council.facts.ects}">ECTS</th>
+                    <th th:text="#{council.facts.gpa}">Lowest GPA</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="c, i : ${view.toRank()}">
+                    <td>
+                        <input type="number" min="1" required class="num"
+                               th:name="'rank_' + ${c.application().id}" th:value="${i.count}">
+                    </td>
+                    <td th:text="${c.application().applicationCode}">INF-0001</td>
+                    <td th:text="|${c.application().candidate.firstName} ${c.application().candidate.lastName}|">А А</td>
+                    <td th:text="${c.totalEcts()}">300</td>
+                    <td>
+                        <span th:text="${c.lowestGpa()}">8.50</span>
+                        <span th:if="${c.withException()}" class="meta"
+                              th:text="'(' + #{council.lists.byException} + ')'">(exception)</span>
+                    </td>
+                </tr>
+                </tbody>
+            </table>
+            <button class="btn" type="submit" th:text="#{council.lists.form}">Form the lists</button>
+        </form>
+
+        <h3 th:if="${!view.ineligible().isEmpty()}" th:text="#{council.lists.headedForSeparate}">
+            Bound for the separate list</h3>
+        <ul th:if="${!view.ineligible().isEmpty()}">
+            <li th:each="a : ${view.ineligible()}" th:text="${a.applicationCode}">INF-0005</li>
+        </ul>
+    </div>
+
+    <!-- ── Formed ───────────────────────────────────────────────────────────────────── -->
+    <div th:if="${view.formed()}">
+        <!-- Art. 26(3): published by шифра only. These are the council's own screens, where
+             the code↔identity mapping is expressly known to them, but the lists themselves
+             are shown as they will be published. -->
+        <h2 th:text="#{council.lists.admitted}">Admitted</h2>
+        <table>
+            <thead>
+            <tr>
+                <th th:text="#{board.rank}">Rank</th>
+                <th th:text="#{my.applications.code}">Code</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="e : ${view.admittedEntries()}">
+                <td th:text="${e.rank}">1</td>
+                <td th:text="${e.application.applicationCode}">INF-0001</td>
+            </tr>
+            </tbody>
+        </table>
+        <p th:if="${view.admitted().isPresent() and view.admitted().get().published}" class="ok"
+           th:text="#{council.lists.publishedOn} + ' ' + ${#temporals.format(view.admitted().get().publishedAt, 'dd.MM.yyyy HH:mm')}">
+            Published</p>
+        <form th:if="${view.admitted().isPresent() and !view.admitted().get().published}" method="post"
+              th:action="@{/council/programmes/{id}/publish(id=${csp.id})}"
+              th:attr="onsubmit=|return confirm('#{council.lists.publishConfirm}')|">
+            <input type="hidden" name="listType" value="PRELIMINARY_ADMITTED">
+            <button class="btn ok" type="submit" th:text="#{council.lists.publish}">Publish</button>
+        </form>
+
+        <h2 th:text="#{council.lists.separate}">Separate list</h2>
+        <table>
+            <thead>
+            <tr><th th:text="#{my.applications.code}">Code</th></tr>
+            </thead>
+            <tbody>
+            <tr th:each="e : ${view.rejectedEntries()}">
+                <td th:text="${e.application.applicationCode}">INF-0004</td>
+            </tr>
+            </tbody>
+        </table>
+        <p th:if="${view.rejected().isPresent() and view.rejected().get().published}" class="ok"
+           th:text="#{council.lists.publishedOn} + ' ' + ${#temporals.format(view.rejected().get().publishedAt, 'dd.MM.yyyy HH:mm')}">
+            Published</p>
+        <form th:if="${view.rejected().isPresent() and !view.rejected().get().published}" method="post"
+              th:action="@{/council/programmes/{id}/publish(id=${csp.id})}"
+              th:attr="onsubmit=|return confirm('#{council.lists.publishConfirm}')|">
+            <input type="hidden" name="listType" value="PRELIMINARY_REJECTED">
+            <button class="btn ok" type="submit" th:text="#{council.lists.publish}">Publish</button>
+        </form>
+    </div>
+</main>
+</body>
+</html>
