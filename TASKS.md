@@ -83,7 +83,7 @@ mentors. *Everything above depends on it, and it is now built.*
 | **0 — Coordinator setup** | *done* | 5 | 5 | ✅ a конкурс can be built and driven from the UI |
 | **1 — Candidate portal** | *done* | 1 | 1 | ✅ complete — the appeal screen |
 | **2 — Administrative review** | *done* | 4 | 4 | ✅ queue, detail, both transitions, all tested |
-| **3 — Academic review & ranking** | *in progress* | 9 | 5 | 🟡 3a done (queue + eligibility); ranking and lists left |
+| **3 — Academic review & ranking** | *done* | 9 | 9 | ✅ eligibility, ranking and both прелиминарни листи |
 | **4 — Appeals & final list** | *done* | 9 | 9 | ✅ приговори + final-list confirmation/publication are implemented end to end |
 | **5 — Enrollment & contract** | *done* | 10 | 10 | ✅ contract, signatures, enrollment and dossier flow |
 | **X — Cross-cutting** | *unclaimed* | 12 | 0 | 🟡 polish |
@@ -282,16 +282,27 @@ Take `role` from `currentUser.role().orElseThrow()` — **never** hardcode `Acto
 | ☑ | **T3.3** | Repositories for both | S | T3.2 | `repository/` |
 | ☑ | **T3.4** | **Review queue screen** — applications in `UNDER_ACADEMIC_REVIEW` | S | — | `web/council/`, `templates/council/` |
 | ☑ | **T3.5** | **Eligibility screen** — *the heart of it.* Show the computed facts (total ECTS **summed**, the **worst** per-cycle просек, English proven or not) with U1–U3 already decided. Then two radio groups for the human decisions: **U4** соодветност на претходните студии, **U5** additional conditions. On save the overall outcome appears | **L** | T3.4 | `web/council/`, `templates/council/` |
-| ☐ | **T3.6** | `RankingService` + **ranking screen** — eligible candidates for one programme, a rank number per row | M | T3.5 | `service/`, `web/council/` |
-| ☐ | **T3.7** | `AdmissionListService` — build / preview / publish | M | T3.3, T3.6 | `service/`, `service/impl/` |
-| ☐ | **T3.8** | **Preliminary lists screen** — build both lists, preview, then publish. **Publishing is one-way; warn before the button.** Lists show шифра, **never a name** | M | T3.7 | `web/council/`, `templates/council/` |
-| ☐ | **T3.9** | **Tests** — every U1–U5 outcome path, every transition **including the rejection paths**, and the immutability of a published list | M | T3.8 | `src/test/java/` |
+| ☑ | **T3.6** | `RankingService` + **ranking screen** — eligible candidates for one programme, a rank number per row | M | T3.5 | `service/`, `web/council/` |
+| ☑ | **T3.7** | `AdmissionListService` — build / preview / publish | M | T3.3, T3.6 | `service/`, `service/impl/` |
+| ☑ | **T3.8** | **Preliminary lists screen** — build both lists, preview, then publish. **Publishing is one-way; warn before the button.** Lists show шифра, **never a name** | M | T3.7 | `web/council/`, `templates/council/` |
+| ☑ | **T3.9** | **Tests** — every U1–U5 outcome path, every transition **including the rejection paths**, and the immutability of a published list | M | T3.8 | `src/test/java/` |
 
 **⚠️ Notes**
-- **3a is built: T3.4 and T3.5, with T3.1–T3.3 arriving with Slice 4.** `/council/queue` lists
-  everyone at the gate; `/council/applications/{id}` is the eligibility screen. What is left
-  is **3b — T3.6, T3.7, T3.8 and the rest of T3.9**: ranking, `AdmissionListService`, and the
-  preliminary-lists screen.
+- **Slice 3 is complete.** `/council/queue` and `/council/applications/{id}` are the academic
+  gate; `/council/programmes` and `/council/programmes/{id}` rank the eligible and form both
+  прелиминарни листи. T3.1–T3.3 arrived with Slice 4.
+- **Ranking is not computed, and must not be.** Art. 27(1) forms the листа «врз основа на
+  условите и критериумите, утврдени со овој Правилник и со Конкурсот», and those criteria are
+  free text per конкурс (`call.selection_criteria`) — one may weigh a research proposal,
+  another an interview. The screen shows what Art. 21 computed and takes the order from the
+  совет. A ranking must be a complete 1..n: a gap or a tie is refused rather than guessed,
+  because guessing decides which candidate the совет meant to leave out.
+- **Art. 26(2)'s посебна листа holds two different kinds of candidate**: those who failed the
+  условите (INELIGIBLE, unchanged) and those who met them but ranked below the places
+  (PRELIMINARY_REJECTED). The article says «условите **и** критериумите», which is why.
+- **V21 does for the прелиминарни листи what V19 does for the конечна**: refuses to form them
+  while any candidature is still at a gate. Its blocking set is smaller — ELIGIBLE and RANKED
+  are what this list consumes.
 - **The screen offers `PENDING`, and that is the point.** A condition nobody has answered is
   not a rejection: saving with U4 pending records the work and leaves the application at the
   gate. Only a conclusive evaluation transitions it. `AcademicReviewServiceTest` covers all

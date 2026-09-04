@@ -109,4 +109,19 @@ public interface ApplicationRepository extends JpaRepository<Application, Long> 
            ORDER BY a.eligibilityEvaluatedAt DESC, a.id DESC
            """)
     List<Application> findDecidedAtAcademicGate();
+
+    /**
+     * By programme and status, fetched deeply enough to render. The plain
+     * findByCallStudyProgramIdAndStatus leaves the candidate lazy, which is fine for counting
+     * and fatal for a screen — open-in-view is off.
+     */
+    @Query("""
+           SELECT a FROM Application a
+           JOIN FETCH a.callStudyProgram csp
+           JOIN FETCH csp.studyProgram
+           JOIN FETCH a.candidate
+           WHERE a.callStudyProgram.id = :callStudyProgramId AND a.status = :status
+           ORDER BY a.applicationCode
+           """)
+    List<Application> findByCallStudyProgramIdAndStatusForDisplay(Long callStudyProgramId, String status);
 }

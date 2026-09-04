@@ -7,6 +7,8 @@ import mk.ukim.finki.phd.eligibility.EligibilityEvaluation;
 import mk.ukim.finki.phd.eligibility.EnglishProofStatus;
 import mk.ukim.finki.phd.eligibility.HumanDecision;
 import mk.ukim.finki.phd.eligibility.RejectionReason;
+import mk.ukim.finki.phd.model.AdmissionList;
+import mk.ukim.finki.phd.model.AdmissionListEntry;
 import mk.ukim.finki.phd.model.Application;
 import mk.ukim.finki.phd.model.Call;
 import mk.ukim.finki.phd.model.CallStudyProgram;
@@ -14,6 +16,7 @@ import mk.ukim.finki.phd.model.Candidate;
 import mk.ukim.finki.phd.model.PriorEducation;
 import mk.ukim.finki.phd.model.StudyProgram;
 import mk.ukim.finki.phd.service.AcademicReviewService;
+import mk.ukim.finki.phd.service.AdmissionListService;
 import mk.ukim.finki.phd.service.CurrentUser;
 import mk.ukim.finki.phd.workflow.ActorRole;
 import org.junit.jupiter.api.Test;
@@ -28,6 +31,7 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.hamcrest.Matchers.containsString;
@@ -35,6 +39,7 @@ import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.willThrow;
 import static org.mockito.BDDMockito.then;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -53,6 +58,8 @@ class CouncilControllerTest {
     @Autowired MockMvc mvc;
 
     @MockBean AcademicReviewService academicReview;
+    @MockBean mk.ukim.finki.phd.service.AdmissionListService admissionLists;
+    @MockBean mk.ukim.finki.phd.service.CallService calls;
     @MockBean CurrentUser currentUser;
 
     @Test
@@ -215,6 +222,61 @@ class CouncilControllerTest {
         mvc.perform(get("/council/queue")).andExpect(status().isForbidden());
     }
 
+    @Test
+    @WithMockUser(username = "sovet", roles = "SP_COUNCIL")
+    void the_ranking_screen_shows_the_places_the_criteria_and_a_place_box_per_candidate() throws Exception {
+        Application a = application();
+        given(calls.callStudyProgram(1L)).willReturn(a.getCallStudyProgram());
+        given(admissionLists.preliminary(1L)).willReturn(new AdmissionListService.PreliminaryView(
+                Optional.empty(), Optional.empty(), List.of(), List.of(),
+                List.of(new AdmissionListService.Candidate(a, new java.math.BigDecimal("300"),
+                        new java.math.BigDecimal("8.50"), false)),
+                List.of(), 3, Map.of()));
+
+        mvc.perform(get("/council/programmes/1"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("council/preliminary"))
+                // the совет ranks; the number of places is stated, not hidden
+                .andExpect(content().string(containsString("rank_1")))
+                .andExpect(content().string(containsString("INF-0001")))
+                .andExpect(content().string(containsString("Просек и релевантност")));
+    }
+
+    @Test
+    @WithMockUser(username = "sovet", roles = "SP_COUNCIL")
+    void a_ranking_that_is_not_a_complete_order_is_reported_not_guessed_at() throws Exception {
+        given(currentUser.role()).willReturn(Optional.of(ActorRole.SP_COUNCIL));
+        given(currentUser.requireUsername()).willReturn("sovet");
+        willThrow(new IllegalArgumentException("gap"))
+                .given(admissionLists).buildPreliminaryLists(eq(1L), any(), any(), any());
+
+        mvc.perform(post("/council/programmes/1/form").with(csrf())
+                        .param("rank_1", "1").param("rank_2", "1"))
+                .andExpect(flash().attribute("errorKey", "council.lists.error.ranking"));
+    }
+
+    @Test
+    @WithMockUser(username = "sovet", roles = "SP_COUNCIL")
+    void the_formed_lists_are_shown_by_code_and_never_by_name() throws Exception {
+        Application a = application();
+        AdmissionList admitted = new AdmissionList();
+        admitted.setId(1L);
+        admitted.setListType("PRELIMINARY_ADMITTED");
+        AdmissionListEntry entry = new AdmissionListEntry();
+        entry.setApplication(a);
+        entry.setRank(1);
+        given(calls.callStudyProgram(1L)).willReturn(a.getCallStudyProgram());
+        given(admissionLists.preliminary(1L)).willReturn(new AdmissionListService.PreliminaryView(
+                Optional.of(admitted), Optional.empty(), List.of(entry), List.of(),
+                List.of(), List.of(), 3, Map.of()));
+
+        mvc.perform(get("/council/programmes/1"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("INF-0001")))
+                // Art. 26(3): the листа is шифра and rank, never the candidate's name
+                .andExpect(content().string(not(containsString("Ана Стојанова"))));
+    }
+
     // ---- fixtures ----------------------------------------------------------
 
     private Application application() {
@@ -236,6 +298,7 @@ class CouncilControllerTest {
         csp.setEctsMinIntegrated(new BigDecimal("360"));
         csp.setGpaMin(new BigDecimal("8.00"));
         csp.setEnglishLevelMin("B2");
+        call.setSelectionCriteria("Просек и релевантност на истражувачкиот интерес.");
 
         Candidate candidate = new Candidate();
         candidate.setId(1L);
