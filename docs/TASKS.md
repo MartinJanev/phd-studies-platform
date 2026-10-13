@@ -445,7 +445,7 @@ Take `role` from `currentUser.role().orElseThrow()` — **never** hardcode `Acto
 > column of the existing FINKI student screen, from the mentor's end.
 >
 > **Receives:** `FINAL_ACCEPTED`. **Hands on:** a signed subject list per semester.
-> **Source:** the КНИ accreditation elaborate (`docs/kni_doktorski_elaborat.pdf`), pages 17–24 —
+> **Source:** the КНИ accreditation elaborate (`docs/sources/kni_doktorski_elaborat.pdf`), pages 17–24 —
 > **not the Правилник**. The elaborate defines the catalogue; cite its table, not an article.
 
 | ☐ | # | Task | Size | Blocked by | Files |
@@ -567,7 +567,7 @@ Take `role` from `currentUser.role().orElseThrow()` — **never** hardcode `Acto
 
 ## Appendix — coverage against the professor's specification
 
-Checked line by line against `docs/professor-spec.pdf`. This is the "did we meet the spec"
+Checked line by line against `docs/sources/professor-spec.pdf`. This is the "did we meet the spec"
 audit, as distinct from "what do I build next" above. Legend: ✅ done · 🟡 partial · ❌ not started.
 
 ### Актери

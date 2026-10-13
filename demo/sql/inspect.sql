@@ -1,6 +1,6 @@
 -- inspect.sql — dump the whole demo state in one go.
 --
---   docker exec -i phd-db psql -U phd -d phd < demo/inspect.sql
+--   docker exec -i phd-db psql -U phd -d phd < demo/sql/inspect.sql
 --
 -- Read-only. Run it any time you want to know where things stand — before the demo, or
 -- mid-demo if you have lost track of who is at which stage.

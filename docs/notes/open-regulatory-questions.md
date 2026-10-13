@@ -1,7 +1,7 @@
 # Open regulatory questions
 
-Ambiguities found while reading `docs/regulations.pdf` (Правилник, Универзитетски
-гласник бр. 530, 31.12.2020) against `docs/professor-spec.pdf`. CLAUDE.md says to ask
+Ambiguities found while reading `docs/sources/regulations.pdf` (Правилник, Универзитетски
+гласник бр. 530, 31.12.2020) against `docs/sources/professor-spec.pdf`. CLAUDE.md says to ask
 rather than invent, so each is recorded here with the reading currently encoded in the
 schema, and what breaks if that reading is wrong.
 

@@ -23,16 +23,16 @@ because state goes stale and decisions don't. It is therefore **not enough on it
 **At the start of a session, actually read these two.** They are what turn "I know the
 conventions" into "I understand this project":
 
-1. **`TASKS.md`** — **the single source of project state.** What is built, what is not, and
+1. **`docs/TASKS.md`** — **the single source of project state.** What is built, what is not, and
    every remaining task grouped into the five vertical slices, with sizes, blockers and
    done-when. It ends with a line-by-line coverage audit against the professor's spec. This
    is the most useful single file in the repo for planning work, and the file to update
    when you finish something.
-2. **`STEP-BY-STEP.md`** — the commands, clone to running app, the demo accounts, the build
+2. **`docs/STEP-BY-STEP.md`** — the commands, clone to running app, the demo accounts, the build
    pattern with real code for each of the six files a slice touches, and the troubleshooting
    list.
 
-**And before you model anything, read the section of `docs/` that governs it** — the
+**And before you model anything, read the section of `docs/sources/` that governs it** — the
 Правилник and the professor's specification, not our notes about them. See
 [Source documents](#source-documents) for the extraction command. Every derived
 description in this repo — including `TASKS.md`'s coverage audit and the article citations
@@ -279,9 +279,11 @@ exist to proceed, mark it as an assumption, and say so in the PR.
 
 ## Source documents
 
-- `docs/regulations.pdf` — the Правилник (~26 pages), and `docs/professor-spec.pdf` — the
+- `docs/sources/regulations.pdf` — the Правилник (~26 pages), and `docs/sources/professor-spec.pdf` — the
   specification with use-case diagrams. **These are the source of truth.** When code and
   these documents disagree, the documents win. Do not modify either file.
+  `docs/sources/kni_doktorski_elaborat.pdf` is the КНИ accreditation elaborate, the source
+  of the V22/V23 course catalogue.
 - When implementing a rule, cite the article/section it comes from in a comment.
 
 **They are scanned two-column PDFs, so read them as text.** `poppler` provides the tool
@@ -289,8 +291,8 @@ exist to proceed, mark it as an assumption, and say so in the PR.
 columns readable:
 
 ```sh
-pdftotext -layout docs/regulations.pdf /tmp/reg.txt      # Art. 20 is around line 430
-pdftotext -layout docs/professor-spec.pdf /tmp/spec.txt  # "Управување со конкурс" ~line 66
+pdftotext -layout docs/sources/regulations.pdf /tmp/reg.txt      # Art. 20 is around line 430
+pdftotext -layout docs/sources/professor-spec.pdf /tmp/spec.txt  # "Управување со конкурс" ~line 66
 grep -n "Член 2[0-9]" /tmp/reg.txt                       # find an article
 ```
 
@@ -633,7 +635,7 @@ docker run -d --name phd-db \
 Then http://localhost:8080. Demo accounts are all password `lozinka`: `ana` (candidate),
 `sluzba`, `koordinator`, `sovet`, `strucen`, `mentor`, and `admin` (switches into any
 role). `?lang=en` / `?lang=mk` switches language; Macedonian is the default.
-**`STEP-BY-STEP.md` has the full walkthrough** — prefer sending people there over
+**`docs/STEP-BY-STEP.md` has the full walkthrough** — prefer sending people there over
 re-deriving it.
 
 **Docker / Testcontainers gotcha (already handled, but know it exists):** Docker Engine 29
@@ -661,11 +663,11 @@ migrate goal, and nothing here touches FINKI's `finki-services-db` — we own ou
 
 ## How to work in this repo
 
-**Before starting:** check `TASKS.md` for whether the thing already exists, and
-`STEP-BY-STEP.md` §10 for the pattern to copy. The app is built and runs —
+**Before starting:** check `docs/TASKS.md` for whether the thing already exists, and
+`docs/STEP-BY-STEP.md` §10 for the pattern to copy. The app is built and runs —
 this is not greenfield.
 
-- Read `docs/` before proposing domain changes. Ask when the regulation is
+- Read `docs/sources/` before proposing domain changes. Ask when the regulation is
   ambiguous rather than inventing a rule — most ambiguities are real and need the
   professor's answer. See the deliberate-ambiguities section above before "fixing"
   anything that looks redundant.
@@ -674,8 +676,8 @@ this is not greenfield.
 - Write tests for every eligibility rule and every state transition, including the
   rejection paths — those are what get audited.
 - Never weaken an invariant above to make a test pass.
-- Do not modify anything under `reference/` or `docs/`. (`docs/notes/` **is** editable and
-  should be kept current — the restriction is on the two source PDFs.)
+- Do not modify anything under `reference/` or `docs/sources/`. (The rest of `docs/` **is**
+  editable and should be kept current — the restriction is on the source PDFs.)
 
 **The four rules that are violated most often, in order:**
 

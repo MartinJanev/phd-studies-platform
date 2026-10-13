@@ -176,7 +176,7 @@
   <div class="meta">
     <span><b>App</b> localhost:8090</span>
     <span><b>Passwords</b> lozinka</span>
-    <span><b>Reset</b> demo/demo-reset.sql</span>
+    <span><b>Reset</b> demo/sql/demo-reset.sql</span>
     <span><b>Tests</b> 233 green</span>
   </div>
 </header>
@@ -193,7 +193,7 @@ export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
   -Dspring-boot.run.arguments="--server.port=8090 --spring.datasource.url=jdbc:postgresql://localhost:5544/phd"</pre>
     <p><b>2 — Stage the data.</b> Run this again any time the demo goes sideways; it is safe to
        repeat and takes about a second.</p>
-<pre>docker exec -i phd-db psql -U phd -d phd &lt; demo/demo-reset.sql</pre>
+<pre>docker exec -i phd-db psql -U phd -d phd &lt; demo/sql/demo-reset.sql</pre>
     <p><b>3 — Open three browser windows</b>, logged in as <code>ana</code>, <code>sluzba</code> and
        <code>sovet</code>. Switching account mid-demo is the one thing that reliably eats time.
        Keep a fourth terminal open for the closing section.</p>
@@ -493,9 +493,9 @@ export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
 </section>
 
 <footer>
-  <p>Докторски студии · ФИНКИ, УКИМ — demo runbook. Reset script: <code>demo/demo-reset.sql</code>.
+  <p>Докторски студии · ФИНКИ, УКИМ — demo runbook. Reset script: <code>demo/sql/demo-reset.sql</code>.
      Open questions: <code>docs/notes/open-regulatory-questions.md</code>. Backlog:
-     <code>TASKS.md</code>.</p>
+     <code>docs/TASKS.md</code>.</p>
 </footer>
 
 </div>

@@ -45,7 +45,7 @@
  DUMP THE WHOLE DEMO STATE
 --------------------------------------------------------------------------------
 
-      docker exec -i phd-db psql -U phd -d phd < demo/inspect.sql
+      docker exec -i phd-db psql -U phd -d phd < demo/sql/inspect.sql
 
  Read-only. Shows конкурси, programmes, logins, mentors, candidatures, prior
  education, lists, appeals, enrollment and the last 15 audit rows.
@@ -118,7 +118,7 @@
    "Accredited" means a row in call_study_program_mentor: this mentor, on this
    programme of this конкурс, with N places. Art. 20(3) requires the конкурс to be
    tied to such a list, and V15 REFUSES to publish a конкурс whose programmes have
-   none — which is why demo/new-call.sql attaches one automatically.
+   none — which is why demo/sql/new-call.sql attaches one automatically.
 
    She logs in as  mentor  and grants her own Art. 31 consent.
 
@@ -182,4 +182,4 @@
      COMMIT;
 
  And the reset script is always the safe way back:
-     docker exec -i phd-db psql -U phd -d phd < demo/demo-reset.sql
+     docker exec -i phd-db psql -U phd -d phd < demo/sql/demo-reset.sql

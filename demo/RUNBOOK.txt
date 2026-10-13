@@ -1,5 +1,5 @@
 ================================================================================
- DEMO — STEP BY STEP
+ DEMO — RUNBOOK
  Docs: BRIEFING.txt explains why each step is there. Read that once beforehand.
 ================================================================================
 
@@ -22,7 +22,7 @@
           -Dspring-boot.run.arguments="--server.port=8090 --spring.datasource.url=jdbc:postgresql://localhost:5544/phd"
 
  [ ] 3. Stage the data  (safe to re-run ANY time, takes ~1 second)
-        docker exec -i phd-db psql -U phd -d phd < demo/demo-reset.sql
+        docker exec -i phd-db psql -U phd -d phd < demo/sql/demo-reset.sql
 
  [ ] 4. Open 3 browser windows, logged in as:  ana | sluzba | sovet
         (switching accounts mid-demo is what eats time)
@@ -30,7 +30,7 @@
  [ ] 5. Keep one terminal free for the closing section.
 
  OPTIONAL — need a fresh конкурс to publish live?
-        docker exec -i phd-db psql -U phd -d phd -v year="'2028/2029'" -v start=2028 < demo/new-call.sql
+        docker exec -i phd-db psql -U phd -d phd -v year="'2028/2029'" -v start=2028 < demo/sql/new-call.sql
         Creates it as DRAFT with programmes, documents and mentors already attached,
         so you can just press Објави. Without the mentors it cannot be published at all.
 
@@ -233,7 +233,7 @@
 ================================================================================
 
  - Re-run the reset. Do not debug live.
-       docker exec -i phd-db psql -U phd -d phd < demo/demo-reset.sql
+       docker exec -i phd-db psql -U phd -d phd < demo/sql/demo-reset.sql
 
  - Page looks stale after a change?  Hard refresh: Cmd+Shift+R
 

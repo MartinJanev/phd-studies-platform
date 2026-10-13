@@ -9,8 +9,8 @@ Spring Boot 3.3 · Java 17 · PostgreSQL 17 · Thymeleaf · Flyway
 
 | If you want to… | Read |
 |---|---|
-| **Get it running and ship your first slice** | [`STEP-BY-STEP.md`](STEP-BY-STEP.md) ← start here |
-| Pick up a task — what's left, by slice | [`TASKS.md`](TASKS.md) |
+| **Get it running and ship your first slice** | [`docs/STEP-BY-STEP.md`](docs/STEP-BY-STEP.md) ← start here |
+| Pick up a task — what's left, by slice | [`docs/TASKS.md`](docs/TASKS.md) |
 | Find which file holds what | [`docs/notes/onboarding.md`](docs/notes/onboarding.md) |
 | Know the conventions and decisions | [`CLAUDE.md`](CLAUDE.md) |
 
@@ -22,7 +22,7 @@ has the conventions, decisions and glossary.
 - **Java 17** (the build refuses anything else)
 - **Docker** — the tests boot a real PostgreSQL 17 via Testcontainers
 - **poppler** (`brew install poppler` / `apt install poppler-utils`) — only if you need to
-  read the PDFs in `docs/`; they're the legal source of truth and are scanned text.
+  read the PDFs in `docs/sources/`; they're the legal source of truth and are scanned text.
 
 ## Run it
 
@@ -81,19 +81,24 @@ Language switches with `?lang=en` / `?lang=mk` (Macedonian is the default).
 src/main/java/mk/ukim/finki/phd/
     eligibility/   pure U1–U5 rules — no Spring, no database
     workflow/      status machine vocabulary + the transition exception
+    subjects/      pure subject-selection rules for the mentor's signing
     model/         JPA entities
     repository/    Spring Data repositories
     service/       operations (+ impl/)
     web/           controllers, one package per area
     config/        security, i18n, dev seed data
 src/main/resources/
-    db/migration/  Flyway — V1..V14, each citing the regulation article it enforces
+    db/migration/  Flyway — V1..V25, each citing the regulation article it enforces
     templates/     Thymeleaf
     messages*.properties   i18n (mk default, en)
 docs/
-    regulations.pdf, professor-spec.pdf    the source of truth (Macedonian)
+    TASKS.md       project state: what is built, what is left, by slice
+    STEP-BY-STEP.md    clone to running app, the build pattern, troubleshooting
+    sources/       regulations.pdf, professor-spec.pdf, kni_doktorski_elaborat.pdf
+                   — the source of truth (Macedonian)
     notes/         onboarding index, status machine, open regulatory questions
     notes/background/    settled reasoning, kept for the "why"
+demo/              the course-demo briefing, runbook and SQL (see demo/README.md)
 ```
 
 ## The two rules that matter most

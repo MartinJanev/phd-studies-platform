@@ -1,10 +1,10 @@
 -- new-call.sql — create a конкурс that is ready to publish, in one command.
 --
---   docker exec -i phd-db psql -U phd -d phd -v year="'2028/2029'" -v start=2028 < demo/new-call.sql
+--   docker exec -i phd-db psql -U phd -d phd -v year="'2028/2029'" -v start=2028 < demo/sql/new-call.sql
 --
 -- Defaults to 2029/2030 if you pass nothing:
 --
---   docker exec -i phd-db psql -U phd -d phd < demo/new-call.sql
+--   docker exec -i phd-db psql -U phd -d phd < demo/sql/new-call.sql
 --
 -- It creates the конкурс as a DRAFT with both study programmes, their required documents and
 -- an accredited mentor on each — which is the whole point. V15 refuses to publish a конкурс

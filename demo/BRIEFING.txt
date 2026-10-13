@@ -1,6 +1,6 @@
 ================================================================================
  BRIEFING — read this once, the night before
- Then follow STEP-BY-STEP.txt on the day.
+ Then follow RUNBOOK.txt on the day.
 ================================================================================
 
 This explains WHY the demo is shaped the way it is, so that if anything goes off
