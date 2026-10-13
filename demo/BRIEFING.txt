@@ -1,0 +1,222 @@
+================================================================================
+ BRIEFING — read this once, the night before
+ Then follow STEP-BY-STEP.txt on the day.
+================================================================================
+
+This explains WHY the demo is shaped the way it is, so that if anything goes off
+script you can improvise instead of freezing. You do not need to memorise it. If you
+only remember one thing, remember THE ONE IDEA below.
+
+
+--------------------------------------------------------------------------------
+ THE ONE IDEA
+--------------------------------------------------------------------------------
+
+Most student projects put the rules in the application code: an if-statement checks
+the GPA, a validator checks the deadline. If the code has a bug, or someone connects
+to the database with psql, the rule is gone.
+
+This project puts the rules in the DATABASE — as CHECK constraints, foreign keys and
+triggers. The Java application is a convenient way to drive them, not the thing that
+enforces them.
+
+That single claim is what the whole demo is evidence for. Every refusal you show is
+another piece of that evidence, which is why the demo FINISHES in a terminal with the
+application switched off. If you get flustered at any point, come back to this
+sentence:
+
+    "The rules are in the database. The application cannot break them."
+
+This matters especially because it is a databases course. The graded artefact is the
+schema. The app exists to make the schema legible.
+
+
+--------------------------------------------------------------------------------
+ WHAT THE SYSTEM ACTUALLY IS
+--------------------------------------------------------------------------------
+
+Admission to third-cycle (doctoral) studies at ФИНКИ, УКИМ — the process defined by
+the Правилник за докторски студии. Roughly:
+
+  1. A конкурс is opened      (Art. 20)   — deadlines, places, criteria, mentors
+  2. Candidates apply         (Art. 25)   — with documents
+  3. The служба checks papers (Art. 25)   — administrative gate
+  4. The совет checks условите(Art. 21-22) — U1..U5, the academic gate
+  5. Two lists are published  (Art. 26-27) — admitted, and a separate list
+  6. Appeals                  (Art. 28)   — once, and final
+  7. The Стручен совет sets the конечна листа  (Art. 29)
+  8. Enrollment + договор     (Art. 31-32) — three signatures, a матичен број
+
+The demo walks that in order. That is the only structure you need to hold in your
+head: it is the legal process, not an invented flow.
+
+
+--------------------------------------------------------------------------------
+ WHY EACH STEP IS IN THE DEMO
+--------------------------------------------------------------------------------
+
+STEP 01 — THE КОНКУРС
+  Purpose: establish that legal numbers are DATA, not code.
+  The конкурс carries the deadlines, the places, the GPA minimum, the ECTS minimum,
+  and whether the Article 21 exception is granted. Change the конкурс, change the
+  behaviour — no recompile.
+  The greyed-out dates in the picker are the visible face of a CHECK constraint that
+  has been in the schema since the first migration.
+
+STEP 02 — THE CANDIDATE
+  Purpose: show the candidate's side, and the first refusal.
+  Submitting without the mandatory documents is refused by a trigger, not by the form.
+  Article 25 lets each конкурс name its own required documents, so this is
+  configuration too.
+
+STEP 03 — THE ADMINISTRATIVE GATE
+  Purpose: show that this gate can do its actual job.
+  Article 25 makes the служба responsible for verifying the documentation. For a long
+  time this screen showed a checklist saying "приложен" with no way to open anything —
+  it was asking someone to certify files they could not read. Now the documents open.
+  Mention this if it comes up: the candidate's own download endpoint refuses anyone who
+  is not the owner, so the reviewer needed a separate, role-gated one.
+
+STEP 04 — THE CENTREPIECE. Understand this one properly.
+  Article 21 sets two thresholds over the SAME prior studies, and aggregates them
+  DIFFERENTLY:
+
+     ЕКТС    "збирно"   -> summed across the first and second cycle
+     просек  "посебно"  -> EVERY cycle must clear the bar on its own
+
+  So the просек that decides the outcome is the LOWEST one, never an average.
+
+  Вера has 7.90 in the first cycle and 9.10 in the second. Their average is 8.50,
+  which sails past a naive "gpa >= 8.00" check. Article 21 takes 7.90 and rejects.
+
+  A system that averaged would admit people the regulation excludes. That is a
+  legally wrong admission decision, not a cosmetic bug.
+
+  Then the second half: Вера is on Информатика, which grants Article 21's exception
+  at 7.50, so she comes out ELIGIBLE WITH EXCEPTION. Горан has IDENTICAL studies but
+  applied to Компјутерски науки, which does not grant it — so he is rejected.
+
+  Same numbers. Opposite outcome. One nullable column on the study programme.
+  That is the clearest possible demonstration that the thresholds are configuration.
+
+  If they ask "what if the criteria change?": nothing in the code changes.
+
+STEP 05 — RANKING AND THE LISTS
+  Purpose: show the boundary between what the system decides and what people decide.
+
+  Article 27(1) forms the preliminary list "врз основа на условите и критериумите" —
+  the criteria set by the Правилник AND by the конкурс. The конкурс's criteria are
+  free text: one might weigh a research proposal, another an interview. So there is
+  NO formula to write, and inventing a scoring algorithm would be inventing law.
+
+  The system therefore does two things and refuses to do a third:
+    - it computes what Article 21 computes and shows it
+    - it takes the ORDER from the совет
+    - it refuses an incomplete ranking (a gap or a tie), because guessing would mean
+      deciding which candidate the совет meant to leave out
+
+  Then Art. 20(5)'s number of places decides where the line falls through that order.
+
+  The second list is the subtle bit. Article 26(2) publishes a посебна листа for
+  candidates failing "условите И критериумите" — conditions AND criteria. So it holds
+  BOTH the ineligible AND those who met the conditions but ranked below the places.
+  Reading it as "the ineligible list" would leave unplaced candidates on no list at
+  all — and Article 28 gives a right of appeal against a list, so they would have
+  nothing to appeal.
+
+  Anonymisation: Article 26(3) says published lists show a шифра/код known only to the
+  candidate and the совет. The published view exposes code and rank and nothing else.
+
+STEP 06 — ПРИГОВОР
+  Purpose: show an irreversible legal act.
+  Article 28: one appeal per candidature, decided once, and the decision is final.
+  The system enforces all three. The filing deadline is a trigger too — a late
+  приговор is refused by the database.
+
+STEP 07 — ENROLLMENT
+  Purpose: close the loop, and show a counting guard.
+  Article 32(2) wants three signatures: раководител, декан, студент. Enrollment with
+  fewer is refused by a trigger that counts them at the moment of the transition.
+  A student ends up with a матичен број and a досие.
+
+THE CLOSE — IN A TERMINAL
+  Purpose: remove the application from the argument entirely.
+  Everything you showed in the browser could, in principle, have been the app being
+  polite. These three commands prove it is not. Do not skip this section — for a
+  databases course it is the most important 4 minutes of the demo.
+
+
+--------------------------------------------------------------------------------
+ QUESTIONS YOU MIGHT GET, AND HONEST ANSWERS
+--------------------------------------------------------------------------------
+
+Q: "Why is the same academic check available to two different roles?"
+A: Because the specification says both. It gives соодветност/просек/критериуми to the
+   КООРДИНАТОР in one section and академска проверка to the СОВЕТ in another. Rather
+   than guess, both are permitted, and every transition records which role actually
+   acted — so the data will settle it. Removing one later costs one migration.
+
+Q: "What happens if a candidate edits their diploma after being assessed?"
+A: They cannot. Prior education is editable only while the application is a draft.
+   Afterwards those rows are the basis of somebody's decision.
+   (Honest caveat, if pressed: that rule is currently enforced in the service layer,
+   not by a trigger. It is written up as TX.12 with the exact migration to write.)
+
+Q: "Can an administrator override things?"
+A: Yes, and it is deliberate and audited. SYSTEM_ADMIN can perform any status
+   transition, but that is god mode over TRANSITIONS ONLY — mentor capacity, document
+   completeness, published-list immutability and every CHECK still apply to it,
+   because those encode the Правилник itself.
+
+Q: "What is not finished?"
+A: All five slices are built. What remains is a cross-cutting list of twelve items,
+   and four of them are the same defect: a guard that checks a condition at the moment
+   of writing and never re-checks it, so a status can drift apart from a record written
+   beside it. Answering three open regulatory questions collapses those four into
+   roughly one migration.
+
+Q: "How do you know the constraints actually fire?"
+A: 233 tests, and the ones that matter run against a real PostgreSQL in Docker rather
+   than an in-memory database, because the point is to test PostgreSQL's behaviour.
+   Several tests assert the trigger's own error message, not merely that something
+   threw — a test that passes when the trigger is deleted is not a test.
+
+Q: "Why Java/Spring rather than X?"
+A: It mirrors the existing FINKI systems for the other study cycles, so the
+   conventions and the shared domain model carry over. The database is ours alone.
+
+
+--------------------------------------------------------------------------------
+ THINGS TO SAY IF YOU HAVE SPARE TIME
+--------------------------------------------------------------------------------
+
+- The audit trail: every status change records actor, timestamp and, for a rejection,
+  a machine-readable reason code — not free text. Article 23 makes these legal acts,
+  so a decision has to be reconstructable years later.
+
+- The seven open regulatory questions. These are places where the Правилник genuinely
+  does not say, so rather than guessing silently, each one is encoded as the cheapest
+  reversible reading and written up with what breaks if it is wrong. Two of them were
+  found by USING the system, not by reading:
+     * an enrollment was reversed and the студентско досие survived it, leaving a
+       матичен број attached to a student who is not enrolled
+     * a конкурс was archived by mistake and there was no way back at all
+  Saying "I found this by using it" is stronger than any feature.
+
+- The one design decision worth volunteering: the transition guard is in the database
+  and cannot be bypassed. The reference system this project follows has a guard in
+  Java that one sibling method skips entirely — a public method that changes status
+  with a client-supplied value and none of the checks. That is exactly why this one
+  lives in the schema.
+
+
+--------------------------------------------------------------------------------
+ IF IT ALL GOES WRONG
+--------------------------------------------------------------------------------
+
+Re-run the reset and carry on. It takes a second and cannot make things worse.
+
+And if a screen refuses something you did not expect — READ THE MESSAGE ALOUD. It is
+almost certainly a guard doing its job, which is the entire thesis of the project.
+"That is the system refusing me, and it is right to" is a better moment than a demo
+where nothing ever says no.

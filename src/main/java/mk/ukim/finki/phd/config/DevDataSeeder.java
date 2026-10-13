@@ -1,13 +1,16 @@
 package mk.ukim.finki.phd.config;
 
 import mk.ukim.finki.phd.model.AppUser;
+import mk.ukim.finki.phd.model.Application;
 import mk.ukim.finki.phd.model.Call;
 import mk.ukim.finki.phd.model.CallStudyProgram;
 import mk.ukim.finki.phd.model.CallStudyProgramRequiredDocument;
 import mk.ukim.finki.phd.model.Candidate;
 import mk.ukim.finki.phd.model.Mentor;
+import mk.ukim.finki.phd.model.Professor;
 import mk.ukim.finki.phd.model.StudyProgram;
 import mk.ukim.finki.phd.repository.AppUserRepository;
+import mk.ukim.finki.phd.repository.ApplicationRepository;
 import mk.ukim.finki.phd.repository.CallRepository;
 import mk.ukim.finki.phd.repository.CallStudyProgramRepository;
 import mk.ukim.finki.phd.repository.CandidateRepository;
@@ -47,13 +50,19 @@ public class DevDataSeeder implements CommandLineRunner {
     private final MentorRepository mentors;
     private final mk.ukim.finki.phd.repository.CallStudyProgramMentorRepository accreditedMentors;
     private final mk.ukim.finki.phd.repository.CallStudyProgramRequiredDocumentRepository requiredDocuments;
+    private final mk.ukim.finki.phd.repository.ProfessorRepository professors;
+    private final ApplicationRepository applications;
     private final PasswordEncoder encoder;
 
     public DevDataSeeder(StudyProgramRepository studyPrograms, CallRepository calls,
                          CallStudyProgramRepository callStudyPrograms, CandidateRepository candidates,
                          AppUserRepository users, MentorRepository mentors, PasswordEncoder encoder,
                          mk.ukim.finki.phd.repository.CallStudyProgramRequiredDocumentRepository requiredDocuments,
-                         mk.ukim.finki.phd.repository.CallStudyProgramMentorRepository accreditedMentors) {
+                         mk.ukim.finki.phd.repository.CallStudyProgramMentorRepository accreditedMentors,
+                         mk.ukim.finki.phd.repository.ProfessorRepository professors,
+                         ApplicationRepository applications) {
+        this.professors = professors;
+        this.applications = applications;
         this.studyPrograms = studyPrograms;
         this.calls = calls;
         this.callStudyPrograms = callStudyPrograms;
@@ -123,11 +132,22 @@ public class DevDataSeeder implements CommandLineRunner {
         user("strucen", "Стручен совет", "strucen@ukim.mk", "DOCTORAL_BOARD", null);
 
         // A mentor, with an account so they can grant their own consent (Art. 31).
+        //
+        // She is number 44 in the elaborate's Табела 7.1, so V23 already seeded her as a
+        // professor — reuse that row rather than creating the same human twice. The
+        // elaborate records no email, so give her one here: she needs to log in, and the
+        // catalogue seed cannot supply what the source document does not contain.
+        Professor biljanaProfessor = professors
+                .findByFirstNameAndLastName("Билјана", "Тојтовска Рибарски")
+                .orElseThrow(() -> new IllegalStateException(
+                        "V23 should have seeded Билјана Тојтовска Рибарски as a professor"));
+        if (biljanaProfessor.getEmail() == null) {
+            biljanaProfessor.setEmail("biljana.tojtovska@finki.ukim.mk");
+            biljanaProfessor = professors.save(biljanaProfessor);
+        }
+
         Mentor biljana = new Mentor();
-        biljana.setFirstName("Билјана");
-        biljana.setLastName("Тојтовска Рибарски");
-        biljana.setEmail("biljana.tojtovska@finki.ukim.mk");
-        biljana.setAcademicTitle("проф. д-р");
+        biljana.setProfessor(biljanaProfessor);
         biljana.setActive(true);
         biljana = mentors.save(biljana);
         mentorUser("mentor", biljana);
@@ -142,7 +162,11 @@ public class DevDataSeeder implements CommandLineRunner {
         // конкурс whose teaching starts this October could not be published today.
         call.setStatus("PUBLISHED");
         call.setPublishedOn(LocalDate.of(2026, 3, 1));
-        calls.save(call);
+        // saveAndFlush, not save: Hibernate's action queue runs entity INSERTs before
+        // UPDATEs within a flush, so Ана's application below would otherwise reach the
+        // database while this конкурс was still DRAFT — and V1's trigger refuses a
+        // submission to a DRAFT конкурс (Art. 20).
+        calls.saveAndFlush(call);
 
         // The demo account: may switch to any role, and reach the administration screen.
         // It has its own candidate record so it can also act as a candidate and apply.
@@ -157,6 +181,27 @@ public class DevDataSeeder implements CommandLineRunner {
         adminAsCandidate = candidates.save(adminAsCandidate);
 
         user("admin", "Демо администратор", "admin@finki.ukim.mk", "CANDIDATE", adminAsCandidate, true);
+
+        // Ана, already on the конечна листа under Билјана, so the mentor's subject
+        // selection screen has something to work on the moment the app starts. Without
+        // her, seeing that screen would mean walking the whole admission flow by hand.
+        //
+        // Written with the status set directly rather than through
+        // ApplicationTransitionService: the transitions each have their own
+        // preconditions (documents, eligibility, ranking, lists) and driving all of them
+        // here would make the seeder a second implementation of the workflow. A seeder
+        // is the one place that is legitimate — it is not application code changing a
+        // status, it is a fixture. V2's guard governs UPDATEs, so an INSERT at
+        // FINAL_ACCEPTED is accepted.
+        Application anaApplication = new Application();
+        anaApplication.setCandidate(ana);
+        anaApplication.setCallStudyProgram(kniCsp);
+        anaApplication.setStatus("FINAL_ACCEPTED");
+        anaApplication.setApplicationCode("КНИ-2026-001");
+        anaApplication.setSubmittedAt(Instant.now());
+        anaApplication.setProposedMentorId(biljana.getId());
+        anaApplication.setResearchInterest("Федерирано машинско учење во здравството.");
+        applications.save(anaApplication);
     }
 
     private StudyProgram studyProgram(String code, String name, String nameEn) {

@@ -1,0 +1,501 @@
+<title>PhD Admissions Demo Runbook</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,400;8..60,600;8..60,700&family=IBM+Plex+Sans:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+  :root {
+    --ink:      #101c28;
+    --ink-soft: #3d4e5e;
+    --muted:    #66798c;
+    --paper:    #f5f7f9;
+    --surface:  #ffffff;
+    --line:     #dde4ea;
+    --brand:    #134a73;
+    --brand-2:  #2b7fb8;
+    --law:      #7a2230;
+    --law-bg:   #fbf2f3;
+    --ok:       #14532d;
+    --warn-bg:  #fdf6e7;
+    --warn-line:#e0c483;
+    --shell-bg: #101c28;
+    --shell-fg: #dfe8f0;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --ink:      #e6edf3;
+      --ink-soft: #b3c2d0;
+      --muted:    #8798a8;
+      --paper:    #0c141c;
+      --surface:  #131f2a;
+      --line:     #26333f;
+      --brand:    #6fb2dd;
+      --brand-2:  #8ec6ea;
+      --law:      #e0959f;
+      --law-bg:   #24161a;
+      --ok:       #7cc79b;
+      --warn-bg:  #221d10;
+      --warn-line:#5c4a22;
+      --shell-bg: #070e14;
+      --shell-fg: #cfe0ee;
+    }
+  }
+  :root[data-theme="dark"] {
+    --ink:      #e6edf3;
+    --ink-soft: #b3c2d0;
+    --muted:    #8798a8;
+    --paper:    #0c141c;
+    --surface:  #131f2a;
+    --line:     #26333f;
+    --brand:    #6fb2dd;
+    --brand-2:  #8ec6ea;
+    --law:      #e0959f;
+    --law-bg:   #24161a;
+    --ok:       #7cc79b;
+    --warn-bg:  #221d10;
+    --warn-line:#5c4a22;
+    --shell-bg: #070e14;
+    --shell-fg: #cfe0ee;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: "IBM Plex Sans", system-ui, -apple-system, sans-serif;
+    font-size: 16px;
+    line-height: 1.62;
+  }
+  .wrap { max-width: 60rem; margin: 0 auto; padding: 3rem 1.5rem 6rem; }
+
+  h1, h2, h3 {
+    font-family: "Source Serif 4", Georgia, serif;
+    text-wrap: balance;
+    line-height: 1.2;
+    margin: 0;
+  }
+  h1 { font-size: 2.6rem; font-weight: 700; letter-spacing: -0.015em; }
+  h2 { font-size: 1.55rem; font-weight: 600; }
+  h3 { font-size: 1.12rem; font-weight: 600; }
+  p { margin: 0.6rem 0; }
+  a { color: var(--brand); }
+
+  .eyebrow {
+    font-size: 0.72rem; font-weight: 600; letter-spacing: 0.12em;
+    text-transform: uppercase; color: var(--muted);
+  }
+  .lede { font-size: 1.08rem; color: var(--ink-soft); max-width: 40rem; }
+
+  header.masthead {
+    display: flex; flex-direction: column; gap: 0.7rem;
+    padding-bottom: 1.6rem; border-bottom: 2px solid var(--ink);
+  }
+  .meta {
+    display: flex; flex-wrap: wrap; gap: 1.4rem; margin-top: 0.4rem;
+    font-size: 0.86rem; color: var(--muted);
+  }
+  .meta b { color: var(--ink); font-weight: 600; }
+
+  section { margin-top: 3rem; }
+  .section-head { display: flex; align-items: baseline; gap: 0.8rem; flex-wrap: wrap;
+                  border-bottom: 1px solid var(--line); padding-bottom: 0.55rem; margin-bottom: 1.4rem; }
+  .section-head .clock { margin-left: auto; font-size: 0.8rem; color: var(--muted);
+                         font-variant-numeric: tabular-nums; }
+
+  /* A step is a real ordered beat of the demo, so it is numbered. */
+  .step { display: grid; grid-template-columns: 3.1rem 1fr; gap: 1.1rem; margin-bottom: 2rem; }
+  .step-n {
+    font-family: "IBM Plex Mono", monospace; font-size: 1.5rem; font-weight: 500;
+    color: var(--brand); line-height: 1.1; font-variant-numeric: tabular-nums;
+    border-top: 3px solid var(--brand); padding-top: 0.45rem;
+  }
+  .step-body { min-width: 0; }
+  .step h3 { margin-bottom: 0.15rem; }
+  .who {
+    display: inline-block; font-family: "IBM Plex Mono", monospace; font-size: 0.78rem;
+    background: var(--surface); border: 1px solid var(--line); border-radius: 999px;
+    padding: 0.05rem 0.55rem; color: var(--ink-soft); margin-bottom: 0.5rem;
+  }
+  ol.do, ul.do { margin: 0.5rem 0; padding-left: 1.15rem; }
+  ol.do li, ul.do li { margin: 0.28rem 0; }
+
+  /* Say / Why / Command are three genuinely different kinds of information. */
+  .say {
+    font-family: "Source Serif 4", Georgia, serif; font-size: 1.06rem; font-style: italic;
+    border-left: 3px solid var(--brand-2); padding: 0.15rem 0 0.15rem 0.95rem;
+    margin: 0.75rem 0; color: var(--ink);
+  }
+  .why {
+    background: var(--law-bg); border-left: 3px solid var(--law);
+    padding: 0.6rem 0.9rem; margin: 0.75rem 0; font-size: 0.92rem; color: var(--ink-soft);
+    border-radius: 0 4px 4px 0;
+  }
+  .why b { color: var(--law); font-weight: 600; }
+  pre {
+    background: var(--shell-bg); color: var(--shell-fg); border-radius: 6px;
+    padding: 0.8rem 0.95rem; overflow-x: auto; margin: 0.75rem 0;
+    font-family: "IBM Plex Mono", monospace; font-size: 0.82rem; line-height: 1.5;
+  }
+  code { font-family: "IBM Plex Mono", monospace; font-size: 0.88em; }
+  p code, li code, td code { background: var(--surface); border: 1px solid var(--line);
+                             border-radius: 3px; padding: 0.02em 0.3em; }
+
+  .panel { background: var(--surface); border: 1px solid var(--line); border-radius: 8px;
+           padding: 1.15rem 1.3rem; }
+  .panel + .panel { margin-top: 1rem; }
+  .warn { background: var(--warn-bg); border: 1px solid var(--warn-line); }
+
+  table { width: 100%; border-collapse: collapse; font-size: 0.9rem; margin: 0.6rem 0; }
+  th, td { text-align: left; padding: 0.45rem 0.6rem; border-bottom: 1px solid var(--line);
+           vertical-align: top; }
+  th { font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted);
+       font-weight: 600; }
+  td.code-col { font-family: "IBM Plex Mono", monospace; font-size: 0.84rem; white-space: nowrap; }
+  .scroll { overflow-x: auto; }
+
+  .q { border-top: 1px solid var(--line); padding-top: 1rem; margin-top: 1rem; }
+  .q:first-of-type { border-top: 0; padding-top: 0; margin-top: 0; }
+  .q h3 { display: flex; gap: 0.55rem; align-items: baseline; }
+  .q h3 span.num { font-family: "IBM Plex Mono", monospace; color: var(--law); font-size: 0.95rem; }
+  .ask { font-weight: 600; color: var(--ink); }
+
+  footer { margin-top: 4rem; padding-top: 1.2rem; border-top: 1px solid var(--line);
+           font-size: 0.85rem; color: var(--muted); }
+  @media (max-width: 34rem) {
+    h1 { font-size: 2rem; }
+    .step { grid-template-columns: 1fr; gap: 0.3rem; }
+    .step-n { border-top: 0; padding-top: 0; }
+  }
+</style>
+
+<div class="wrap">
+
+<header class="masthead">
+  <div class="eyebrow">Систем за докторски студии · ФИНКИ, УКИМ</div>
+  <h1>Demo Runbook</h1>
+  <p class="lede">Fifteen minutes, one candidate's journey from конкурс to матичен број, and a
+     closing five minutes where the database refuses things with the application switched off.</p>
+  <div class="meta">
+    <span><b>App</b> localhost:8090</span>
+    <span><b>Passwords</b> lozinka</span>
+    <span><b>Reset</b> demo/demo-reset.sql</span>
+    <span><b>Tests</b> 233 green</span>
+  </div>
+</header>
+
+<section>
+  <div class="section-head"><h2>Before they walk in</h2><span class="clock">5 min</span></div>
+
+  <div class="panel">
+    <p style="margin-top:0"><b>1 — Start the database and the app.</b></p>
+<pre>docker start phd-db
+cd ~/projects/phd
+export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
+./mvnw spring-boot:run -Dspring-boot.run.profiles=dev \
+  -Dspring-boot.run.arguments="--server.port=8090 --spring.datasource.url=jdbc:postgresql://localhost:5544/phd"</pre>
+    <p><b>2 — Stage the data.</b> Run this again any time the demo goes sideways; it is safe to
+       repeat and takes about a second.</p>
+<pre>docker exec -i phd-db psql -U phd -d phd &lt; demo/demo-reset.sql</pre>
+    <p><b>3 — Open three browser windows</b>, logged in as <code>ana</code>, <code>sluzba</code> and
+       <code>sovet</code>. Switching account mid-demo is the one thing that reliably eats time.
+       Keep a fourth terminal open for the closing section.</p>
+  </div>
+
+  <div class="panel warn" style="margin-top:1rem">
+    <p style="margin-top:0"><b>If a screen misbehaves</b>, re-run the reset and refresh — don't
+      debug live. If a page looks stale after a code change, hard-refresh with
+      <b>⌘⇧R</b>; the stylesheet caches aggressively.</p>
+  </div>
+</section>
+
+<section>
+  <div class="section-head"><h2>The demo</h2><span class="clock">~15 min</span></div>
+
+  <div class="step">
+    <div class="step-n">00</div>
+    <div class="step-body">
+      <h3>Frame it before you click anything</h3>
+      <div class="say">"This manages admission to doctoral studies at ФИНКИ — from opening a
+        конкурс to a student's матичен број. It's built on the Правилник for third-cycle studies,
+        and the thing I want to show is that the rules aren't in the Java. They're in the
+        database. The application can't break them even if the code is wrong."</div>
+      <p class="why"><b>Why open here.</b> It sets up every later beat. Each refusal you show is
+        evidence for this one sentence.</p>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-n">01</div>
+    <div class="step-body">
+      <h3>The конкурс, and deadlines as configuration</h3>
+      <span class="who">koordinator</span>
+      <ol class="do">
+        <li><b>Конкурси</b> → open the 2026/2027 конкурс. Point at the Art. 20(5) fields:
+          organiser, criteria, five deadlines, places per programme.</li>
+        <li>Go to the конкурс list and start a new one. Click into <b>Рок за пријавување</b>,
+          pick a date, then open <b>Рок за приговор</b> — everything before the submission
+          deadline is greyed out.</li>
+      </ol>
+      <div class="say">"The five deadlines have to run in order. That's not validation I wrote in
+        the form — it's a CHECK constraint from the first migration. The date picker just knows
+        about it, so you can't even choose a date that would break it."</div>
+      <div class="why"><b>Art. 30</b> puts every рок on the конкурс. <b>Art. 20(5)</b> lists what a
+        конкурс must contain. No threshold — not the GPA 8.00, not the 300 credits — appears
+        anywhere in the code.</div>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-n">02</div>
+    <div class="step-body">
+      <h3>A candidate applies</h3>
+      <span class="who">ana</span>
+      <ol class="do">
+        <li><b>Мои кандидатури</b> → open her draft.</li>
+        <li>Add prior education: first cycle, 180 ECTS, 8.50. Then click the ✎ to edit it — the
+          dialog opens with the same date picker.</li>
+        <li>Try <b>Поднеси ја кандидатурата</b> <em>before</em> uploading documents. It refuses.</li>
+        <li>Upload the two mandatory documents, then submit.</li>
+      </ol>
+      <div class="say">"The refusal there isn't the form checking — it's a trigger. Art. 25 says
+        the конкурс names its required documents, so the database counts them at the moment of
+        submission."</div>
+      <div class="why"><b>Art. 25.</b> The checklist is per-конкурс configuration, so a different
+        конкурс can require a different set without touching code.</div>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-n">03</div>
+    <div class="step-body">
+      <h3>The administrative gate</h3>
+      <span class="who">sluzba</span>
+      <ol class="do">
+        <li><b>Административна проверка</b> → open <b>Бојан Петров</b>.</li>
+        <li><b>Click one of the attached documents</b> — the PDF opens. Say this out loud.</li>
+        <li><b>Премини на академска проверка</b> → the confirm dialog explains it's one-way.</li>
+      </ol>
+      <div class="say">"The служба is certifying that the documentation is complete, so it has to
+        be able to actually read it. That's the whole job of this screen."</div>
+      <div class="why"><b>Art. 25.</b> Worth mentioning: the candidate's own download endpoint
+        refuses anyone who isn't the owner, so the reviewer needed a separate, role-gated one.</div>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-n">04</div>
+    <div class="step-body">
+      <h3>The centrepiece — two identical candidates, opposite outcomes</h3>
+      <span class="who">sovet</span>
+      <p><b>Slow down here. This is the best thing in the project.</b></p>
+      <ol class="do">
+        <li><b>Академска проверка</b> → open <b>Вера Илиева</b> (ИНФ).</li>
+        <li>Point at the facts table: <b>300 ЕКТС збирно</b>, and <b>најнизок просек 7.90</b>.</li>
+        <li>Say the average out loud — <b>7.90 and 9.10 average to 8.50</b>, which passes a naive
+          check. The screen shows 7.90.</li>
+        <li>Approve everything and save → <b>исполнети со исклучок (чл. 21)</b>.</li>
+        <li>Now open <b>Горан Наумов</b> (КНИ). <b>Identical</b> prior education. No exception
+          shown. Approve everything → <b>не ги исполнува условите</b>.</li>
+      </ol>
+      <div class="say">"Same numbers, opposite legal outcome. The only difference is one nullable
+        column on the study programme — Информатика grants the Article 21 exception at 7.50,
+        Компјутерски науки doesn't. Nobody wrote an if-statement for that."</div>
+      <div class="why"><b>Art. 21</b> aggregates the same studies two different ways: ЕКТС
+        <b>збирно</b>, просек <b>посебно</b>. Averaging the просек would admit people the article
+        excludes — that single misreading is the bug the whole eligibility model is shaped to
+        avoid.</div>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-n">05</div>
+    <div class="step-body">
+      <h3>Ranking, the capacity line, and anonymised lists</h3>
+      <span class="who">sovet</span>
+      <ol class="do">
+        <li><b>Прелиминарни листи</b> → Информатика. If you haven't decided Вера yet, the screen
+          refuses to form the lists and says who is still under review — <b>show that first if
+          you can</b>.</li>
+        <li>Three eligible candidates, <b>two places</b>. Set the order and form the lists.</li>
+        <li>Show both lists: the листа на примени, and the посебна листа carrying the third-ranked
+          candidate <em>and</em> the ineligible one.</li>
+        <li>Publish the admitted list, then read out the confirm dialog.</li>
+      </ol>
+      <div class="say">"The order is the совет's — Article 27 forms the list on the конкурс's own
+        criteria, which are free text, so there's no formula to write. The system asks for a
+        complete ranking and refuses a tie, because guessing would mean deciding which candidate
+        they meant to leave out."</div>
+      <div class="why"><b>Art. 26(2)</b> — the посебна листа is for those failing «условите
+        <b>и</b> критериумите», which is why it holds both the ineligible and the candidate who
+        ranked below the places. <b>Art. 26(3)</b> — published lists carry шифра only.</div>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-n">06</div>
+    <div class="step-body">
+      <h3>Приговор — once, and irreversibly</h3>
+      <span class="who">goran → sovet</span>
+      <ol class="do">
+        <li>As <b>goran</b>: open his rejected candidature and file a приговор with a rationale.</li>
+        <li>Try to file a second one. Refused.</li>
+        <li>As <b>sovet</b>: <b>Приговори</b> → decide it. Read the warning before saving.</li>
+      </ol>
+      <div class="say">"Article 28 says the decision on an appeal is final, so the system enforces
+        exactly that — one приговор per candidature, one ruling, no edit afterwards."</div>
+      <div class="why"><b>Art. 28.</b> The filing deadline is enforced by a trigger too — a late
+        приговор is refused by the database, not by the form.</div>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="step-n">07</div>
+    <div class="step-body">
+      <h3>Final list, contract, enrollment</h3>
+      <span class="who">strucen → ana, koordinator, sluzba</span>
+      <ol class="do">
+        <li>As <b>strucen</b>: <b>Стручен совет</b> → утврди and објави the конечна листа.</li>
+        <li>As <b>ana</b>: <b>Запишување</b> → generate the договор. Try to confirm enrollment
+          with <b>one</b> signature — refused.</li>
+        <li>Collect all three signatures (ana, koordinator, sluzba), then enrol with a матичен
+          број.</li>
+      </ol>
+      <div class="say">"Article 32 wants three signatures — the student, the programme head and
+        the dean. The refusal at one signature is a trigger counting them at the moment of
+        enrollment."</div>
+      <div class="why"><b>Art. 32(2).</b> Note the signature roles are stored as HEAD and DEAN,
+        not as system roles — because whether the раководител and the координатор are the same
+        person is one of the open questions.</div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="section-head"><h2>The close — the database with the app switched off</h2>
+    <span class="clock">4 min</span></div>
+  <p class="lede" style="margin-bottom:1rem">This is a databases course. Finish here, in a terminal,
+    where none of it can be attributed to the application layer.</p>
+
+  <div class="panel">
+    <p style="margin-top:0"><b>Try to edit a published list.</b></p>
+<pre>docker exec phd-db psql -U phd -d phd -c \
+  "UPDATE admission_list SET published_by='someone' WHERE published;"</pre>
+    <p style="color:var(--ok)">→ a published list is immutable (Art. 29(3)); use the administrative override</p>
+
+    <p style="margin-top:1.2rem"><b>Try to move a конкурс backwards.</b></p>
+<pre>docker exec phd-db psql -U phd -d phd -c \
+  "UPDATE call SET status='DRAFT' WHERE status='ACTIVE';"</pre>
+    <p style="color:var(--ok)">→ недозволена промена на состојба на конкурсот: ACTIVE → DRAFT (чл. 20)</p>
+
+    <p style="margin-top:1.2rem"><b>Try to admit past the mentor's capacity, or skip a step in the
+      status machine.</b> Any illegal transition, from any client:</p>
+<pre>docker exec phd-db psql -U phd -d phd -c \
+  "UPDATE application SET status='ENROLLED' WHERE status='DRAFT';"</pre>
+    <p style="color:var(--ok)">→ refused: no actor, and no such edge in <code>allowed_transition</code></p>
+  </div>
+
+  <div class="say" style="margin-top:1.2rem">"Every one of those is a trigger or a constraint. I
+    could delete the entire Java application and the rules would still hold. That's what I wanted
+    to build."</div>
+
+  <p style="margin-top:1.2rem">If there's time, show the audit trail — it's the quietest impressive
+    thing in the project:</p>
+<pre>docker exec phd-db psql -U phd -d phd -c \
+  "SELECT from_status, to_status, actor_role, actor_user, reason_code
+     FROM application_status_change ORDER BY changed_at DESC LIMIT 12;"</pre>
+  <div class="say">"Every status change records who did it, when, and — for a rejection — a
+    machine-readable reason, not free text. Article 23 makes these legal acts, so they have to be
+    reconstructable."</div>
+</section>
+
+<section>
+  <div class="section-head"><h2>The cast, if you lose your place</h2></div>
+  <div class="scroll">
+  <table>
+    <thead><tr><th>Login</th><th>Role</th><th>Where they appear</th></tr></thead>
+    <tbody>
+      <tr><td class="code-col">ana</td><td>Кандидат</td><td>Steps 02, 07 — has a draft ready</td></tr>
+      <tr><td class="code-col">sluzba</td><td>Административна служба</td><td>Step 03, and a dean signature in 07</td></tr>
+      <tr><td class="code-col">sovet</td><td>Совет на студиската програма</td><td>Steps 04, 05, 06</td></tr>
+      <tr><td class="code-col">koordinator</td><td>Координатор</td><td>Step 01, and a head signature in 07</td></tr>
+      <tr><td class="code-col">strucen</td><td>Стручен совет</td><td>Step 07 — the конечна листа</td></tr>
+      <tr><td class="code-col">mentor</td><td>Ментор</td><td>Art. 31 consent, if asked</td></tr>
+      <tr><td class="code-col">admin</td><td>Систем администратор</td><td>Break-glass; can switch to any role</td></tr>
+      <tr><td class="code-col">goran</td><td>Кандидат (КНИ)</td><td>Step 04 rejection, step 06 приговор</td></tr>
+      <tr><td class="code-col">vera</td><td>Кандидат (ИНФ)</td><td>Step 04 — the exception case</td></tr>
+      <tr><td class="code-col">bojan, marija, nikola</td><td>Кандидати</td><td>Steps 03 and 05</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section>
+  <div class="section-head"><h2>Questions for the professor</h2></div>
+  <p class="lede">Seven places where the Правилник genuinely doesn't say. Each one is encoded as the
+    cheapest reversible reading and written up in
+    <code>docs/notes/open-regulatory-questions.md</code>. <b>#5, #6 and #7 are one question in three
+    costumes</b> — what may be undone, by whom, and with what record — and they'd be worth raising
+    together.</p>
+
+  <div class="panel">
+    <div class="q">
+      <h3><span class="num">1</span> One конкурс per academic year?</h3>
+      <p>Encoded as <code>UNIQUE (academic_year)</code>. Wrong if a supplementary второ уписно рок
+        is legal.</p>
+      <p class="ask">Ask: can a faculty open a second конкурс in the same year?</p>
+    </div>
+    <div class="q">
+      <h3><span class="num">2</span> Which of Art. 27(2)'s two lists is appealable?</h3>
+      <p>Art. 28(1) says «листата», singular, but Art. 27(2) establishes two. Currently both are.</p>
+      <p class="ask">Ask: may a candidate on the листа на примени appeal their ranking, or only
+        those on the посебна листа?</p>
+    </div>
+    <div class="q">
+      <h3><span class="num">3</span> What is «верзионирање на конкурсот»?</h3>
+      <p>Encoded as an optimistic lock counter. If a superseded published конкурс must stay
+        retrievable, that's the wrong mechanism and it needs a temporal table.</p>
+      <p class="ask">Ask: does an amended конкурс need its earlier published version kept?</p>
+    </div>
+    <div class="q">
+      <h3><span class="num">4</span> раководител or координатор — one role or two?</h3>
+      <p>Art. 32(2) has the раководител sign the договор; the specification names the координатор.
+        Stored as <code>HEAD</code> to avoid deciding.</p>
+      <p class="ask">Ask: are these the same person at ФИНКИ?</p>
+    </div>
+    <div class="q">
+      <h3><span class="num">5</span> What happens to the студентско досие if an enrollment is reversed?</h3>
+      <p>Found in use: an administrator wound an application back out of <code>ENROLLED</code> and
+        the досие survived, leaving a матичен број attached to a student who isn't enrolled.</p>
+      <p class="ask">Ask: refuse the reversal, delete the досие, or keep it marked inactive?</p>
+    </div>
+    <div class="q">
+      <h3><span class="num">6</span> May a draft конкурс be discarded?</h3>
+      <p>Art. 20 describes creating and publishing one, never abandoning one. Currently deleted
+        outright; the alternative is a <code>DRAFT → ARCHIVED</code> step.</p>
+      <p class="ask">Ask: does the faculty want a register of конкурси that were drafted and
+        abandoned?</p>
+    </div>
+    <div class="q">
+      <h3><span class="num">7</span> May a конкурс's lifecycle step be reversed?</h3>
+      <p>Currently never — which cost a manual database intervention when one was archived by
+        mistake. The конечна листа, a more consequential artefact, <em>does</em> have an audited
+        override.</p>
+      <p class="ask">Ask: should there be an audited way back, and does it stop at publication?</p>
+    </div>
+  </div>
+
+  <div class="panel warn" style="margin-top:1rem">
+    <p style="margin-top:0"><b>If he asks what's left:</b> all five slices are built and on
+      <code>main</code>. What remains is twelve cross-cutting items — and four of them
+      (TX.8, TX.10, TX.11, TX.12) are the same defect wearing different hats: a guard that checks
+      at write time and never again, so <code>application.status</code> can drift from a record
+      written beside it. Answering #5–#7 collapses those four into roughly one migration, plus a
+      status-history table for <code>call</code>, which doesn't exist yet.</p>
+  </div>
+</section>
+
+<footer>
+  <p>Докторски студии · ФИНКИ, УКИМ — demo runbook. Reset script: <code>demo/demo-reset.sql</code>.
+     Open questions: <code>docs/notes/open-regulatory-questions.md</code>. Backlog:
+     <code>TASKS.md</code>.</p>
+</footer>
+
+</div>

@@ -1,0 +1,289 @@
+================================================================================
+ WHO SHOWS WHAT
+ Each login is a lens onto a different set of database guards.
+ Use this to answer "what else can it do?" or to pad the demo if you have time.
+================================================================================
+
+ The schema has 22 real guards (plus 8 that only maintain updated_at timestamps).
+ Every one of them belongs to somebody's screen. This maps them.
+
+ Format for each account:
+    SCREENS   where they can go
+    SHOWS     what a normal action demonstrates
+    BREAK IT  the action that gets refused — the actually convincing part
+    GUARD     the trigger or constraint doing the refusing, and the article
+
+
+================================================================================
+ ana — КАНДИДАТ
+ "The applicant's side, and four separate refusals."
+================================================================================
+
+ SCREENS   Мои кандидатури, Запишување
+
+ SHOWS     Creating a draft, adding prior education, uploading documents,
+           proposing a mentor, submitting, and later the договор + enrollment.
+
+ ── BREAK IT ────────────────────────────────────────────────────────────────
+
+ 1. Submit without the mandatory documents
+    GUARD  application_zdocument_completeness_tg  (Art. 25)
+    "submission blocked (Art. 25): mandatory documents missing: APPLICATION_FORM, CV"
+    -> the конкурс names its own required documents; the database counts them at
+       the moment of submission.
+
+ 2. Edit prior education after submitting
+    The pencil and bin disappear once the application leaves DRAFT.
+    WHY    those rows are what U1 and U2 were computed from (Art. 21) — after
+           submission they are the basis of somebody's decision, not hers to revise.
+    HONEST CAVEAT if pressed: this one is enforced in the service layer, not yet by
+           a trigger. It is written up as TX.12 with the migration to write.
+
+ 3. Enrol with fewer than three signatures
+    GUARD  application_zenroll_contract_tg  (Art. 32(2))
+    "enrollment requires a fully-signed study contract — student, head and dean;
+     have 1 of 3"
+
+ 4. Generate a договор before being finally accepted
+    GUARD  study_contract_for_accepted_tg  (Art. 32)
+    -> a contract exists only for a FINAL_ACCEPTED application.
+
+ ALSO     Her шифра cannot change once issued:
+          GUARD  application_code_immutable_tg  (Art. 26(3))
+          "шифра/код is immutable once issued"
+          -> anonymisation only works if the code is stable; if it could be
+             reissued, a published list could be quietly re-pointed.
+
+ ALSO     Submitting outside the конкурс's рок is refused:
+          GUARD  application_submission_window_tg  (Art. 20/30)
+
+
+================================================================================
+ sluzba — АДМИНИСТРАТИВНА СЛУЖБА
+ "The paperwork gate. Small surface, one important idea."
+================================================================================
+
+ SCREENS   Административна проверка, and Запишување (as the dean signature)
+
+ SHOWS     The queue of submitted candidatures, one candidate's documents —
+           AND OPENING THEM. That is the point of the screen: Art. 25 makes this
+           office responsible for verifying documentation, so it must be able to
+           read it.
+
+ ── BREAK IT ────────────────────────────────────────────────────────────────
+
+ 1. Reject for incomplete documents without a reason
+    The rejection carries a structured reason code (INCOMPLETE_DOCUMENTS), not
+    free text.
+    GUARD  allowed_transition.requires_reason on the edge to INELIGIBLE (V2)
+    -> invariant 5: every rejection is machine-readable, because it is a legal act
+       that may later be appealed.
+
+ 2. Try to skip the academic review and mark someone ELIGIBLE
+    Not offered, and refused underneath: the служба has no such edge.
+    GUARD  application_status_guard + allowed_transition  (V2)
+    -> authorisation is per TRANSITION, stored as rows, not per URL.
+
+ SAY      "This role can move an application exactly two ways, and the database
+           knows which two. It is not a permission in the code."
+
+
+================================================================================
+ sovet — СОВЕТ НА СТУДИСКАТА ПРОГРАМА
+ "The richest account. Most of the interesting guards are here."
+================================================================================
+
+ SCREENS   Академска проверка, Прелиминарни листи, Приговори
+
+ SHOWS     The eligibility screen (U1–U5), ranking, forming and publishing both
+           lists, and ruling on appeals.
+
+ ── BREAK IT ────────────────────────────────────────────────────────────────
+
+ 1. *** The exception that is not granted ***
+    GUARD  acr_exception_granted_tg  (Art. 21, V4)
+    "MET_WITH_EXCEPTION not allowed: this programme grants no GPA exception"
+    -> This is Горан. The database will not even RECORD an Art. 21 exception on a
+       programme that does not grant one. Not the app declining — the row is
+       rejected.
+
+ 2. Claim an outcome the five conditions do not support
+    GUARD  application_eligibility_consistency_tg  (V4)
+    "ELIGIBLE requires all five conditions decided and met (have 5, pending 1, not-met 0)"
+    "INELIGIBLE requires at least one NOT_MET condition (invariant 5)"
+    -> the overall verdict and the five condition rows cannot disagree.
+
+ 3. Form the прелиминарни листи while someone is still under review
+    GUARD  admission_list_preliminary_readiness_tg  (Art. 26(1), V21)
+    "the прелиминарна листа cannot be formed while candidatures are still under
+     review (UNDER_ACADEMIC_REVIEW=1)"
+    -> otherwise that candidate appears on NEITHER list, and Art. 28 gives a right
+       of appeal against a list they were never on.
+
+ 4. Admit more people than there are places, or past a mentor's capacity
+    GUARD  application_zcapacity_guard  (Art. 20(3), V3)
+    -> also refuses acceptance without the mentor's Art. 31 initial consent.
+
+ 5. Edit a published list
+    GUARD  admission_list_immutable_tg / ale_immutable_tg  (Art. 29(3))
+    "a published list is immutable (Art. 29(3)); use the administrative override"
+    -> and the ENTRIES are frozen too, not just the list row. Freezing one without
+       the other would let a листа change quietly.
+
+ 6. Decide the same приговор twice
+    GUARD  appeal_decision_final_tg  (Art. 28(3))
+    -> one ruling, and it is final. Also: appeal_window_tg refuses a late filing,
+       and one приговор per candidature is a UNIQUE constraint.
+
+ ALSO     ale_same_programme_tg — a list entry's application must belong to that
+          list's programme. Cross-programme contamination is impossible.
+
+
+================================================================================
+ koordinator — КООРДИНАТОР
+ "The конкурс itself: its lifecycle and its legal dates."
+================================================================================
+
+ SCREENS   Конкурси, and everything sovet can reach (see the note at the bottom)
+
+ SHOWS     Building a конкурс: Art. 20(5) fields, programmes, places, required
+           documents, accredited mentors, then driving the lifecycle
+           DRAFT -> PUBLISHED -> ACTIVE -> CLOSED -> ARCHIVED.
+
+ ── BREAK IT ────────────────────────────────────────────────────────────────
+
+ 1. Deadlines out of order
+    GUARD  call_deadline_order_ck  (Art. 30, a CHECK constraint since V1)
+    submission < preliminary < appeal < final < enrollment
+    -> this is what the date picker greys out. Type one anyway and the database
+       refuses it.
+
+ 2. Publish less than five months before teaching starts
+    GUARD  call_published_5_months_ck  (Art. 20(4))
+
+ 3. Publish a конкурс whose programmes have no accredited mentors
+    GUARD  call_lifecycle_tg  (Art. 20(3), V15)
+    "конкурсот не може да се објави без студиски програми"
+    -> a конкурс advertising places nobody may supervise cannot go out.
+
+ 4. Move the lifecycle backwards, or skip a step
+    GUARD  call_lifecycle_tg  (V15)
+    "недозволена промена на состојба на конкурсот: ACTIVE -> DRAFT (чл. 20)"
+
+ 5. Delete a конкурс that has been published
+    GUARD  call_draft_only_delete_tg  (Art. 20/30, V20)
+    -> only a DRAFT can be deleted. Once published it is the public instrument the
+       lists, приговори and решенија all cite.
+    -> and a конкурс with candidatures cannot be deleted at all: the foreign key is
+       ON DELETE RESTRICT.
+
+
+================================================================================
+ strucen — СТРУЧЕН СОВЕТ ЗА ДОКТОРСКИ СТУДИИ
+ "The final list. Small role, two strong guards."
+================================================================================
+
+ SCREENS   Стручен совет
+
+ SHOWS     Confirming and publishing the конечна листа per programme.
+
+ ── BREAK IT ────────────────────────────────────────────────────────────────
+
+ 1. Confirm the конечна листа while a приговор is still open
+    GUARD  admission_list_final_readiness_tg  (Art. 28 -> 29, V19)
+    "the конечна листа cannot be established while candidatures are unresolved
+     (APPEAL_SUBMITTED=1)"
+    -> Art. 28 puts appeals BEFORE the final list, and V1 has required
+       appeal_deadline < final_list_date since the first migration.
+
+ 2. Anyone else authoring a FINAL_* status
+    GUARD  allowed_transition  (V2)
+    -> the edges to FINAL_ACCEPTED and FINAL_REJECTED belong to DOCTORAL_BOARD
+       alone. Try it as sovet and it is refused.
+
+ 3. Edit the published конечна листа
+    GUARD  admission_list_immutable_tg  (Art. 29(3))
+
+
+================================================================================
+ mentor — МЕНТОР
+ "Consent, and why acceptance depends on it."
+================================================================================
+
+ SCREENS   Мои кандидати
+
+ SHOWS     Granting Art. 31 consent — INITIAL when the candidate applies, FINAL
+           after admission. The stage dropdown remembers what was last recorded
+           for each candidate.
+
+ ── BREAK IT ────────────────────────────────────────────────────────────────
+
+ 1. Accept a candidate whose mentor has not consented
+    GUARD  application_zcapacity_guard  (Art. 31, V3)
+    "acceptance requires the mentor's initial consent (Art. 31)"
+
+ 2. Enrol a student without the mentor's FINAL consent
+    GUARD  same trigger, different stage
+    "enrollment requires the mentor's final consent (Art. 31)"
+    -> Art. 31 names two consents at two different moments, and the schema treats
+       them as two different requirements.
+
+ 3. Record the same stage twice
+    GUARD  mentor_consent_app_stage_uq — one INITIAL and one FINAL, no more.
+
+ SAY      "The mentor never changes an application's status. Their consent is a
+           precondition the database checks when somebody else tries to."
+
+
+================================================================================
+ admin — СИСТЕМ АДМИНИСТРАТОР
+ "The most convincing account, because of what it CANNOT do."
+================================================================================
+
+ SCREENS   Everything — it can switch into any role — plus /admin
+
+ SHOWS     Forcing a status change, editing or deleting an application. Useful
+           mid-demo for putting a candidate back a step.
+
+ ── THE POINT ───────────────────────────────────────────────────────────────
+
+ V10 gives SYSTEM_ADMIN god mode over TRANSITIONS ONLY. Every other guard still
+ applies to it, because those encode the Правилник itself. So:
+
+ 1. Force a candidate to ENROLLED without three signatures  -> STILL REFUSED
+    GUARD  application_zenroll_contract_tg  (Art. 32(2))
+
+ 2. Force acceptance past mentor capacity                   -> STILL REFUSED
+    GUARD  application_zcapacity_guard  (Art. 20(3))
+
+ 3. Edit a published list                                   -> STILL REFUSED
+    GUARD  admission_list_immutable_tg  (Art. 29(3))
+
+ SAY      "The administrator can move an application between states, and every
+           move is audited with its name on it. What it cannot do is break the
+           Правилник. Mentor capacity, the three signatures, the immutability of a
+           published list — those still refuse the administrator, because they are
+           not permissions. They are the regulation."
+
+ -> This is the strongest single point in the whole demo. If you only have time
+    for ONE guard demonstration after step 04, make it this one.
+
+
+================================================================================
+ A NOTE ON koordinator AND sovet OVERLAPPING
+================================================================================
+
+ Both can perform the academic review, and both can create a конкурс. That is
+ deliberate, and worth saying if anyone notices:
+
+ The professor's own specification assigns those jobs to different roles in
+ different sections — соодветност/просек/критериуми to the КООРДИНАТОР in the
+ validation section, академска проверка to the СОВЕТ in the use-case list. Rather
+ than guessing which is right, V12 grants both, and every transition records WHICH
+ role actually performed it. So the question can be settled from the data:
+
+   SELECT actor_role, to_status, count(*)
+     FROM application_status_change GROUP BY 1, 2;
+
+ Removing one later costs a single migration deleting rows from allowed_transition
+ — which is only cheap because no role is hardcoded anywhere in the Java.

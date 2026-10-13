@@ -3,6 +3,7 @@ package mk.ukim.finki.phd.web.mentor;
 import mk.ukim.finki.phd.model.MentorConsent;
 import mk.ukim.finki.phd.service.CurrentUser;
 import mk.ukim.finki.phd.service.MentorService;
+import mk.ukim.finki.phd.service.SubjectEnrolmentService;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.*;
@@ -18,10 +19,13 @@ import java.util.Map;
 public class MentorController {
 
     private final MentorService mentors;
+    private final SubjectEnrolmentService subjects;
     private final CurrentUser currentUser;
 
-    public MentorController(MentorService mentors, CurrentUser currentUser) {
+    public MentorController(MentorService mentors, SubjectEnrolmentService subjects,
+                            CurrentUser currentUser) {
         this.mentors = mentors;
+        this.subjects = subjects;
         this.currentUser = currentUser;
     }
 
@@ -53,6 +57,76 @@ public class MentorController {
         latest.forEach((applicationId, consent) -> lastStage.put(applicationId, consent.getStage()));
         model.addAttribute("lastStage", lastStage);
         return "mentor/candidates";
+    }
+
+    /**
+     * Запишување предмети: the mentor picks and signs this candidate's subjects.
+     * Reachable only from the конечна листа onward — the service and the V24
+     * trigger both enforce that, so a hand-typed URL gets the same refusal.
+     */
+    @GetMapping("/candidates/{id}/subjects")
+    public String subjects(@PathVariable Long id, Model model, RedirectAttributes redirect) {
+        try {
+            model.addAttribute("selection", subjects.selectionFor(id, currentUser.requireUsername()));
+            return "mentor/subjects";
+        } catch (RuntimeException e) {
+            redirect.addFlashAttribute("error", e.getMessage());
+            return "redirect:/mentor/candidates";
+        }
+    }
+
+    @PostMapping("/candidates/{id}/subjects/add")
+    public String addSubject(@PathVariable Long id,
+                             @RequestParam Long courseId,
+                             @RequestParam short semester,
+                             RedirectAttributes redirect) {
+        return runOnSubjects(id, redirect, "subject.added",
+                () -> subjects.addCourse(id, courseId, semester, currentUser.requireUsername()));
+    }
+
+    @PostMapping("/candidates/{id}/subjects/remove")
+    public String removeSubject(@PathVariable Long id,
+                                @RequestParam Long courseId,
+                                RedirectAttributes redirect) {
+        return runOnSubjects(id, redirect, "subject.removed",
+                () -> subjects.removeCourse(id, courseId, currentUser.requireUsername()));
+    }
+
+    @PostMapping("/candidates/{id}/subjects/{enrolmentId}/sign")
+    public String signSubject(@PathVariable Long id,
+                              @PathVariable Long enrolmentId,
+                              RedirectAttributes redirect) {
+        return runOnSubjects(id, redirect, "subject.signed",
+                () -> subjects.sign(enrolmentId, currentUser.requireUsername()));
+    }
+
+    @PostMapping("/candidates/{id}/subjects/{enrolmentId}/unsign")
+    public String unsignSubject(@PathVariable Long id,
+                                @PathVariable Long enrolmentId,
+                                RedirectAttributes redirect) {
+        return runOnSubjects(id, redirect, "subject.signature-withdrawn",
+                () -> subjects.withdrawSignature(enrolmentId, currentUser.requireUsername()));
+    }
+
+    @PostMapping("/candidates/{id}/subjects/sign-all")
+    public String signAllSubjects(@PathVariable Long id, RedirectAttributes redirect) {
+        return runOnSubjects(id, redirect, "subject.signed-all",
+                () -> subjects.signAll(id, currentUser.requireUsername()));
+    }
+
+    /**
+     * The service raises message keys rather than prose, so the flash carries a key
+     * the template resolves — an exception message must not reach the screen as
+     * hardcoded text.
+     */
+    private String runOnSubjects(Long id, RedirectAttributes redirect, String okKey, Runnable action) {
+        try {
+            action.run();
+            redirect.addFlashAttribute("noticeKey", okKey);
+        } catch (RuntimeException e) {
+            redirect.addFlashAttribute("errorKey", e.getMessage());
+        }
+        return "redirect:/mentor/candidates/" + id + "/subjects";
     }
 
     @PostMapping("/candidates/{id}/consent")

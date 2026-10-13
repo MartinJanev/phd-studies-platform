@@ -49,7 +49,7 @@ class MentorAccreditationTest {
     void seed() {
         jdbc.execute("""
             TRUNCATE call_study_program_mentor, application, call_study_program,
-                     candidate, call, mentor, study_program RESTART IDENTITY CASCADE
+                     candidate, call, mentor, professor, study_program RESTART IDENTITY CASCADE
             """);
         jdbc.execute("""
             INSERT INTO study_program (id, code, name, name_en, duration_years, total_ects)
@@ -67,10 +67,16 @@ class MentorAccreditationTest {
                                             ects_min, ects_min_integrated, gpa_min, english_level_min)
             VALUES (1,1,1,10,60000,300,360,8.00,'B2');
 
-            INSERT INTO mentor (id, first_name, last_name, email, academic_title, active) VALUES
-              (1,'Билјана','Тојтовска','biljana@finki.ukim.mk','проф. д-р', TRUE),
-              (2,'Горан','Велинов','goran@finki.ukim.mk','проф. д-р', TRUE),
-              (3,'Пензиониран','Ментор','retired@finki.ukim.mk','проф. д-р', FALSE);
+            -- The person and the accreditation are separate rows since V22.
+            INSERT INTO professor (id, first_name, last_name, email, title) VALUES
+              (1,'Билјана','Тојтовска','biljana@finki.ukim.mk','проф. д-р'),
+              (2,'Горан','Велинов','goran@finki.ukim.mk','проф. д-р'),
+              (3,'Пензиониран','Ментор','retired@finki.ukim.mk','проф. д-р');
+
+            INSERT INTO mentor (id, professor_id, active) VALUES
+              (1,1,TRUE),
+              (2,2,TRUE),
+              (3,3,FALSE);
 
             INSERT INTO candidate (id, first_name, last_name, email, date_of_birth, citizenship,
                                    identity_document_type, identity_document_number) VALUES

@@ -57,7 +57,7 @@ class CallConfigurationTest {
     void seed() {
         jdbc.execute("""
             TRUNCATE call_study_program_mentor, call_study_program_required_document,
-                     application, call_study_program, candidate, call, mentor, study_program
+                     application, call_study_program, candidate, call, mentor, professor, study_program
             RESTART IDENTITY CASCADE
             """);
         jdbc.execute("""
@@ -65,8 +65,10 @@ class CallConfigurationTest {
               (1,'INF','Информатика','Informatics',3,180),
               (2,'KNI','Компјутерски науки','Computer Science',4,240);
 
-            INSERT INTO mentor (id, first_name, last_name, email, academic_title)
+            -- The person and the accreditation are separate rows since V22.
+            INSERT INTO professor (id, first_name, last_name, email, title)
             VALUES (1,'Билјана','Тојтовска','biljana@finki.ukim.mk','проф. д-р');
+            INSERT INTO mentor (id, professor_id) VALUES (1,1);
             """);
     }
 

@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="mk">
+<head th:replace="~{fragments :: head}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container">
+
+    <p><a th:href="@{/mentor/candidates}" th:text="#{subject.back}">← Back to candidates</a></p>
+
+    <h1 th:text="#{subject.heading}">Subject enrolment</h1>
+    <p class="lead">
+        <span th:text="${selection.candidateName}">Ана Стојанова</span>
+        · <span th:text="${selection.applicationCode} ?: '—'">КНИ-001</span>
+        · <span th:text="${selection.academicYear}">2026/2027</span>
+        · <span th:text="#{'status.' + ${selection.status}}">FINAL_ACCEPTED</span>
+    </p>
+
+    <p class="notice" th:if="${noticeKey}" th:text="#{${noticeKey}}"></p>
+    <p class="error"  th:if="${errorKey}"  th:text="#{${errorKey}}"></p>
+
+    <!-- ── Rule status (elaborate, p.18) ───────────────────────────────── -->
+    <section class="rules">
+        <h2 th:text="#{subject.rules.heading}">Selection rules</h2>
+        <ul>
+            <li th:classappend="${selection.rules.hasEnoughTeachers()} ? 'ok' : 'warn'">
+                <span th:text="#{subject.rules.teachers(${selection.rules.distinctTeachers})}">Teachers</span>
+                <span th:if="${!selection.rules.hasEnoughTeachers()}"
+                      th:text="#{subject.rules.teachers-missing(${selection.rules.teachersStillNeeded()})}"></span>
+            </li>
+            <li th:classappend="${selection.rules.respectsPerTeacherLimit()} ? 'ok' : 'warn'"
+                th:text="#{subject.rules.per-teacher}">At most 2 per teacher</li>
+            <li th:classappend="${selection.rules.respectsOtherProgramLimit()} ? 'ok' : 'warn'"
+                th:text="#{subject.rules.other-program(${selection.rules.fromOtherProgram()})}">From other programme</li>
+            <li th:if="${selection.rules.needsCouncilReview()}" class="warn"
+                th:text="#{subject.rules.council-review}">Council must review</li>
+        </ul>
+    </section>
+
+    <!-- ── Запишани предмети, per semester ─────────────────────────────── -->
+    <section th:each="sem : ${selection.semesters}">
+        <h2>
+            <span th:text="#{subject.semester(${sem.number})}">Semester</span>
+            <small th:text="#{subject.ects(${sem.ects}, ${sem.ectsTarget})}">24,00 / 30</small>
+        </h2>
+
+        <p th:if="${sem.subjects.isEmpty()}" th:text="#{subject.none}">No subjects chosen yet.</p>
+
+        <table th:unless="${sem.subjects.isEmpty()}">
+            <thead>
+            <tr>
+                <th th:text="#{subject.col.code}">Code</th>
+                <th th:text="#{subject.col.name}">Subject</th>
+                <th th:text="#{subject.col.ects}">Credits</th>
+                <th th:text="#{subject.col.professor}">Professor</th>
+                <th th:text="#{subject.col.signature}">Signature</th>
+                <th th:text="#{subject.col.actions}">Actions</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="s : ${sem.subjects}">
+                <td th:text="${s.code} ?: '—'">КНИ-С1</td>
+                <td>
+                    <span th:text="${s.name}">Визуелизација на информации</span>
+                    <em th:if="${s.mandatory}" th:text="#{subject.mandatory}">(mandatory)</em>
+                </td>
+                <td th:text="${s.ects}">6.00</td>
+                <td th:text="${#strings.listJoin(s.teachers, ', ')}">д-р …</td>
+                <td>
+                    <span th:if="${s.signed}" class="ok"
+                          th:text="#{subject.signed-by(${s.signedBy})}">signed</span>
+                    <span th:unless="${s.signed}" th:text="#{subject.unsigned}">—</span>
+                </td>
+                <td class="actions">
+                    <!-- Signing is refused while a rule is broken, so the button is not
+                         offered either; the rule list above says which one. -->
+                    <form th:unless="${s.signed}" method="post"
+                          th:action="@{/mentor/candidates/{id}/subjects/{e}/sign(id=${selection.applicationId},e=${s.enrolmentId})}"
+                          class="inline-form">
+                        <button class="btn small" type="submit"
+                                th:disabled="${!selection.rules.canSign()}"
+                                th:text="#{subject.sign}">Sign</button>
+                    </form>
+                    <form th:if="${s.signed}" method="post"
+                          th:action="@{/mentor/candidates/{id}/subjects/{e}/unsign(id=${selection.applicationId},e=${s.enrolmentId})}"
+                          class="inline-form">
+                        <button class="btn small danger" type="submit"
+                                th:text="#{subject.withdraw-signature}">Withdraw</button>
+                    </form>
+                    <!-- A signed subject is frozen in the database (V24); no remove button. -->
+                    <form th:unless="${s.signed}" method="post"
+                          th:action="@{/mentor/candidates/{id}/subjects/remove(id=${selection.applicationId})}"
+                          class="inline-form">
+                        <input type="hidden" name="courseId" th:value="${s.courseId}"/>
+                        <button class="btn small danger" type="submit" th:text="#{subject.remove}">Remove</button>
+                    </form>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+
+    <p th:if="${selection.anyUnsigned()}">
+        <form method="post"
+              th:action="@{/mentor/candidates/{id}/subjects/sign-all(id=${selection.applicationId})}"
+              class="inline-form">
+            <button class="btn" type="submit" th:disabled="${!selection.rules.canSign()}"
+                    th:text="#{subject.sign-all}">Sign all</button>
+        </form>
+    </p>
+
+    <!-- ── The pickers ─────────────────────────────────────────────────── -->
+    <h2 th:text="#{subject.add.heading}">Add a subject</h2>
+
+    <div data-subject-picker>
+
+        <!-- Filters the groups below in the browser; it never changes what the server
+             offers, which already excludes chosen and blocked courses. -->
+        <p>
+            <label for="subject-search" th:text="#{subject.search.label}">Search</label>
+            <input type="search" id="subject-search" data-subject-search autocomplete="off"
+                   th:placeholder="#{subject.search.placeholder}"/>
+        </p>
+
+        <p data-subject-search-empty hidden th:text="#{subject.search.none}">No matching subjects.</p>
+
+        <section th:each="g : ${selection.available}" th:unless="${g.courses.isEmpty()}" data-subject-group>
+            <h3 th:text="#{${g.labelKey}}">Electives</h3>
+            <table>
+            <tbody>
+            <tr th:each="c : ${g.courses}">
+                <td th:text="${c.course.code} ?: '—'">КНИ-С1</td>
+                <td th:text="${c.course.name}">Name</td>
+                <td th:text="${c.course.ects}">6.00</td>
+                <td th:text="${#strings.listJoin(c.teachers, ', ')}">д-р …</td>
+                <td class="actions">
+                    <!-- Blocked means adding it would break an upper-bound rule. Shown with
+                         the reason rather than letting the database refuse it later. -->
+                    <span th:if="${c.blocked}" class="warn" th:text="#{${c.blockedReasonKey}}">blocked</span>
+                    <form th:unless="${c.blocked}" method="post"
+                          th:action="@{/mentor/candidates/{id}/subjects/add(id=${selection.applicationId})}"
+                          class="inline-form">
+                        <input type="hidden" name="courseId" th:value="${c.course.id}"/>
+                        <select name="semester">
+                            <option th:each="n : ${#numbers.sequence(c.course.semesterMin, c.course.semesterMax)}"
+                                    th:value="${n}" th:text="#{subject.semester(${n})}">I</option>
+                        </select>
+                        <button class="btn small" type="submit" th:text="#{subject.add}">Add</button>
+                    </form>
+                </td>
+            </tr>
+                </tbody>
+            </table>
+        </section>
+
+    </div>
+
+</main>
+<script th:src="@{/js/subject-picker.js}" defer></script>
+</body>
+</html>

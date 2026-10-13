@@ -45,7 +45,7 @@ class EnrollmentServiceTest {
         jdbc.execute("""
             TRUNCATE application_status_change, doctoral_student, study_contract_signature, study_contract,
                      mentor_consent, call_study_program_mentor, application, app_user, mentor,
-                     candidate, call_study_program, call, study_program RESTART IDENTITY CASCADE
+                     candidate, call_study_program, call, professor, study_program RESTART IDENTITY CASCADE
             """);
         jdbc.execute("""
             INSERT INTO study_program (id, code, name, name_en, duration_years, total_ects)
@@ -60,7 +60,9 @@ class EnrollmentServiceTest {
             INSERT INTO call_study_program (id, call_id, study_program_id, available_slots, tuition_amount,
                                             ects_min, ects_min_integrated, gpa_min, english_level_min)
             VALUES (1,1,1,10,60000,300,360,8.00,'B2');
-            INSERT INTO mentor (id, first_name, last_name, email) VALUES (1,'M','Mentor','m@example.mk');
+            -- The person and the accreditation are separate rows since V22.
+            INSERT INTO professor (id, first_name, last_name, email) VALUES (1,'M','Mentor','m@example.mk');
+            INSERT INTO mentor (id, professor_id) VALUES (1,1);
             INSERT INTO call_study_program_mentor (call_study_program_id, mentor_id, slots) VALUES (1,1,5);
             INSERT INTO candidate (id, first_name, last_name, email, date_of_birth, citizenship,
                                    identity_document_type, identity_document_number)
