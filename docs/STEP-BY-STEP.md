@@ -7,9 +7,9 @@ It is deliberately *not* a description of the project. For those, read:
 
 | You want | Read |
 |---|---|
-| What the project is | [`docs/notes/onboarding.md`](docs/notes/onboarding.md) |
+| What the project is | [`docs/notes/onboarding.md`](notes/onboarding.md) |
 | **What is left to build** — every task, by slice | [`TASKS.md`](TASKS.md) |
-| The conventions and the decisions behind them | [`CLAUDE.md`](CLAUDE.md) |
+| The conventions and the decisions behind them | [`CLAUDE.md`](../CLAUDE.md) |
 
 By the end of §6 you will have the app running with demo data and will have clicked
 through a complete candidate application. That takes about 30 minutes, most of it
@@ -26,7 +26,7 @@ downloads.
 | **Git** | — |
 
 Optional: `poppler` (`brew install poppler`, or `apt install poppler-utils`) — only if you
-want to read the PDFs in `docs/` yourself. They are the legal source of truth, and they are
+want to read the PDFs in `docs/sources/` yourself. They are the legal source of truth, and they are
 scanned text, so you need `pdftotext` to search them.
 
 Check what you have:

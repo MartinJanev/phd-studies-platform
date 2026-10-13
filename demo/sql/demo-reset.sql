@@ -1,6 +1,6 @@
 -- demo-reset.sql — put the demo database into a known good state.
 --
---   docker exec -i phd-db psql -U phd -d phd < demo/demo-reset.sql
+--   docker exec -i phd-db psql -U phd -d phd < demo/sql/demo-reset.sql
 --
 -- Safe to run as often as you like, including mid-demo if something goes sideways. It
 -- clears every candidature and list but keeps the accounts, the конкурс, the study

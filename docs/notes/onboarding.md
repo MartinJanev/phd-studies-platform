@@ -11,8 +11,8 @@ An index: which file to open, where code goes, how to name things. Conventions a
 
 | File | What it is | Open it when |
 |---|---|---|
-| [`../../TASKS.md`](../../TASKS.md) | **The single source of state.** Every remaining task, grouped into the five vertical slices, with size, blockers and done-when | You want to know what to build, or you just finished something |
-| [`../../STEP-BY-STEP.md`](../../STEP-BY-STEP.md) | The commands: clone → running app → merged PR. Plus the build pattern with real code, and troubleshooting | You are setting up, building a screen, or something broke |
+| [`../TASKS.md`](../TASKS.md) | **The single source of state.** Every remaining task, grouped into the five vertical slices, with size, blockers and done-when | You want to know what to build, or you just finished something |
+| [`../STEP-BY-STEP.md`](../STEP-BY-STEP.md) | The commands: clone → running app → merged PR. Plus the build pattern with real code, and troubleshooting | You are setting up, building a screen, or something broke |
 | [`../../CLAUDE.md`](../../CLAUDE.md) | Conventions, glossary, stack, and the reasoning behind every decision. Loaded automatically by Claude Code | You need to know *why*, or what a Macedonian term maps to |
 | [`../../README.md`](../../README.md) | The front door | Never, really — it points here |
 
@@ -20,8 +20,8 @@ An index: which file to open, where code goes, how to name things. Conventions a
 
 | File | What it is |
 |---|---|
-| [`../regulations.pdf`](../regulations.pdf) | The Правилник (Универзитетски гласник бр. 530, 31.12.2020). ~26 pages, Macedonian |
-| [`../professor-spec.pdf`](../professor-spec.pdf) | The professor's specification, with use-case diagrams |
+| [`../sources/regulations.pdf`](../sources/regulations.pdf) | The Правилник (Универзитетски гласник бр. 530, 31.12.2020). ~26 pages, Macedonian |
+| [`../sources/professor-spec.pdf`](../sources/professor-spec.pdf) | The professor's specification, with use-case diagrams |
 
 They are scanned text — `brew install poppler` (or `apt install poppler-utils`) and use
 `pdftotext` to search them.
