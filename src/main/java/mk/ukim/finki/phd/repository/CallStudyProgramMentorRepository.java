@@ -14,11 +14,15 @@ public interface CallStudyProgramMentorRepository
      * A candidate may only propose from this list — Art. 20(3) ties admission to the free
      * places of accredited mentors, and the V3 capacity trigger refuses anyone else.
      */
+    // The name lives on Professor since V22, so the fetch goes one hop further —
+    // without fetching it too, rendering displayName() in the picker would trigger
+    // a lazy load per row.
     @Query("""
            SELECT cspm FROM CallStudyProgramMentor cspm
            JOIN FETCH cspm.mentor m
+           JOIN FETCH m.professor p
            WHERE cspm.callStudyProgramId = :callStudyProgramId
-           ORDER BY m.lastName, m.firstName
+           ORDER BY p.lastName, p.firstName
            """)
     List<CallStudyProgramMentor> findAccreditedFor(Long callStudyProgramId);
 }

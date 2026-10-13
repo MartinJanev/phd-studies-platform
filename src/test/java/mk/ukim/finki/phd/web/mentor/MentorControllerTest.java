@@ -10,6 +10,7 @@ import mk.ukim.finki.phd.model.MentorConsent;
 import mk.ukim.finki.phd.model.StudyProgram;
 import mk.ukim.finki.phd.service.CurrentUser;
 import mk.ukim.finki.phd.service.MentorService;
+import mk.ukim.finki.phd.service.SubjectEnrolmentService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -37,6 +38,7 @@ class MentorControllerTest {
     @Autowired MockMvc mvc;
 
     @MockBean MentorService mentors;
+    @MockBean SubjectEnrolmentService subjects;
     @MockBean CurrentUser currentUser;
 
     @Test

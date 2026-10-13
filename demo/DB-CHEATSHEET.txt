@@ -1,0 +1,185 @@
+================================================================================
+ POKING AROUND IN THE DATABASE
+================================================================================
+
+ The database runs in a Docker container called  phd-db
+ Database: phd    User: phd    Host port: 5544   (NOT the usual 5432)
+
+
+--------------------------------------------------------------------------------
+ THE TWO WAYS IN
+--------------------------------------------------------------------------------
+
+ 1) ONE-OFF QUERY — good for the demo, everything on one line:
+
+      docker exec phd-db psql -U phd -d phd -c "SELECT * FROM call;"
+
+ 2) INTERACTIVE SESSION — much better for exploring. Note the -it:
+
+      docker exec -it phd-db psql -U phd -d phd
+
+    You get a  phd=#  prompt. Type \q to leave.
+
+
+--------------------------------------------------------------------------------
+ SEEING WHAT EXISTS  (inside the interactive session)
+--------------------------------------------------------------------------------
+
+ \dt              list all TABLES
+ \dv              list all VIEWS          (published_admission_list lives here)
+ \df              list all FUNCTIONS      (every trigger function — the guards)
+ \di              list all INDEXES
+ \d application   describe ONE table: columns, constraints, indexes, TRIGGERS
+ \d+ application  same, with comments — many tables carry an explanation
+
+ \x               toggle expanded output — turn this ON when a row is too wide
+ \q               quit
+
+ \d application  is the single most useful command. It shows, at the bottom:
+   "Check constraints:" — the rules the schema enforces on that table
+   "Triggers:"          — the guards that fire on insert/update/delete
+ That output IS the argument the project makes. Worth having on screen.
+
+
+--------------------------------------------------------------------------------
+ DUMP THE WHOLE DEMO STATE
+--------------------------------------------------------------------------------
+
+      docker exec -i phd-db psql -U phd -d phd < demo/inspect.sql
+
+ Read-only. Shows конкурси, programmes, logins, mentors, candidatures, prior
+ education, lists, appeals, enrollment and the last 15 audit rows.
+
+
+--------------------------------------------------------------------------------
+ THE QUESTIONS YOU ACTUALLY ASK MOST
+--------------------------------------------------------------------------------
+
+ Where is everyone right now?
+
+   docker exec phd-db psql -U phd -d phd -c \
+     "SELECT a.application_code, a.status, c.first_name||' '||c.last_name
+        FROM application a JOIN candidate c ON c.id=a.candidate_id ORDER BY a.id;"
+
+ What конкурси exist, and are they open?
+
+   docker exec phd-db psql -U phd -d phd -c \
+     "SELECT id, academic_year, status, submission_deadline::date FROM call ORDER BY id;"
+
+ Who can log in?
+
+   docker exec phd-db psql -U phd -d phd -c \
+     "SELECT username, role, full_name FROM app_user ORDER BY role;"
+
+ Which programme is which id?  (the number in /council/programmes/<id>)
+
+   docker exec phd-db psql -U phd -d phd -c \
+     "SELECT csp.id, c.academic_year, sp.code, csp.available_slots
+        FROM call_study_program csp JOIN call c ON c.id=csp.call_id
+        JOIN study_program sp ON sp.id=csp.study_program_id ORDER BY csp.id;"
+
+ What rules apply to a table?
+
+   docker exec phd-db psql -U phd -d phd -c "\d application"
+
+ Which migrations have run?
+
+   docker exec phd-db psql -U phd -d phd -c \
+     "SELECT version, description, success FROM flyway_schema_history ORDER BY installed_rank;"
+
+
+================================================================================
+ WHAT IS CURRENTLY IN THERE
+================================================================================
+
+ КОНКУРСИ — two, both ACTIVE, so both accept applications
+
+   id  year       status   submission closes   places (ИНФ / КНИ)
+   1   2026/2027  ACTIVE   2026-12-31          2  /  15      <- the demo конкурс
+   10  2027/2028  ACTIVE   2027-09-01          10 /  15
+
+   Note ИНФ on конкурс 1 has TWO places on purpose — three eligible candidates
+   compete for them, so the capacity line is visible in step 05.
+
+   Each конкурс offers the same two study programmes:
+     ИНФ  Информатика                       gpa_min 8.00, Art.21 exception 7.50
+     КНИ  Компјутерски науки и инженерство   gpa_min 8.00, NO exception
+   That difference is the whole of step 04.
+
+
+ MENTORS — exactly ONE person, accredited four times
+
+   проф. д-р Билјана Тојтовска Рибарски   (mentor id 1, active)
+     2026/2027 ИНФ  3 places
+     2026/2027 КНИ  3 places
+     2027/2028 ИНФ  4 places
+     2027/2028 КНИ  6 places
+
+   "Accredited" means a row in call_study_program_mentor: this mentor, on this
+   programme of this конкурс, with N places. Art. 20(3) requires the конкурс to be
+   tied to such a list, and V15 REFUSES to publish a конкурс whose programmes have
+   none — which is why demo/new-call.sql attaches one automatically.
+
+   She logs in as  mentor  and grants her own Art. 31 consent.
+
+   If you ever want a second mentor:
+     docker exec phd-db psql -U phd -d phd -c \
+       "INSERT INTO mentor (first_name,last_name,email,academic_title,active)
+        VALUES ('Ана','Мадевска Богданова','ana.m@finki.ukim.mk','проф. д-р',TRUE);"
+     then accredit her on a programme:
+     docker exec phd-db psql -U phd -d phd -c \
+       "INSERT INTO call_study_program_mentor (call_study_program_id, mentor_id, slots)
+        SELECT 1, id, 2 FROM mentor WHERE last_name='Мадевска Богданова';"
+
+
+ LOGINS — all password  lozinka
+
+   STAFF
+     sluzba        ADMIN_OFFICE     Студентска служба
+     koordinator   COORDINATOR      Координатор
+     sovet         SP_COUNCIL       Совет на студиската програма
+     strucen       DOCTORAL_BOARD   Стручен совет
+     mentor        MENTOR           проф. д-р Билјана Тојтовска Рибарски
+     admin         (CANDIDATE role, but can_act_as_any_role = TRUE)
+                   The break-glass account. It can switch into any role from the UI
+                   and reach /admin. Its stored role is CANDIDATE because the flag,
+                   not the role column, is what grants the switching.
+
+   DEMO CANDIDATES  (created by demo-reset.sql)
+     ana           has a DRAFT ready to fill in and submit
+     bojan         SUBMITTED, with two real PDFs attached
+     vera          mid-review, ИНФ — 7.90 + 9.10, the Art.21 exception case
+     goran         mid-review, КНИ — IDENTICAL numbers, no exception
+     marija        ELIGIBLE, ready to rank
+     nikola        ELIGIBLE, ready to rank
+
+   LEFTOVERS from earlier clicking — harmless, ignore them
+     marko, avonamolos    older candidate accounts
+
+
+================================================================================
+ CAREFUL
+================================================================================
+
+ Anything that writes goes through the same guards as the app, which is the point —
+ but it means a hand-written UPDATE can be refused, and that is correct behaviour,
+ not a broken database.
+
+ Two you will meet:
+
+   Changing a status by hand needs an actor, or V2 rejects it:
+     BEGIN;
+     SET LOCAL app.actor_role = 'SYSTEM_ADMIN';
+     SET LOCAL app.actor_user = 'you';
+     UPDATE application SET status = '...' WHERE id = ...;
+     COMMIT;
+   Easier: use the admin screen in the app, which does exactly this.
+
+   Deleting a published list needs the documented override:
+     BEGIN;
+     SET LOCAL app.admin_override = 'true';
+     DELETE FROM admission_list WHERE ...;
+     COMMIT;
+
+ And the reset script is always the safe way back:
+     docker exec -i phd-db psql -U phd -d phd < demo/demo-reset.sql

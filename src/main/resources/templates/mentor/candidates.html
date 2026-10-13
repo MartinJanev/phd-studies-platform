@@ -22,6 +22,7 @@
             <th th:text="#{admin.candidate}">Candidate</th>
             <th th:text="#{my.applications.status}">Status</th>
             <th th:text="#{mentor.consent}">Consent</th>
+            <th th:text="#{mentor.subjects}">Subjects</th>
         </tr>
         </thead>
         <tbody>
@@ -42,6 +43,15 @@
                     <button class="btn small" name="granted" value="true"  type="submit" th:text="#{mentor.grant}">Grant</button>
                     <button class="btn small danger" name="granted" value="false" type="submit" th:text="#{mentor.refuse}">Refuse</button>
                 </form>
+            </td>
+            <td class="actions">
+                <!-- Subject selection opens on the конечна листа; before that the service
+                     would refuse, so the link is not offered. -->
+                <a th:if="${a.status == 'FINAL_ACCEPTED' or a.status == 'ENROLLED'}"
+                   class="btn small"
+                   th:href="@{/mentor/candidates/{id}/subjects(id=${a.id})}"
+                   th:text="#{mentor.subjects}">Subjects</a>
+                <span th:unless="${a.status == 'FINAL_ACCEPTED' or a.status == 'ENROLLED'}">—</span>
             </td>
         </tr>
         </tbody>

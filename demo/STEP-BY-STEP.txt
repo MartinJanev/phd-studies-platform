@@ -1,0 +1,244 @@
+================================================================================
+ DEMO — STEP BY STEP
+ Docs: BRIEFING.txt explains why each step is there. Read that once beforehand.
+================================================================================
+
+ App:        http://localhost:8090
+ Passwords:  lozinka   (every account)
+ Total:      ~15 min demo + ~4 min closing
+
+
+--------------------------------------------------------------------------------
+ BEFORE THEY WALK IN
+--------------------------------------------------------------------------------
+
+ [ ] 1. Start the database
+        docker start phd-db
+
+ [ ] 2. Start the app
+        cd ~/projects/phd
+        export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
+        ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev \
+          -Dspring-boot.run.arguments="--server.port=8090 --spring.datasource.url=jdbc:postgresql://localhost:5544/phd"
+
+ [ ] 3. Stage the data  (safe to re-run ANY time, takes ~1 second)
+        docker exec -i phd-db psql -U phd -d phd < demo/demo-reset.sql
+
+ [ ] 4. Open 3 browser windows, logged in as:  ana | sluzba | sovet
+        (switching accounts mid-demo is what eats time)
+
+ [ ] 5. Keep one terminal free for the closing section.
+
+ OPTIONAL — need a fresh конкурс to publish live?
+        docker exec -i phd-db psql -U phd -d phd -v year="'2028/2029'" -v start=2028 < demo/new-call.sql
+        Creates it as DRAFT with programmes, documents and mentors already attached,
+        so you can just press Објави. Without the mentors it cannot be published at all.
+
+
+--------------------------------------------------------------------------------
+ STEP 00 — FRAME IT  (30 sec, before you click anything)
+--------------------------------------------------------------------------------
+
+ SAY: "This manages admission to doctoral studies at ФИНКИ — from opening a конкурс
+       to a student's матичен број. It follows the Правилник for third-cycle studies.
+       The thing I want to show is that the rules are not in the Java. They are in the
+       database. The application cannot break them even if my code is wrong."
+
+
+--------------------------------------------------------------------------------
+ STEP 01 — THE КОНКУРС                          [ koordinator ]      ~2 min
+--------------------------------------------------------------------------------
+
+ [ ] Конкурси -> open 2026/2027
+ [ ] Point at: organiser, selection criteria, 5 deadlines, places per programme
+ [ ] Go back, start a NEW конкурс
+ [ ] Click "Рок за пријавување", pick a date
+ [ ] Now click "Рок за приговор" -> everything before that date is GREYED OUT
+
+ SAY: "The five deadlines have to run in order. That is not validation I wrote in the
+       form — it is a CHECK constraint from the very first migration. The date picker
+       just knows about it, so you cannot even pick a date that would break it."
+
+ WHY: Art. 30 puts every рок on the конкурс. Art. 20(5) lists what it must contain.
+      No threshold — not GPA 8.00, not 300 credits — appears anywhere in the code.
+
+
+--------------------------------------------------------------------------------
+ STEP 02 — A CANDIDATE APPLIES                  [ ana ]              ~2 min
+--------------------------------------------------------------------------------
+
+ [ ] Мои кандидатури -> open her DRAFT
+ [ ] Add prior education: FIRST_CYCLE, 180 ECTS, 8.50
+ [ ] Click the pencil to edit it -> dialog opens (same date picker inside)
+ [ ] Try "Поднеси ја кандидатурата" BEFORE uploading documents -> REFUSED
+ [ ] Upload the 2 mandatory documents, then submit
+
+ SAY: "That refusal is not the form checking. It is a trigger. Article 25 says the
+       конкурс names its required documents, so the database counts them at the moment
+       of submission."
+
+
+--------------------------------------------------------------------------------
+ STEP 03 — THE ADMINISTRATIVE GATE              [ sluzba ]           ~1.5 min
+--------------------------------------------------------------------------------
+
+ [ ] Административна проверка -> open Бојан Петров
+ [ ] CLICK ONE OF THE ATTACHED DOCUMENTS -> the PDF opens.  Say this out loud.
+ [ ] "Премини на академска проверка" -> read the confirm dialog
+
+ SAY: "The служба is certifying that the documentation is complete, so it has to be
+       able to actually read it. That is the whole job of this screen."
+
+
+--------------------------------------------------------------------------------
+ STEP 04 *** THE CENTREPIECE ***                [ sovet ]            ~3 min
+          SLOW DOWN. This is the best thing in the project.
+--------------------------------------------------------------------------------
+
+ [ ] Академска проверка -> open ВЕРА ИЛИЕВА  (ИНФ)
+ [ ] Point at the facts table:  300 ЕКТС збирно  /  најнизок просек 7.90
+ [ ] SAY THE AVERAGE OUT LOUD: 7.90 and 9.10 average to 8.50
+ [ ] Approve all three -> "исполнети со исклучок (чл. 21)"
+
+ [ ] Now open ГОРАН НАУМОВ  (КНИ)
+ [ ] IDENTICAL prior education. No exception shown on this programme.
+ [ ] Approve all three -> "не ги исполнува условите"
+
+ SAY: "Same numbers. Opposite legal outcome. The only difference is one nullable column
+       on the study programme — Информатика grants the Article 21 exception at 7.50,
+       Компјутерски науки does not. Nobody wrote an if-statement for that."
+
+ WHY: Art. 21 aggregates the SAME studies two different ways:
+        ECTS   -> збирно  (summed across cycles)
+        просек -> посебно (every cycle must clear the bar on its own)
+      Averaging the просек would admit people the article excludes. That single
+      misreading is the bug the whole eligibility model is shaped to avoid.
+
+
+--------------------------------------------------------------------------------
+ STEP 05 — RANKING AND THE TWO LISTS            [ sovet ]            ~2.5 min
+--------------------------------------------------------------------------------
+
+ [ ] Прелиминарни листи -> Информатика
+     ** If you have NOT yet decided Вера, the screen REFUSES to form the lists and
+        names who is still under review. Show that first if you can. **
+ [ ] 3 eligible candidates, 2 PLACES. Set the order. Form the lists.
+ [ ] Show BOTH lists:
+        - листа на примени              (the top 2)
+        - посебна листа                 (the 3rd ranked AND the ineligible one)
+ [ ] Publish the admitted list -> read the confirm dialog out loud
+
+ SAY: "The order is the совет's. Article 27 forms the list on the конкурс's own
+       criteria, which are free text — so there is no formula to write. The system asks
+       for a complete ranking and refuses a tie, because guessing would mean deciding
+       which candidate they meant to leave out."
+
+ WHY: Art. 26(2) — the посебна листа is for those failing "условите И критериумите",
+      which is why it holds BOTH the ineligible and the one who ranked below the places.
+      Art. 26(3) — published lists show шифра only, never a name.
+
+
+--------------------------------------------------------------------------------
+ STEP 06 — ПРИГОВОР                             [ goran -> sovet ]   ~1.5 min
+--------------------------------------------------------------------------------
+
+ [ ] As goran: open his rejected candidature, file a приговор with a rationale
+ [ ] Try to file a SECOND one -> REFUSED
+ [ ] As sovet: Приговори -> decide it. Read the warning before saving.
+
+ SAY: "Article 28 says the decision on an appeal is final, so the system enforces
+       exactly that: one приговор per candidature, one ruling, no edit afterwards."
+
+
+--------------------------------------------------------------------------------
+ STEP 07 — FINAL LIST, CONTRACT, ENROLLMENT     [ strucen -> ana ]   ~2 min
+--------------------------------------------------------------------------------
+
+ [ ] As strucen: Стручен совет -> Утврди конечна листа -> Објави
+ [ ] As ana: Запишување -> Генерирај договор
+ [ ] Try to confirm enrollment with ONE signature -> REFUSED
+ [ ] Collect all three:  ana (студент) | koordinator (раководител) | sluzba (декан)
+ [ ] Confirm enrollment with a матичен број
+
+ SAY: "Article 32 wants three signatures — the student, the programme head and the dean.
+       The refusal at one signature is a trigger counting them at the moment of
+       enrollment."
+
+
+================================================================================
+ THE CLOSE — THE DATABASE WITH THE APP SWITCHED OFF        ~4 min
+ This is a databases course. Finish in a terminal, not the browser.
+================================================================================
+
+ [ ] Try to edit a published list:
+
+     docker exec phd-db psql -U phd -d phd -c \
+       "UPDATE admission_list SET published_by='someone' WHERE published;"
+
+     -> a published list is immutable (Art. 29(3)); use the administrative override
+
+
+ [ ] Try to move a конкурс backwards:
+
+     docker exec phd-db psql -U phd -d phd -c \
+       "UPDATE call SET status='DRAFT' WHERE status='ACTIVE';"
+
+     -> недозволена промена на состојба на конкурсот: ACTIVE -> DRAFT (чл. 20)
+
+
+ [ ] Try an illegal jump in the status machine:
+
+     docker exec phd-db psql -U phd -d phd -c \
+       "UPDATE application SET status='ENROLLED' WHERE status='DRAFT';"
+
+     -> refused: no actor, and no such edge in allowed_transition
+
+
+ SAY: "Every one of those is a trigger or a constraint. I could delete the entire Java
+       application and the rules would still hold. That is what I wanted to build."
+
+
+ [ ] IF THERE IS TIME — the audit trail:
+
+     docker exec phd-db psql -U phd -d phd -c \
+       "SELECT from_status, to_status, actor_role, actor_user, reason_code \
+          FROM application_status_change ORDER BY changed_at DESC LIMIT 12;"
+
+ SAY: "Every status change records who did it, when, and — for a rejection — a
+       machine-readable reason, not free text. Article 23 makes these legal acts, so
+       they have to be reconstructable."
+
+
+================================================================================
+ THE CAST
+================================================================================
+
+ ana          Кандидат                      steps 02, 07 — has a draft ready
+ sluzba       Административна служба        step 03, dean signature in 07
+ sovet        Совет на студиската програма  steps 04, 05, 06
+ koordinator  Координатор                   step 01, head signature in 07
+ strucen      Стручен совет                 step 07 — the конечна листа
+ mentor       Ментор                        Art. 31 consent, if asked
+ admin        Систем администратор          break-glass, can switch to any role
+
+ vera         Кандидат (ИНФ)                step 04 — the exception case
+ goran        Кандидат (КНИ)                step 04 rejection, step 06 приговор
+ bojan        Кандидат (ИНФ)                step 03 — has 2 real PDFs attached
+ marija       Кандидат (ИНФ)                step 05 — ranking
+ nikola       Кандидат (ИНФ)                step 05 — ranking
+
+
+================================================================================
+ IF SOMETHING BREAKS
+================================================================================
+
+ - Re-run the reset. Do not debug live.
+       docker exec -i phd-db psql -U phd -d phd < demo/demo-reset.sql
+
+ - Page looks stale after a change?  Hard refresh: Cmd+Shift+R
+
+ - Lost track of who is logged in?  The username is top right on every screen.
+
+ - A screen refuses something and you did not expect it?  READ THE MESSAGE OUT LOUD.
+   It is almost certainly a guard doing its job, and that is the whole thesis.
+   "That is the system refusing me, and it is right to."

@@ -438,6 +438,44 @@ Take `role` from `currentUser.role().orElseThrow()` — **never** hardcode `Acto
 
 ---
 
+## Slice 6 — Наставен кадар, предмети и потпис од ментор
+
+> **The mentor's side of subject enrollment.** Once a candidate is `FINAL_ACCEPTED`, their
+> mentor picks the candidate's subjects for the semester and signs them — the `Потпис`
+> column of the existing FINKI student screen, from the mentor's end.
+>
+> **Receives:** `FINAL_ACCEPTED`. **Hands on:** a signed subject list per semester.
+> **Source:** the КНИ accreditation elaborate (`docs/kni_doktorski_elaborat.pdf`), pages 17–24 —
+> **not the Правилник**. The elaborate defines the catalogue; cite its table, not an article.
+
+| ☐ | # | Task | Size | Blocked by | Files |
+|---|---|---|---|---|---|
+| ✅ | T6.1 | `professor` table; `mentor` becomes a role referencing it (person ≠ accredited ментор) | M | — | `V22` |
+| ✅ | T6.2 | `course` + `course_teacher`; `code` nullable — four courses in the source have none | M | T6.1 | `V22` |
+| ✅ | T6.3 | Seed 51 наставници, 71 предмети, 129 ангажмани from Табели 6.1, 6.2.1–6.2.3, 7.1 | L | T6.2 | `V23` |
+| ✅ | T6.4 | `student_course_enrolment` + four guard triggers (gate, semester, freeze, no-delete) | M | T6.3 | `V24` |
+| ✅ | T6.5 | Mentor screen: pick subjects for a `FINAL_ACCEPTED` candidate, four grouped pickers | L | T6.4 | `MentorController`, `mentor/subjects.html` |
+| ✅ | T6.6 | Sign / sign-all / withdraw, with actor + timestamp; signed rows frozen in the DB | M | T6.5 | `SubjectEnrolmentService` |
+| ✅ | T6.7 | The four selection rules — pure domain + DB triggers + council-review view | M | T6.6 | `V25`, `SelectionRules` |
+| ☐ | T6.8 | The Совет's review workflow for cross-programme choices (rule 4 is only surfaced) | M | T6.7 | — |
+
+**⚠️ Notes**
+- **Gate:** the mentor may act from `FINAL_ACCEPTED` (decided 2026-09-23), not `ENROLLED`.
+- **The mentor picks *and* signs** — there is no candidate-side selection step in this slice.
+- **Selection rules are enforced twice**, in `SelectionRules` (pure domain, no Spring or DB)
+  and again in V25's triggers. Rules 2 and 3 are upper bounds and fire as a subject is
+  added; **rule 1 is a lower bound so it can only be checked at signing** — a selection with
+  one elective is in progress, not in violation. Rule 4 is a review obligation, not a bar:
+  `selection_needing_council_review` surfaces it and T6.8 would act on it.
+- **Задолжителни предмети are outside every rule** — nobody chooses them, so counting their
+  teachers would let a selection satisfy rule 1 with no real choice made.
+- **Four courses carry no code in the source** and one (`Статистички методи во истражување`)
+  appears only in Табела 7.1, in no catalogue. Codes are NULL — **do not invent them.**
+- **`КНИ-С40` is missing from Табела 7.1**; its teacher comes from the course-description
+  annex instead. Cited in `V23`.
+
+---
+
 ## Cross-cutting
 
 > Not owned by a slice. Small, and each one is visible in a demo.

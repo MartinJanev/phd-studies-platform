@@ -48,7 +48,7 @@ class AdmissionListServiceTest {
         jdbc.execute("""
             TRUNCATE admission_list_entry, admission_list, application_condition_result,
                      application_status_change, mentor_consent, call_study_program_mentor, mentor,
-                     prior_education, application, call_study_program, candidate, call, study_program
+                     prior_education, application, call_study_program, candidate, call, professor, study_program
             RESTART IDENTITY CASCADE
             """);
         jdbc.execute("""
@@ -68,8 +68,10 @@ class AdmissionListServiceTest {
                                             ects_min, ects_min_integrated, gpa_min, english_level_min)
             VALUES (1,1,1,3,60000,300,360,8.00,'B2');
 
-            INSERT INTO mentor (id, first_name, last_name, email, active)
-            VALUES (1,'Билјана','Тојтовска','b@finki.mk',TRUE);
+            -- The person and the accreditation are separate rows since V22.
+            INSERT INTO professor (id, first_name, last_name, email)
+            VALUES (1,'Билјана','Тојтовска','b@finki.mk');
+            INSERT INTO mentor (id, professor_id, active) VALUES (1,1,TRUE);
             INSERT INTO call_study_program_mentor (call_study_program_id, mentor_id, slots) VALUES (1,1,10);
 
             INSERT INTO candidate (id, first_name, last_name, email, date_of_birth, citizenship,

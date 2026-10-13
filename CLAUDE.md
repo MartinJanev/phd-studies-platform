@@ -370,21 +370,10 @@ section are *findings about the references*, not our configuration):
 | Maven wrapper | **3.8.7**, committed; no local Maven install needed |
 | Testcontainers | pinned to **1.21.4**, overriding Boot's managed 1.19.8 (see Commands) |
 
-The references, for comparison:
-
-- **Java 17** (`<java.version>17</java.version>` in both POMs). Docker images are
-  `openjdk:17.0.2` (common-model) / `openjdk:17` (magisterski).
-- **Spring Boot** via `spring-boot-starter-parent`: **3.1.0** in common-model,
-  **3.1.3** in magisterski. Neither pins Spring Boot centrally — each service picks
-  its own parent version.
-- **Maven** with the wrapper committed (`./mvnw`). Wrapper distributions differ:
-  **3.9.4** (common-model), **3.8.7** (magisterski).
-- **Lombok** on entities everywhere, and excluded from the Spring Boot repackage
-  plugin in both POMs.
-- Not a multi-module build. **Each service is its own standalone single-module
-  Maven project** with `src/main/java` + `src/main/resources`. There is no parent
-  aggregator POM and no `<modules>` anywhere. The PhD system should be a new
-  standalone repo in the same shape, not a module added to either reference.
+The references run the same Java 17 + Spring Boot 3.1.x + Lombok stack on older Boot
+versions; read their POMs if you need specifics. The one shape worth stating: neither
+is a multi-module build — **each service is its own standalone single-module Maven
+project**, and the PhD system follows that, not a module added to either reference.
 
 ### Coordinates and package naming
 
@@ -421,42 +410,21 @@ only**, for DTOs that cross the web boundary. Do not create `model/dtos`.
 
 ### How magisterski consumes common-model — **by copy, not dependency**
 
-This is the single most important finding, and it is not what the naming suggests.
-
-- magisterski's POM has **no dependency on common-model**. Nothing under
-  `magisterski/src` references `commonmodel` or `mk.ukim.finki.wp` at all
-  (verified by grep — zero hits). common-model is not published or consumed as an
-  artifact by magisterski.
-- Instead, a **subset of common-model classes is copied** into
-  `vp.magisterski.model.shared` (`Professor`, `ProfessorTitle`, `Room`, `RoomType`,
-  `Student`, `StudyProgram`, `User`, `UserRole`) and
-  `vp.magisterski.model.accreditations` (`StudyCycle` only) — 9 of common-model's
-  163 classes.
-- The copies have **diverged**. `Student` adds `displayName()`. `StudyProgram` adds
-  `durationYears`, `graduationTitle`, `graduationTitleEn`, `studyCycle`,
-  `coordinator`, and `descriptiveName()` — fields common-model's `StudyProgram`
-  does not have. So the copies are not stale duplicates; they are local extensions
-  of a shared table.
-
-What actually binds the services together is **the database, not the code**: both
-`application.properties` point at the same `finki-services-db`, and both run
-`spring.jpa.hibernate.ddl-auto=validate` against it. common-model owns the schema;
-each service maps the slice of it that it needs.
+Despite the naming, magisterski has **no dependency on common-model**. It copies a
+handful of classes and lets them diverge; what actually binds the services together
+is **the shared database, not the code**.
 
 **Decision: the PhD system owns its own tables.** We do not extend shared tables,
 and there is no schema-compatibility constraint on us, because we are not on their
-database (see the standalone-database decision above).
-
-Doctoral admissions has entities with **no analogue in the master's system** —
-mentor consent, `DoctoralStudiesBoard` (Стручен совет) decisions, appeals, and
-anonymization codes. These are the substance of the module. There is nothing to
-extend even if we wanted to.
+database (see the standalone-database decision above). Doctoral admissions has
+entities with **no analogue in the master's system** — mentor consent,
+`DoctoralStudiesBoard` (Стручен совет) decisions, appeals, and anonymization codes.
+There is nothing to extend even if we wanted to.
 
 So the copy-the-shared-classes pattern applies to us **only** as "re-model what we
-need in our own package, informed by how common-model shaped it." A copied
-`Student` or `StudyProgram` here is **our** entity in **our** schema, free to
-diverge — not a mirror of a table someone else owns. Note the references already
-diverge their copies from common-model, so even there the copy is not a mirror.
+need in our own package, informed by how common-model shaped it."
+
+**Evidence and the full comparison: `docs/notes/background/reference-conventions.md`.**
 
 ### Persistence and migrations
 
@@ -473,127 +441,65 @@ V2__<description>.sql
 V3__<description>.sql
 ```
 
-**Current state: V1–V14 are applied. The next free number is V15.** There is **no V13** —
+**Current state: V1–V25 are applied. The next free number is V26.** There is **no V13** —
 the number was skipped while numbering and no such file ever existed in any branch. Nothing
 is missing; don't go looking for it. Claim your number in the group chat before writing a
-migration, so two people don't both create a V15. Every migration cites in a header comment
-the article of the Правилник it enforces. **Never edit an applied migration** — Flyway
-checksums them and will refuse to start.
+migration, so two people don't both create a V24. Every migration cites in a header comment
+the article of the Правилник it enforces — or, where the rule comes from the elaborate
+rather than the Правилник (V22/V23, the course catalogue), says so and cites the table.
+**Never edit an applied migration** — Flyway checksums them and will refuse to start.
 
 **Do not adopt common-model's `V1_<n>__` scheme.** It is an artifact of their
 accumulated history, and Flyway parses it as **version 1.150**, not 150 — the
 underscore is a minor-version separator, so their entire chain is 152 point
 releases of version 1. We start clean and have no reason to inherit that.
 
-- **PostgreSQL 17** (`postgres:17` in common-model's `docker-compose.yml`), exposed
-  on host port **54322**, database `finki-services-db`, user `finki_admin`.
-  Credentials are committed in plaintext in both `application.properties` and the
-  compose file. common-model's README states **"No changes to the database
-  connection configurations are allowed."**
-- **Flyway, owned exclusively by common-model.** `flyway-core` is a dependency of
-  common-model only. All **152 migrations** live in
-  `common-model/src/main/resources/db/migration`, versioned `V1_<n>__<name>.sql`
-  (note the **single-underscore `V1_` prefix with a flat integer**, currently up to
-  `V1_150`, *not* semantic `V1_1__`). magisterski has **no `db/` directory and no
-  Flyway dependency at all**.
-- Migrations are applied by **running the common-model Spring Boot app**, not by a
-  Maven goal. Its README: `git pull`, then run common-model — "This should be done
-  regularly in order to have the latest data."
-- Both services use `spring.jpa.hibernate.ddl-auto=validate` and
-  `PostgreSQLDialect`. **No service creates or alters schema at runtime.**
-- ID generation is inconsistent: bare `@GeneratedValue` (38 occurrences) dominates
-  over explicit `GenerationType.IDENTITY` (13) and one `SEQUENCE` with a named
-  generator. Bare `@GeneratedValue` on Hibernate 6 means `SEQUENCE`. Pick one
-  strategy for the PhD module and use it consistently.
-- Entity style: `@Getter @Setter @NoArgsConstructor` on essentially every entity,
-  usually with `@ToString` and `@AllArgsConstructor`; `@Data` is rare (3 uses).
-  `equals`/`hashCode` are hand-written in the Hibernate-safe form
-  (`Hibernate.getClass(...)` comparison, ID-based equality, `getClass().hashCode()`).
-- **Read/write split via two entities on one table:** `MasterThesisAggregate` is
-  the read-write aggregate root; `MasterThesisView` maps the same `master_thesis`
-  table with `@Immutable` for list/query screens. Useful pattern for our
-  preliminary/final list screens.
-- `JpaSpecificationRepository<T, ID>` (a `@NoRepositoryBean` interface) plus
-  `FieldFilterSpecification` is how filtered/paged queries are built.
-- `TrackedHistoryEntity` (`@MappedSuperclass` in common-model) offers audit-ish
-  history by serializing entity state to a `historyJson` element collection on
-  `@PrePersist`/`@PreUpdate`. **Only 6 of 106 entities use it**, and the
-  user-attribution code is *commented out* with `// todo: uncomment in the target
-  project`. **Do not rely on it for our audit-trail invariant** — it does not
-  record an actor as shipped, and it stores whole-state snapshots rather than
-  structured reasons. magisterski instead uses a dedicated
-  `MasterThesisStatusChange` entity (timestamp, `nextStatus`, `statusChangedBy`
-  user, free-text `note`, `approved`), which is much closer to what we need — but
-  note its reason is **free text only**, which our invariant #5 forbids.
+- **ID generation:** pick one strategy for the PhD module and use it consistently.
+  The references mix bare `@GeneratedValue` with explicit `IDENTITY` and `SEQUENCE`,
+  which is what we are avoiding. Note bare `@GeneratedValue` on Hibernate 6 means
+  `SEQUENCE`.
+- **Do not rely on common-model's `TrackedHistoryEntity` for our audit-trail
+  invariant.** It serializes whole-state snapshots to JSON and, as shipped, records
+  no actor — its user-attribution code is commented out. magisterski's dedicated
+  `MasterThesisStatusChange` entity is much closer to what we need, but its reason is
+  **free text only**, which our invariant #5 forbids.
+- **Read/write split via two entities on one table** (`MasterThesisAggregate` +
+  an `@Immutable` `MasterThesisView`) is a useful pattern for our preliminary/final
+  list screens.
+
+**Entity style, repository conventions, and the full reference comparison:
+`docs/notes/background/reference-conventions.md`.**
 
 ### Status machine and transitions (directly relevant to our domain)
 
-magisterski models its workflow in the `MasterThesisStatus` enum, where **each
-constant carries its own ordinal number, its next status, and the `Set<AppRole>`
-allowed to act on it**. Transition side effects live in
-`service/transition/handlers/*` (14 handlers), each implementing
-`ThesisStatusTransitionHandler` (`handle(thesis, status)` / `canHandle(status)`),
-discovered by Spring via `ThesisTransitionHandlerRegistry`, which selects the
-first handler matching the target status. `AbstractTransitionHandler` supplies
-shared notification-recipient lookups.
-
-**Finding: the registry does not support guards. Verified — do not reuse it as
-one.** Our transitions need role *and* deadline checks, not just source→target
-validity, and the registry can express none of the three:
-
-- `canHandle(to)` receives **only the target status** — no `from`, no actor, no
-  clock. It cannot decide whether a transition is *permitted*, only which handler
-  is *interested* in the destination.
-- `handle(thesis, status)` returns **void**. A handler has no way to veto.
-- Decisively: the only call site is `MasterThesisServiceImpl.sendNotification(…)`
-  (line 464), which runs **after** `action.accept(thesis)` and
-  `masterThesisAggregateRepository.save(thesis)` in `processWorkflowAction`. The
-  registry fires **after the transition has already happened and been persisted.**
-  It is a post-transition notification dispatcher, not a gate. All 14 handlers send
-  email.
+**Finding: magisterski's `ThesisTransitionHandlerRegistry` does not support guards.
+Verified — do not reuse it as one.** It fires *after* the transition has already been
+persisted, so it is a post-transition notification dispatcher, not a gate. Its
+handlers receive only the target status, and return `void`.
 
 **Decision: we build our own guard mechanism.** The registry pattern may still be
 reused *for its actual job* — dispatching side effects after a committed
 transition — but never as the thing that decides whether a transition is legal.
 
-**The precedent worth taking is elsewhere:** `MasterThesisAggregate
-.validateStatusChange(user, nextStatus)` (line 536) is a real guard and is close
-to the shape we need — it checks, in order, (1) the **deadline**
-(`masterThesisDueDate`, throws if `LocalDate.now()` is past it), (2) **from→to
-validity** via `validateStatusTransition(newStatus)`, which does consult
-`this.status`, and (3) the **actor's role** via `checkPermission(user, nextStatus)`
-against the enum's `allowedFor` set. That is deadline + transition + role in the
-domain layer — exactly our three requirements.
-
-But note **it is applied inconsistently**, which is the trap to avoid. It guards
-exactly one write path — the private `recordStatusChange` (line 509), which 23
-workflow methods correctly route through. Its only other caller is `shouldDisplay`
-(line 661), a **UI predicate** that wraps it in try/catch to decide whether to
-render a button. Meanwhile `changeStatus` (line 158) — a **public** state-mutating
-method — does not call it at all, substituting an ad-hoc
-`isAdmin || isLegalAdmin || isStudentService` check and skipping the deadline and
-from→to checks entirely. It is reachable from `POST /admin/to-status/{thesisId}`
-with a client-supplied target status. So the funnel design is sound and one
-sibling method defeats it.
+**The precedent worth taking is `MasterThesisAggregate.validateStatusChange`**, which
+checks deadline + from→to validity + actor role in the domain layer — exactly our
+three requirements. But it is **applied inconsistently**: it guards one write path
+while a sibling public mutator (`changeStatus`, reachable from
+`POST /admin/to-status/{thesisId}` with a client-supplied status) skips it entirely.
+The funnel design is sound and one sibling method defeats it.
 
 Our invariant ("transitions are explicit and guarded — no ad-hoc status assignment
-anywhere") requires the guard be **unbypassable**: one funnel every transition goes
-through, with no public mutator alongside it — and, per the standalone-database
-decision, backed by DDL constraints so that no future code path can route around it
-at all.
+anywhere") therefore requires the guard be **unbypassable**: one funnel every
+transition goes through, with no public mutator alongside it — and, per the
+standalone-database decision, backed by DDL constraints so that no future code path
+can route around it at all.
 
-**Full trace, with line numbers: `docs/notes/background/guard-bypass-in-magisterski.md`.**
-Read it before designing our transition guard.
+**Full trace, with line numbers: `docs/notes/background/guard-bypass-in-magisterski.md`;
+the surrounding reference conventions: `docs/notes/background/reference-conventions.md`.**
+Read the first before designing our transition guard.
 
-Also relevant: `MasterThesisStatusChangeServiceImpl` is ~90% commented-out dead
-code, and its one live method is a stub with `//TODO` branches. Do not read it as a
-pattern.
-
-**Finding: no i18n exists in either reference.** The enum embeds hardcoded
-Macedonian display strings (`"23. Студентска служба архивира и валидира."`), and
-there is no `messages*.properties` and no `MessageSource` anywhere. Our i18n-keys
-rule is therefore a deliberate deviation with no precedent to copy — we own the
-setup.
+**Finding: no i18n exists in either reference.** Our i18n-keys rule is therefore a
+deliberate deviation with no precedent to copy — we own the setup.
 
 ### Web and security
 
@@ -606,25 +512,18 @@ the `reference/magisterski` repo is a worked example of exactly this shape (Spri
 `@Controller` + Thymeleaf views, Spring Security). The frontend and backend live in the
 same project; there is no JSON API layer to design or a separate frontend to deploy.
 
-- Server-rendered **Thymeleaf** (77 templates, 18 static assets) with
-  `thymeleaf-layout-dialect` 3.2.1 and `thymeleaf-extras-springsecurity6`. Spring
-  MVC `@Controller` returning view names; no REST API layer.
-- **Spring Security with CAS** (`spring-security-cas`) under a `cas` profile;
-  `SecurityConfiguration` (`@Profile("!cas")`) falls back to HTTP Basic locally.
-- **Authorization is URL-pattern-based**, centralized in `AuthConfig.authorize()`
-  with `requestMatchers(...).hasAnyRole(...)`. There is exactly **one**
-  `@PreAuthorize`-style usage in the whole codebase. Our requirement that
-  authorization be "enforced per transition" is *not* met by this pattern —
-  URL-level roles cannot express "this role may perform this transition from this
-  state." Expect to enforce in the domain layer and treat `AuthConfig` as a
+- Server-rendered **Thymeleaf** with `thymeleaf-layout-dialect` and
+  `thymeleaf-extras-springsecurity6`. Spring MVC `@Controller` returning view names;
+  no REST API layer.
+- **Authorization in the references is URL-pattern-based**, centralized in
+  `AuthConfig.authorize()` with `requestMatchers(...).hasAnyRole(...)`. Our
+  requirement that authorization be "enforced per transition" is **not** met by that
+  pattern — URL-level roles cannot express "this role may perform this transition
+  from this state." Enforce in the domain layer and treat `SecurityConfig` as a
   coarse outer gate only.
-- Other notable deps in magisterski: `spring-boot-starter-mail`, Apache POI
-  (`poi-ooxml` 5.2.3), iText 5 (`itextpdf` 5.5.13.3), `poi-tl` 1.12.1 and
-  xdocreport for generating .docx/.pdf decisions from templates in
-  `templates/word/`. Log4j2 api/core 2.20.0 are pulled in explicitly alongside
-  Boot's default logging.
-- `@EnableScheduling` + `@EnableAsync` on the application class; scheduled jobs in
-  `service/scheduler`.
+- magisterski uses CAS (`spring-security-cas`) under a `cas` profile, falling back to
+  HTTP Basic locally. It also carries Apache POI / iText / poi-tl for generating
+  .docx/.pdf decisions from templates — relevant only if we add document generation.
 
 ### Testing
 
@@ -659,16 +558,6 @@ as **pure domain code testable without Spring or a database**, so that (1) and (
 run fast and in isolation, and only (3) pays for a database.
 
 ### CI/CD
-
-`.gitlab-ci.yml` (magisterski): on `main`/`dev` only, `docker build` → push to
-`$CI_REGISTRY/$CI_PROJECT_PATH/$CI_PROJECT_NAME:latest` and `:$CI_COMMIT_BRANCH`,
-then deploy by `curl -X POST` to a `$WEBHOOK_URL_DEV` / `$WEBHOOK_URL_PROD`
-webhook. Both Dockerfiles are the same two-stage `./mvnw install -DskipTests`
-build with `ENTRYPOINT java -jar -XX:+ExitOnOutOfMemoryError /app.jar`.
-
-**Finding: the references use gitflow.** Per common-model's README — branch from
-`dev`, MR back into `dev` with the professor as reviewer, **max 30 changed files
-per MR**.
 
 **Decision: feature branches + pull requests into `main`. This is a five-person
 team.** (Superseded 2026-08-01. An earlier version of this decision said "work
@@ -800,5 +689,7 @@ this is not greenfield.
 4. **Never hardcode a legal number.** GPA 8.00/7.50, ECTS 300/360 and every deadline are
    configured per `Call` / per `StudyProgram`.
 
-**Git:** feature branch → PR into `main`. Never commit to `main`. `.github/CODEOWNERS` is
-`* @avonamolos`, so every PR routes to her automatically and she is the only approver.
+**Git:** feature branch → PR into `main`. Never commit to `main`. `.github/CODEOWNERS` lists
+@avonamolos, @vanesapoposka and @evgenijagrujevska. Since 2026-10-13 the project is run by
+@vanesapoposka and @evgenijagrujevska. The repo owner's work up to the handover is tagged
+`handover-avonamolos`.

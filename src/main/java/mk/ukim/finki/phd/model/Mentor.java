@@ -2,9 +2,12 @@ package mk.ukim.finki.phd.model;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.FetchType;
 import jakarta.persistence.GeneratedValue;
 import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
+import jakarta.persistence.JoinColumn;
+import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -13,7 +16,13 @@ import org.hibernate.Hibernate;
 
 import java.util.Objects;
 
-/** Акредитиран ментор. Maps {@code mentor} (V3). */
+/**
+ * Акредитиран ментор (Art. 20(3)) — an accreditation role held by a {@link Professor}.
+ * Maps {@code mentor} (V3, restructured in V22).
+ *
+ * <p>Accreditation per конкурс, with slot counts, lives in
+ * {@code call_study_program_mentor}.
+ */
 @Entity
 @Table(name = "mentor")
 @Getter
@@ -25,23 +34,31 @@ public class Mentor {
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
 
-    @Column(nullable = false, length = 100)
-    private String firstName;
+    /**
+     * The person holding this accreditation. One mentor role per professor
+     * ({@code mentor_professor_uq}).
+     *
+     * <p>The person's name, title and email moved to {@link Professor} in V22 —
+     * keeping copies here would have let the two drift apart.
+     */
+    @ManyToOne(fetch = FetchType.LAZY, optional = false)
+    @JoinColumn(name = "professor_id", nullable = false)
+    private Professor professor;
 
-    @Column(nullable = false, length = 100)
-    private String lastName;
-
-    @Column(nullable = false, length = 320)
-    private String email;
-
-    @Column(length = 64)
-    private String academicTitle;
-
+    /**
+     * Whether the mentor accreditation is current. Deliberately separate from
+     * {@link Professor#getActive()}: a professor may remain active teaching staff
+     * while their doctoral-mentor accreditation is withdrawn.
+     */
     @Column(nullable = false)
     private Boolean active = true;
 
     public String displayName() {
-        return (academicTitle == null ? "" : academicTitle + " ") + firstName + " " + lastName;
+        return professor.displayName();
+    }
+
+    public String getEmail() {
+        return professor.getEmail();
     }
 
     @Override

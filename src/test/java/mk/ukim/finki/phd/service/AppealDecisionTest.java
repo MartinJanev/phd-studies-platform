@@ -51,7 +51,7 @@ class AppealDecisionTest {
         jdbc.execute("""
             TRUNCATE appeal_document, appeal, mentor_consent, call_study_program_mentor,
                      application_status_change, application, call_study_program, candidate,
-                     call, mentor, study_program RESTART IDENTITY CASCADE
+                     call, mentor, professor, study_program RESTART IDENTITY CASCADE
             """);
         // Deadlines sit in 2030 so the конкурс's рок за приговор (V16) is still open.
         jdbc.execute("""
@@ -70,8 +70,10 @@ class AppealDecisionTest {
                                             ects_min, ects_min_integrated, gpa_min, english_level_min)
             VALUES (1,1,1,10,60000,300,360,8.00,'B2');
 
-            INSERT INTO mentor (id, first_name, last_name, email, academic_title, active)
-            VALUES (1,'Билјана','Тојтовска','biljana@finki.ukim.mk','проф. д-р', TRUE);
+            -- The person and the accreditation are separate rows since V22.
+            INSERT INTO professor (id, first_name, last_name, email, title)
+            VALUES (1,'Билјана','Тојтовска','biljana@finki.ukim.mk','проф. д-р');
+            INSERT INTO mentor (id, professor_id, active) VALUES (1,1,TRUE);
 
             INSERT INTO call_study_program_mentor (call_study_program_id, mentor_id, slots)
             VALUES (1, 1, 5);
