@@ -10,7 +10,7 @@ Spring Boot 3.3 · Java 17 · PostgreSQL 17 · Thymeleaf · Flyway
 | If you want to… | Read |
 |---|---|
 | **Get it running and ship your first slice** | [`docs/STEP-BY-STEP.md`](docs/STEP-BY-STEP.md) ← start here |
-| Pick up a task — what's left, by slice | [`docs/TASKS.md`](docs/TASKS.md) |
+| What is built, and what is left | [`docs/TASKS.md`](docs/TASKS.md) |
 | Find which file holds what | [`docs/notes/onboarding.md`](docs/notes/onboarding.md) |
 | Know the conventions and decisions | [`CLAUDE.md`](CLAUDE.md) |
 
