@@ -94,7 +94,7 @@ db/migration/                one global sequence (V26, V27, …) — never per-m
 
 | File | Change |
 |---|---|
-| `CLAUDE.md` | "What this project is": a system of modules; admissions = module 1, built; next module undecided → pointer to the new note. One-line package rule under the layered-structure Decision. Glossary note: the table is admissions; new modules add a sub-table. **Stays under 40,000 characters** (38,935 before). |
+| `CLAUDE.md` | "What this project is": a system of modules; admissions = module 1, built; next module undecided → pointer to the new note. One-line package rule under the layered-structure Decision. Glossary note: the table is admissions; new modules add a sub-table. **Stays under 40,000 characters** (37,508 before; `wc -c` counts bytes, and Cyrillic is 2 bytes a character). |
 | `docs/TASKS.md` | Existing content under a **Module 1 — Admissions** heading; a short **Next module — not chosen** section pointing to the new note. |
 | `README.md` | Title and intro say doctoral-studies system; layout block shows `<layer>/<module>/`; link to the new note. |
 | `pom.xml` | `<description>` → doctoral studies management system. `artifactId`/`name` unchanged. |
@@ -110,6 +110,6 @@ db/migration/                one global sequence (V26, V27, …) — never per-m
 ## Verification
 
 - Every relative Markdown link in the touched files resolves.
-- `wc -c CLAUDE.md` < 40,000.
+- `python3 -c "print(len(open('CLAUDE.md',encoding='utf-8').read()))"` < 40,000 (characters, not bytes).
 - `./mvnw -q test-compile` passes after the `pom.xml` edit.
 - No file under `src/main/java`, `src/main/resources/db`, `reference/` or `docs/sources/` changes.
