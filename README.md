@@ -57,10 +57,10 @@ All use the password **`lozinka`**:
 |---|---|
 | `ana` | Кандидат — apply, add prior education, upload documents, submit |
 | `sluzba` | Административна служба |
-| `koordinator` | Координатор — create and publish конкурси |
+| `koordinator` | Координатор — create and publish конкурси; review annual doctoral progress reports |
 | `sovet` | Совет на студиската програма |
 | `strucen` | Стручен совет за докторски студии |
-| `mentor` | Ментор — see proposed candidates, grant Art. 31 consent |
+| `mentor` | Ментор — see proposed candidates, grant Art. 31 consent, review annual reports for assigned doctoral students |
 | `admin` | Систем администратор — switch into any role, force a status |
 
 `admin` is the useful one while developing: it switches roles from the nav bar, so you
