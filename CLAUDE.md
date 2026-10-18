@@ -697,6 +697,5 @@ this is not greenfield.
    configured per `Call` / per `StudyProgram`.
 
 **Git:** feature branch → PR into `main`. Never commit to `main`. `.github/CODEOWNERS` lists
-@avonamolos, @vanesapoposka and @evgenijagrujevska. Since 2026-10-13 the project is run by
-@vanesapoposka and @evgenijagrujevska. The repo owner's work up to the handover is tagged
-`handover-avonamolos`.
+@MartinJanev, @vanesapoposka and @evgenijagrujevska. The repository is
+`MartinJanev/phd-studies-platform`.
