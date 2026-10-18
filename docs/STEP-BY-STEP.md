@@ -8,7 +8,7 @@ It is deliberately *not* a description of the project. For those, read:
 | You want | Read |
 |---|---|
 | What the project is | [`docs/notes/onboarding.md`](notes/onboarding.md) |
-| **What is left to build** — every task, by slice | [`TASKS.md`](TASKS.md) |
+| **What is built, and what is left** | [`TASKS.md`](TASKS.md) |
 | The conventions and the decisions behind them | [`CLAUDE.md`](../CLAUDE.md) |
 
 By the end of §6 you will have the app running with demo data and will have clicked
@@ -122,8 +122,8 @@ docker rm -f phd-db     # throw the database away and start clean
 The `dev` profile is what seeds the demo data — without it the database is empty, every
 screen is behind a login, and there are no accounts, so you cannot get in.
 
-Flyway builds the whole schema on startup (V1 through V16). Watch for
-`Successfully applied 15 migrations` the first time.
+Flyway builds the whole schema on startup — every file in `src/main/resources/db/migration/`.
+Watch for `Successfully applied N migrations` the first time.
 
 Open **http://localhost:8080**.
 
@@ -134,11 +134,11 @@ Every one uses the password **`lozinka`**:
 | Username | Role | What they can do |
 |---|---|---|
 | `ana` | Кандидат | Apply, add prior education, upload documents, submit |
-| `sluzba` | Административна служба | (transitions exist; screens are Slice 2) |
+| `sluzba` | Административна служба | Check document completeness, send on or reject |
 | `koordinator` | Координатор | Create and publish конкурси |
-| `sovet` | Совет на студиската програма | (transitions exist; screens are Slice 3) |
-| `strucen` | Стручен совет за докторски студии | (transitions exist; screens are Slice 4) |
-| `mentor` | Ментор | See proposed candidates, grant Art. 31 consent |
+| `sovet` | Совет на студиската програма | Eligibility, ranking, прелиминарни листи, приговори |
+| `strucen` | Стручен совет за докторски студии | Confirm and publish the конечна листа |
+| `mentor` | Ментор | Grant Art. 31 consent; pick and sign an accepted candidate's subjects |
 | `admin` | Систем администратор | Switch into any role, force a status, edit/delete |
 
 `admin` is the one to use while developing: it can switch roles from the nav bar, so you
@@ -189,16 +189,15 @@ Expect a couple of minutes on the first run. **Do this before every push.**
 
 ## 8. Pick one
 
-Go to [`TASKS.md`](TASKS.md), pick a task, and claim it in the group chat. Slice 1 is done
-and is your reference. **Slice 0 — the coordinator's setup — is the highest value per hour**
-and nobody owns it; Slice 2 is the smallest remaining slice if you want an easier first one.
+Go to [`TASKS.md`](TASKS.md), pick an open task, and claim it in the group chat. Slice 1 —
+the candidate portal — is the reference for how a screen is built.
 
 ## 9. Branch
 
 ```sh
 git checkout main
 git pull
-git checkout -b feature/T3.4-review-queue
+git checkout -b feature/TX.4-status-timeline
 ```
 
 **Never commit to `main`.** One branch per task. Put the task ID from `TASKS.md` in the
@@ -339,19 +338,19 @@ New schema goes in a **new** migration file — never edit one that has been app
 Flyway checksums them and will refuse to start.
 
 ```
-src/main/resources/db/migration/V15__what_it_does.sql
+src/main/resources/db/migration/V<n>__what_it_does.sql
 ```
 
-**The next free number is V17.** (V13 does not exist and never did — it was skipped while
-numbering. Nothing is missing.) **Claim your number in the group chat** before you write it,
-so two people don't both create a V17.
+**The next free number is one past the highest in `ls src/main/resources/db/migration/`.**
+(V13 does not exist and never did — it was skipped while numbering. Nothing is missing.)
+**Claim your number in the group chat** before you write it, so two people don't both take it.
 
 Every migration cites the article of the Правилник it enforces, in a comment at the top.
 Copy that habit from any existing file.
 
 ### Getting the state you need
 
-Blocked because the slice before yours isn't built? Don't wait. Log in as `admin`, use
+Need an application at a status deep in the flow? Don't click through it. Log in as `admin`, use
 **force status** to push an application into the state you need, and carry on. Failing
 that, edit the row directly:
 
@@ -391,14 +390,13 @@ here — rejections are the thing that gets audited, and they are legal acts.
 ## 13. Open the PR
 
 ```sh
-git push -u origin feature/T3.4-review-queue
+git push -u origin feature/TX.4-status-timeline
 gh pr create --base main --fill      # or open it on github.com
 ```
 
-**Review goes to @avonamolos — always.** `.github/CODEOWNERS` is `* @avonamolos`, so every
-PR requests her review automatically; you don't need to pick a reviewer, and no PR merges
-without her approval. If it's urgent, chase her in the group chat rather than merging around
-it.
+**Reviewers are requested automatically** from `.github/CODEOWNERS` (@avonamolos,
+@vanesapoposka, @evgenijagrujevska). Since 2026-10-13 the project is run by @vanesapoposka
+and @evgenijagrujevska; get a colleague's review before merging.
 
 Keep it under ~30 changed files — bigger than that and it doesn't get read properly. Write
 commit messages that say *why*; the history is this project's memory.
@@ -410,10 +408,10 @@ commit messages that say *why*; the history is this project's memory.
 `CLAUDE.md` loads automatically at the start of every session, so the conventions, glossary
 and decisions are already in context — don't paste them.
 
-What it does *not* know is which slice is yours. Open with something like:
+What it does *not* know is which task is yours. Open with something like:
 
-> Read `TASKS.md`. I'm building Slice 3 (academic review, `SP_COUNCIL`) — start with T3.4,
-> the review queue screen. Follow Slice 1 as the pattern.
+> Read `docs/TASKS.md`. I'm taking TX.4, the status history timeline on the candidate's
+> application detail. Follow Slice 1 as the pattern.
 
 Two things worth telling it explicitly, because they are the mistakes that cost the most to
 undo: **take the actor's role from `CurrentUser`, never hardcode it**, and **never change a
