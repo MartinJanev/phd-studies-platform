@@ -7,11 +7,11 @@ An index: which file to open, where code goes, how to name things. Conventions a
 
 ## 1. The files
 
-**Root — the four you will actually open**
+**The four you will actually open**
 
 | File | What it is | Open it when |
 |---|---|---|
-| [`../TASKS.md`](../TASKS.md) | **The single source of state.** Every remaining task, grouped into the five vertical slices, with size, blockers and done-when | You want to know what to build, or you just finished something |
+| [`../TASKS.md`](../TASKS.md) | **The single source of state.** What each slice built, the open tasks, and the coverage audit against the spec | You want to know what to build, or you just finished something |
 | [`../STEP-BY-STEP.md`](../STEP-BY-STEP.md) | The commands: clone → running app → merged PR. Plus the build pattern with real code, and troubleshooting | You are setting up, building a screen, or something broke |
 | [`../../CLAUDE.md`](../../CLAUDE.md) | Conventions, glossary, stack, and the reasoning behind every decision. Loaded automatically by Claude Code | You need to know *why*, or what a Macedonian term maps to |
 | [`../../README.md`](../../README.md) | The front door | Never, really — it points here |
@@ -22,6 +22,7 @@ An index: which file to open, where code goes, how to name things. Conventions a
 |---|---|
 | [`../sources/regulations.pdf`](../sources/regulations.pdf) | The Правилник (Универзитетски гласник бр. 530, 31.12.2020). ~26 pages, Macedonian |
 | [`../sources/professor-spec.pdf`](../sources/professor-spec.pdf) | The professor's specification, with use-case diagrams |
+| [`../sources/kni_doktorski_elaborat.pdf`](../sources/kni_doktorski_elaborat.pdf) | The КНИ accreditation elaborate — source of the V22/V23 course catalogue |
 
 They are scanned text — `brew install poppler` (or `apt install poppler-utils`) and use
 `pdftotext` to search them.
@@ -31,7 +32,7 @@ They are scanned text — `brew install poppler` (or `apt install poppler-utils`
 | File | What it is |
 |---|---|
 | `onboarding.md` | This file — the index |
-| [`open-regulatory-questions.md`](open-regulatory-questions.md) | Four ambiguities in the Правилник, **still unanswered**, each with the reading currently encoded and what breaks if it is wrong |
+| [`open-regulatory-questions.md`](open-regulatory-questions.md) | Seven ambiguities in the Правилник, **still unanswered**, each with the reading currently encoded and what breaks if it is wrong |
 | [`transition-map.md`](transition-map.md) | The status machine: 14 states, 18 edges, who may drive each, and decisions D1–D6 |
 
 **`background/`** — settled reasoning, kept because it is still *true*, not because it is
@@ -40,6 +41,7 @@ a task list.**
 
 | File | What it is |
 |---|---|
+| [`background/reference-conventions.md`](background/reference-conventions.md) | What the reference repos do, and which of it we deliberately do not copy |
 | [`background/guard-bypass-in-magisterski.md`](background/guard-bypass-in-magisterski.md) | Why our guards live in the database, traced with line numbers through the reference repo |
 | [`background/transition-map-open-questions.md`](background/transition-map-open-questions.md) | D1–D6 as originally posed, before they were decided. Useful when a reversible default finally gets reversed |
 
@@ -64,6 +66,7 @@ Layered packages, under `src/main/java/mk/ukim/finki/phd/`:
 | `web/dto/` | DTOs that cross the web boundary. **There is no `model/dtos`** — deliberately |
 | `config/` | Security, i18n, dev seed data |
 | `eligibility/` | The U1–U5 rules. **Pure Java — no Spring, no database.** Keep it that way |
+| `subjects/` | The elaborate's subject-selection rules. Pure Java, same as `eligibility/` |
 | `workflow/` | The status-machine vocabulary: `ApplicationStatus`, `ActorRole` |
 
 And under `src/main/resources/`:
@@ -99,9 +102,9 @@ src/main/java/mk/ukim/finki/phd/config/SecurityConfig.java
 
 | Thing | Rule | Example |
 |---|---|---|
-| **Migration** | `V<n>__snake_case.sql`, plain sequential integer. **Claim the number in the group chat first.** Cite the Правилник article in a header comment. **Never edit an applied one** — Flyway checksums them | `V15__call_organiser.sql` |
-| **Branch** | `feature/<task-id>-short-name`, using the ID from `TASKS.md` | `feature/T3.4-review-queue` |
-| **PR title** | Starts with the task ID | `T3.4 — review queue screen` |
+| **Migration** | `V<n>__snake_case.sql`, plain sequential integer. **Claim the number in the group chat first.** Cite the Правилник article in a header comment. **Never edit an applied one** — Flyway checksums them | `V26__call_status_history.sql` |
+| **Branch** | `feature/<task-id>-short-name`, using the ID from `TASKS.md` | `feature/TX.4-status-timeline` |
+| **PR title** | Starts with the task ID | `TX.4 — status history timeline` |
 | **Entity** | Singular, matching the table in `@Table(name = ...)` | `AdmissionListEntry` → `admission_list_entry` |
 | **Service** | Interface `XService` in `service/`, impl `XServiceImpl` in `service/impl/` | `AppealService` / `AppealServiceImpl` |
 | **Controller** | `<Area>Controller` in `web/<area>/` | `web/council/CouncilController` |
@@ -117,7 +120,7 @@ glossary in `CLAUDE.md`: don't invent translations and don't transliterate.
 
 ## 4. The migrations, at a glance
 
-Flyway V1–V14, applied. Each cites the regulation article it enforces; each constraint is
+Flyway V1–V25, applied. Each cites the regulation article it enforces; each constraint is
 tested against a real PostgreSQL 17.
 
 | | |
@@ -135,6 +138,18 @@ tested against a real PostgreSQL 17.
 | **V11** | `MENTOR` as an actor with a login, for Art. 31 consent |
 | **V12** | coordinator may also perform the academic review (the ambiguity is left open) |
 | **V14** | display order for document types |
+| **V15** | the Art. 20(5) конкурс fields; mentor list required before publication |
+| **V16** | рок за приговор, enforced |
+| **V17** | рок за запишување, enforced |
+| **V18** | a договор signature may be withdrawn until enrollment |
+| **V19** | конечна листа refused while candidatures are unresolved |
+| **V20** | a конкурс may be deleted only while DRAFT |
+| **V21** | прелиминарна листа refused while candidatures are under review |
+| **V22** | `professor`, `course`, `course_teacher` — person ≠ accredited ментор (elaborate) |
+| **V23** | the КНИ course catalogue, seeded from the elaborate's tables |
+| **V24** | subject enrolment and the mentor's signature |
+| **V25** | the elaborate's four subject-selection rules |
 
 **There is no V13.** The number was skipped while numbering and never existed in any branch.
-Nothing is missing; don't go looking for it. **The next free number is V15.**
+Nothing is missing; don't go looking for it. **The next free number is one past the highest
+in `ls src/main/resources/db/migration/`.**

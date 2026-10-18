@@ -23,11 +23,10 @@ because state goes stale and decisions don't. It is therefore **not enough on it
 **At the start of a session, actually read these two.** They are what turn "I know the
 conventions" into "I understand this project":
 
-1. **`docs/TASKS.md`** — **the single source of project state.** What is built, what is not, and
-   every remaining task grouped into the five vertical slices, with sizes, blockers and
-   done-when. It ends with a line-by-line coverage audit against the professor's spec. This
-   is the most useful single file in the repo for planning work, and the file to update
-   when you finish something.
+1. **`docs/TASKS.md`** — **the single source of project state.** What each slice built, the
+   gotchas that still bite, and every open task with size and blockers. It ends with a
+   line-by-line coverage audit against the professor's spec. This is the most useful single
+   file in the repo for planning work, and the file to update when you finish something.
 2. **`docs/STEP-BY-STEP.md`** — the commands, clone to running app, the demo accounts, the build
    pattern with real code for each of the six files a slice touches, and the troubleshooting
    list.
@@ -75,10 +74,11 @@ authority on what's done, and even it is only as fresh as its "Last verified" da
 **And when you finish something, update the note.** A stale doc is a small tax on the next
 person; leaving it stale after you personally invalidated it is a real one.
 
-**The app is built and runs.** It is not a greenfield schema project any more: there is a
-working Spring Boot + Thymeleaf app with login, seven roles, self-registration, the
-candidate portal (documents, mentor proposal), конкурс management, mentor consent, and
-administration tools. Do not propose building what already exists.
+**The app is built and runs.** It is not a greenfield schema project any more: the whole
+admissions flow runs end to end in a Spring Boot + Thymeleaf app — конкурс setup, the
+candidate portal, administrative and academic review, ranking and the прелиминарни листи,
+приговори, the конечна листа, enrollment with the договор, and the mentor's subject
+signing — plus administration tools. Do not propose building what already exists.
 
 ## Working language
 
@@ -249,7 +249,7 @@ SELECT actor_role, to_status, count(*) FROM application_status_change GROUP BY 1
 **Cost to settle:** one migration deleting rows from `allowed_transition`, plus one line in
 `SecurityConfig`. That cost stays low *only* while nobody hardcodes a role.
 
-### 2. Four unanswered regulatory questions
+### 2. Seven unanswered regulatory questions
 
 None are answered. Each is recorded in `docs/notes/open-regulatory-questions.md` with the
 reading currently encoded and what breaks if it is wrong:
@@ -263,6 +263,11 @@ reading currently encoded and what breaks if it is wrong:
    and it needs a temporal table.
 4. **раководител vs координатор — one role or two?** Art. 32(2) has the раководител sign
    the договор; the spec names the координатор. Not in the glossary, deliberately.
+5. **What happens to the досие when an enrollment is reversed?** Nothing is encoded, and
+   that is a known integrity hole (TX.8 / TX.10).
+6. **May a draft конкурс be discarded?** Encoded as outright deletion (V20).
+7. **May a конкурс's lifecycle step be reversed?** Encoded as never (V15) — which has
+   already cost an `ALTER TABLE ... DISABLE TRIGGER` once (TX.11).
 
 ### 3. The status machine runs on reversible defaults
 
