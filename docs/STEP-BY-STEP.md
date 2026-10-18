@@ -42,8 +42,8 @@ to settle before continuing — half the confusing failures below are just Docke
 ## 2. Clone it
 
 ```sh
-git clone https://github.com/avonamolos/phd-admissions.git
-cd phd-admissions
+git clone https://github.com/MartinJanev/phd-studies-platform.git
+cd phd-studies-platform
 ```
 
 ## 3. Point the build at Java 17
@@ -394,9 +394,8 @@ git push -u origin feature/TX.4-status-timeline
 gh pr create --base main --fill      # or open it on github.com
 ```
 
-**Reviewers are requested automatically** from `.github/CODEOWNERS` (@avonamolos,
-@vanesapoposka, @evgenijagrujevska). Since 2026-10-13 the project is run by @vanesapoposka
-and @evgenijagrujevska; get a colleague's review before merging.
+**Reviewers are requested automatically** from `.github/CODEOWNERS` (@MartinJanev,
+@vanesapoposka, @evgenijagrujevska); get a colleague's review before merging.
 
 Keep it under ~30 changed files — bigger than that and it doesn't get read properly. Write
 commit messages that say *why*; the history is this project's memory.
