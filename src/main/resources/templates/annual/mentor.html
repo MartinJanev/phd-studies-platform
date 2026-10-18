@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="mk">
+<head th:replace="~{fragments :: head}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container">
+    <h1 th:text="#{annual.mentorHeading}">Student progress reports</h1>
+    <p class="lead" th:text="#{annual.mentorIntro}">Review reports submitted by your doctoral students.</p>
+    <p th:if="${reports.isEmpty()}" th:text="#{annual.emptyMentor}">No reports are waiting or recorded.</p>
+    <table th:unless="${reports.isEmpty()}">
+        <thead><tr>
+            <th th:text="#{annual.academicYear}">Academic year</th>
+            <th th:text="#{annual.studentName}">Student</th>
+            <th th:text="#{annual.studentRecord}">Record</th>
+            <th th:text="#{annual.programme}">Programme</th>
+            <th th:text="#{annual.status}">Status</th><th></th>
+        </tr></thead>
+        <tbody><tr th:each="report : ${reports}">
+            <td th:text="${report.academicYear}">2026/2027</td>
+            <td th:text="|${report.student.application.candidate.firstName} ${report.student.application.candidate.lastName}|">Student</td>
+            <td th:text="${report.student.matriculationNumber}">123</td>
+            <td th:text="${report.student.application.callStudyProgram.studyProgram.name}">Informatics</td>
+            <td th:text="#{${'annual.status.' + report.status}}">Submitted</td>
+            <td><a class="btn small" th:href="@{/mentor/progress/{id}(id=${report.id})}" th:text="#{annual.review}">Review</a></td>
+        </tr></tbody>
+    </table>
+</main>
+</body>
+</html>

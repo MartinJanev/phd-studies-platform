@@ -134,12 +134,30 @@ public class EnrollmentController {
         } catch (EnrollmentWindowClosedException e) {
             redirect.addFlashAttribute("errorKey", "enrollment.error.windowClosed");
         } catch (TransitionNotAllowedException e) {
-            redirect.addFlashAttribute("errorKey", "enrollment.error.signaturesRequired");
+            redirect.addFlashAttribute("errorKey", enrollmentTransitionErrorKey(e));
         } catch (IllegalArgumentException e) {
             redirect.addFlashAttribute("errorKey", "enrollment.error.matriculationRequired");
         } catch (RuntimeException e) {
             redirect.addFlashAttribute("errorKey", "enrollment.error.failed");
         }
         return "redirect:/enrollment/" + applicationId;
+    }
+
+    /** Keep database guard failures actionable instead of labelling every rejection a missing signature. */
+    private String enrollmentTransitionErrorKey(TransitionNotAllowedException exception) {
+        String message = exception.getMessage();
+        for (Throwable cause = exception.getCause(); cause != null; cause = cause.getCause()) {
+            if (cause.getMessage() != null) {
+                message = (message == null ? "" : message) + " " + cause.getMessage();
+            }
+        }
+        String normalized = message == null ? "" : message.toLowerCase(java.util.Locale.ROOT);
+        if (normalized.contains("mentor's final consent")) {
+            return "enrollment.error.finalMentorConsent";
+        }
+        if (normalized.contains("fully-signed study contract")) {
+            return "enrollment.error.signaturesRequired";
+        }
+        return "enrollment.error.transitionRejected";
     }
 }

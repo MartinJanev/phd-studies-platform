@@ -5,10 +5,23 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
 import java.util.Optional;
+import java.util.List;
 
 public interface DoctoralStudentRepository extends JpaRepository<DoctoralStudent, Long> {
 
     Optional<DoctoralStudent> findByApplicationId(Long applicationId);
+
+    @Query("""
+           SELECT d FROM DoctoralStudent d
+           JOIN FETCH d.application a
+           JOIN FETCH a.candidate
+           JOIN FETCH a.callStudyProgram csp
+           JOIN FETCH csp.studyProgram
+           JOIN FETCH csp.call
+           WHERE a.candidate.id = :candidateId
+           ORDER BY d.enrolledAt DESC
+           """)
+    List<DoctoralStudent> findForCandidate(Long candidateId);
 
     @Query("""
            SELECT d FROM DoctoralStudent d
