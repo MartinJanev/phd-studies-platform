@@ -292,7 +292,7 @@ error is raw → **TX.2** · почитувани рокови ✅ DB trigger.
 
 | Thing | Where |
 |---|---|
-| Database V1–V25, every rule enforced, each migration citing its article or elaborate table | `src/main/resources/db/migration/` |
+| Database V1–V26, every rule enforced, each migration citing its article or elaborate table — except V26, which cites nothing and has no constraint tests yet | `src/main/resources/db/migration/` |
 | Eligibility rules U1–U5 — pure Java, no Spring, no DB | `eligibility/` |
 | Subject-selection rules — pure Java, no Spring, no DB | `subjects/` |
 | `EligibilityService` — runs the rules, records the result | `service/` |
