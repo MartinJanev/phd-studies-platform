@@ -448,7 +448,8 @@ V2__<description>.sql
 V3__<description>.sql
 ```
 
-**Current state: V1–V25 are applied. The next free number is V26.** There is **no V13** —
+**The next free number is one past the highest in `ls src/main/resources/db/migration/`.**
+(Not written here as a number: that went stale the moment V26 landed.) There is **no V13** —
 the number was skipped while numbering and no such file ever existed in any branch. Nothing
 is missing; don't go looking for it. Claim your number in the group chat before writing a
 migration, so two people don't both create a V24. Every migration cites in a header comment
