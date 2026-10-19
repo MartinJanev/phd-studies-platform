@@ -21,6 +21,7 @@
         <a th:href="@{/study-programs}" th:text="#{nav.studyPrograms}">Study programmes</a>
         <a th:href="@{/open-calls}" th:text="#{nav.openCalls}">Open calls</a>
         <a sec:authorize="hasRole('CANDIDATE')" th:href="@{/my/applications}" th:text="#{nav.myApplications}">My applications</a>
+        <a sec:authorize="hasRole('CANDIDATE')" th:href="@{/my/progress}" th:text="#{nav.annualReports}">Annual reports</a>
         <a sec:authorize="hasAnyRole('ADMIN_OFFICE','COORDINATOR','SP_COUNCIL')" th:href="@{/review/queue}" th:text="#{nav.reviewQueue}">Review</a>
         <span class="lang">
             <a th:href="@{''(lang=mk)}">MK</a> ·
@@ -41,13 +42,15 @@
         <a sec:authorize="hasAnyRole('COORDINATOR','SP_COUNCIL')" th:href="@{/council/queue}" th:text="#{nav.council}">Academic review</a>
         <a sec:authorize="hasAnyRole('COORDINATOR','SP_COUNCIL')" th:href="@{/council/programmes}" th:text="#{nav.councilLists}">Preliminary lists</a>
         <a sec:authorize="hasRole('MENTOR')" th:href="@{/mentor/candidates}" th:text="#{nav.mentorCandidates}">My candidates</a>
+        <a sec:authorize="hasRole('MENTOR')" th:href="@{/mentor/progress}" th:text="#{nav.mentorReports}">Progress reports</a>
+        <a sec:authorize="hasRole('COORDINATOR')" th:href="@{/reports}" th:text="#{nav.coordinatorReports}">Annual reports</a>
         <a sec:authorize="hasAnyRole('CANDIDATE','COORDINATOR','ADMIN_OFFICE','SYSTEM_ADMIN')" th:href="@{/enrollment}" th:text="#{nav.enrollment}">Enrollment</a>
         <a sec:authorize="hasRole('SYSTEM_ADMIN')" th:href="@{/admin/applications}" th:text="#{nav.admin}">Admin</a>
         <a sec:authorize="hasAnyRole('DOCTORAL_BOARD','SYSTEM_ADMIN')" th:href="@{/board/programmes}" th:text="#{nav.board}">Board</a>
         <span sec:authorize="isAuthenticated()" class="whoami">
             <span sec:authentication="name">user</span>
-            <form method="post" th:action="@{/logout}" class="inline">
-                <button type="submit" th:text="#{nav.logout}">Sign out</button>
+            <form method="post" th:action="@{/logout}" class="inline logout-form">
+                <button type="submit" class="logout-button" th:text="#{nav.logout}">Sign out</button>
             </form>
         </span>
     </span>

@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="mk">
+<head th:replace="~{fragments :: head}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container">
+    <h1 th:text="#{annual.coordinatorHeading}">Annual doctoral progress</h1>
+    <p class="lead" th:text="#{annual.coordinatorIntro}">Track submissions and review reports approved by the mentor.</p>
+    <p class="notice" th:if="${noticeKey}" th:text="#{${noticeKey}}">Saved</p>
+    <p class="error" th:if="${errorKey}" th:text="#{${errorKey}}">Error</p>
+    <form method="get" th:action="@{/reports}" class="inline-form">
+        <label for="year" th:text="#{annual.filterYear}">Academic year</label>
+        <select id="year" name="year">
+            <option value="" th:selected="${selectedYear == ''}" th:text="#{annual.allYears}">All years</option>
+            <option th:each="year : ${years}" th:value="${year}" th:text="${year}" th:selected="${selectedYear == year}">2026/2027</option>
+        </select>
+        <button type="submit" th:text="#{annual.filter}">Filter</button>
+    </form>
+    <div class="stats">
+        <span><strong th:text="${reports.size()}">0</strong> <span th:text="#{annual.filteredCount}">reports in this view</span></span>
+        <span><strong th:text="${#lists.size(reports.?[status == 'SUPERVISOR_APPROVED'])}">0</strong> <span th:text="#{annual.awaitingCoordinator}">awaiting coordinator review</span></span>
+        <span><strong th:text="${#lists.size(reports.?[status == 'APPROVED'])}">0</strong> <span th:text="#{annual.approvedCount}">approved</span></span>
+    </div>
+    <p th:if="${reports.isEmpty()}" th:text="#{annual.emptyCoordinator}">No reports match this selection.</p>
+    <table th:unless="${reports.isEmpty()}">
+        <thead><tr>
+            <th th:text="#{annual.academicYear}">Academic year</th>
+            <th th:text="#{annual.studentName}">Student</th>
+            <th th:text="#{annual.studentRecord}">Record</th>
+            <th th:text="#{annual.programme}">Programme</th>
+            <th th:text="#{annual.status}">Status</th><th></th>
+        </tr></thead>
+        <tbody><tr th:each="report : ${reports}">
+            <td th:text="${report.academicYear}">2026/2027</td>
+            <td th:text="|${report.student.application.candidate.firstName} ${report.student.application.candidate.lastName}|">Student</td>
+            <td th:text="${report.student.matriculationNumber}">123</td>
+            <td th:text="${report.student.application.callStudyProgram.studyProgram.name}">Informatics</td>
+            <td th:text="#{${'annual.status.' + report.status}}">Submitted</td>
+            <td><a class="btn small" th:href="@{/reports/{id}(id=${report.id})}" th:text="#{annual.open}">Open</a></td>
+        </tr></tbody>
+    </table>
+</main>
+</body>
+</html>
