@@ -51,6 +51,7 @@ public class SecurityConfig {
                 // allowed until the professor settles it.
                 .requestMatchers("/calls/**").hasAnyRole("COORDINATOR", "SP_COUNCIL")
                 .requestMatchers("/mentor/**").hasRole("MENTOR")
+                .requestMatchers("/reports/**").hasAnyRole("COORDINATOR", "SYSTEM_ADMIN")
                 // Art. 32: the candidate generates/confirms their contract; coordinator and
                 // administrative office provide the other two signatures. The service maps
                 // each acting role to exactly one permitted signatory role.

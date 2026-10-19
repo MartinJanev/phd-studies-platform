@@ -43,7 +43,7 @@ a { color: var(--brand-2); }
 .nav a { color: #fff; text-decoration: none; }
 .nav a:hover { text-decoration: underline; }
 .nav .brand { font-weight: 700; letter-spacing: 0.01em; }
-.nav .links { display: flex; gap: 1.25rem; align-items: center; }
+.nav .links { display: flex; flex: 1 1 0; min-width: 0; gap: 0.75rem 1rem; align-items: center; justify-content: flex-end; flex-wrap: wrap; }
 .nav .lang { opacity: 0.85; font-size: 0.85rem; }
 
 .container {
@@ -102,13 +102,15 @@ form input:focus { outline: 2px solid var(--brand-2); outline-offset: 1px; }
 form .btn { border: 0; cursor: pointer; font-size: 1rem; margin-top: 1.1rem; }
 .error  { color: #b00020; background: #fdecef; padding: 0.6rem 0.8rem; border-radius: 6px; }
 .notice { color: #14532d; background: #e8f5ec; padding: 0.6rem 0.8rem; border-radius: 6px; }
-.nav .whoami { display: inline-flex; align-items: center; gap: 0.6rem; font-size: 0.9rem; }
-.nav form.inline { display: inline; }
+.nav .whoami { display: inline-flex; align-items: center; gap: 0.6rem; margin-left: auto; padding: 0.25rem 0.35rem 0.25rem 0.7rem; border: 1px solid rgba(255,255,255,0.3); border-radius: 7px; font-size: 0.9rem; }
+.nav form.inline { display: inline; margin: 0; }
 .nav form.inline button {
     background: rgba(255,255,255,0.15); color: #fff; border: 1px solid rgba(255,255,255,0.35);
     border-radius: 5px; padding: 0.2rem 0.6rem; cursor: pointer; font-size: 0.85rem;
 }
 .nav form.inline button:hover { background: rgba(255,255,255,0.25); }
+.nav .logout-button { font-weight: 700; }
+.nav .logout-button:focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 form select, form textarea {
     width: 100%; padding: 0.55rem 0.7rem; margin-top: 0.25rem;
     border: 1px solid var(--line); border-radius: 6px; font-size: 1rem;
@@ -148,6 +150,9 @@ h2, h3 { color: var(--brand); }
 .nav .roleswitch select { padding: 0.2rem 0.4rem; font-size: 0.85rem; border-radius: 5px; border: 1px solid rgba(255,255,255,0.35); background: rgba(255,255,255,0.15); color: #fff; }
 .nav .roleswitch select option { color: #1f2933; }
 .hint { color: var(--muted); font-size: 0.9rem; margin-top: 1.5rem; }
+.prewrap { white-space: pre-wrap; overflow-wrap: anywhere; }
+.stats { display: flex; flex-wrap: wrap; gap: 1rem; margin: 1rem 0; }
+.stats > span { padding: 0.65rem 0.9rem; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
 .ok { color: #14532d; font-weight: 500; }
 .missing { color: #b00020; font-weight: 500; }
 .req { color: #b00020; }

@@ -1,0 +1,118 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="mk">
+<head th:replace="~{fragments :: head}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container">
+    <p class="error" th:if="${errorKey}" th:text="#{${errorKey}}">Error</p>
+    <p class="notice" th:if="${noticeKey}" th:text="#{${noticeKey}}">Done</p>
+    <h1 th:text="#{annual.detailHeading}">Annual progress report</h1>
+    <p class="lead"><span th:text="${report.academicYear}">2026/2027</span> ·
+        <span th:text="|${report.student.application.candidate.firstName} ${report.student.application.candidate.lastName}|">Student</span>
+        · <span th:text="${report.student.matriculationNumber}">123</span></p>
+    <p><strong th:text="#{annual.status}">Status</strong>:
+        <span th:text="#{${'annual.status.' + report.status}}">Draft</span></p>
+    <p th:if="${mode == 'student' and report.mentorFeedback != null}" class="notice">
+        <strong th:text="#{annual.mentorFeedback}">Mentor feedback</strong><br><span th:text="${report.mentorFeedback}">Feedback</span>
+    </p>
+    <p th:if="${mode == 'student' and report.coordinatorFeedback != null}" class="notice">
+        <strong th:text="#{annual.coordinatorFeedback}">Coordinator feedback</strong><br><span th:text="${report.coordinatorFeedback}">Feedback</span>
+    </p>
+
+    <form th:if="${mode == 'student' and editable}" method="post"
+          th:action="@{/my/progress/{id}(id=${report.id})}" th:object="${reportForm}">
+        <input type="hidden" th:field="*{studentId}">
+        <input type="hidden" th:field="*{academicYear}">
+        <label for="researchProgress" th:text="#{annual.researchProgress}">Research progress</label>
+        <textarea id="researchProgress" th:field="*{researchProgress}" rows="5" maxlength="10000" required></textarea>
+        <label for="completedWork" th:text="#{annual.completedWork}">Work completed this year</label>
+        <textarea id="completedWork" th:field="*{completedWork}" rows="5" maxlength="10000" required></textarea>
+        <label for="challenges" th:text="#{annual.challenges}">Challenges or delays</label>
+        <textarea id="challenges" th:field="*{challenges}" rows="4" maxlength="10000"></textarea>
+        <label for="nextYearPlan" th:text="#{annual.nextYearPlan}">Plan for next year</label>
+        <textarea id="nextYearPlan" th:field="*{nextYearPlan}" rows="5" maxlength="10000" required></textarea>
+        <div class="actions">
+            <button type="submit" th:text="#{annual.saveDraft}">Save changes</button>
+            <button class="btn small" type="submit" th:formaction="@{/my/progress/{id}/submit(id=${report.id})}"
+                    th:text="#{annual.submit}">Submit for review</button>
+        </div>
+    </form>
+    <section th:if="${mode != 'student' or !editable}">
+        <h2 th:text="#{annual.researchProgress}">Research progress</h2><p class="prewrap" th:text="${report.researchProgress}">Progress</p>
+        <h2 th:text="#{annual.completedWork}">Work completed this year</h2><p class="prewrap" th:text="${report.completedWork}">Completed</p>
+        <h2 th:text="#{annual.challenges}">Challenges or delays</h2><p class="prewrap" th:text="${report.challenges}">Challenges</p>
+        <h2 th:text="#{annual.nextYearPlan}">Plan for next year</h2><p class="prewrap" th:text="${report.nextYearPlan}">Plan</p>
+    </section>
+
+    <section>
+        <h2 th:text="#{annual.conferences}">Conference participation</h2>
+        <p class="hint" th:text="#{annual.conferenceHint}">Record presentations, co-authorships, or attendance. This is separate from course enrolments.</p>
+        <p th:if="${conferences.isEmpty()}" th:text="#{annual.noConferences}">No conference activities recorded.</p>
+        <table th:unless="${conferences.isEmpty()}">
+            <thead><tr><th th:text="#{annual.event}">Event</th><th th:text="#{annual.dates}">Dates</th>
+                <th th:text="#{annual.participation}">Participation</th><th th:text="#{annual.contribution}">Contribution</th>
+                <th th:text="#{annual.evidence}">Evidence/reference</th><th></th></tr></thead>
+            <tbody><tr th:each="item : ${conferences}">
+                <td><strong th:text="${item.eventName}">Conference</strong><br><span th:text="${item.organizer}">Organizer</span><br><span th:text="${item.venue}">Venue</span></td>
+                <td th:text="|${item.eventStart} – ${item.eventEnd}|">date</td>
+                <td th:text="#{${'annual.role.' + item.participationRole}}">Presenter</td>
+                <td th:text="${item.contributionTitle}">Title</td>
+                <td th:text="${item.evidenceReference}">DOI or URL</td>
+                <td th:if="${mode == 'student' and editable}">
+                    <form method="post" th:action="@{/my/progress/{id}/conferences/{conferenceId}/delete(id=${report.id},conferenceId=${item.id})}">
+                        <button class="btn small danger" type="submit" th:text="#{annual.remove}">Remove</button>
+                    </form>
+                </td>
+            </tr></tbody>
+        </table>
+        <form th:if="${mode == 'student' and editable}" method="post"
+              th:action="@{/my/progress/{id}/conferences(id=${report.id})}" th:object="${conferenceForm}">
+            <h3 th:text="#{annual.addConference}">Add an activity</h3>
+            <label for="eventName" th:text="#{annual.event}">Event name</label><input id="eventName" th:field="*{eventName}" maxlength="255" required>
+            <label for="organizer" th:text="#{annual.organizer}">Organizer</label><input id="organizer" th:field="*{organizer}" maxlength="255">
+            <label for="venue" th:text="#{annual.venue}">Venue</label><input id="venue" th:field="*{venue}" maxlength="255">
+            <label for="eventStart" th:text="#{annual.startDate}">Start date</label><input id="eventStart" type="date" th:field="*{eventStart}" required>
+            <label for="eventEnd" th:text="#{annual.endDate}">End date</label><input id="eventEnd" type="date" th:field="*{eventEnd}" required>
+            <label for="participationRole" th:text="#{annual.participation}">Participation</label>
+            <select id="participationRole" th:field="*{participationRole}" required>
+                <option value="" th:text="#{annual.chooseRole}">Select</option>
+                <option value="PRESENTER" th:text="#{annual.role.PRESENTER}">Presenter</option>
+                <option value="CO_AUTHOR" th:text="#{annual.role.CO_AUTHOR}">Co-author</option>
+                <option value="ATTENDEE" th:text="#{annual.role.ATTENDEE}">Attendee</option>
+            </select>
+            <label for="contributionTitle" th:text="#{annual.contribution}">Presentation/publication title</label><input id="contributionTitle" th:field="*{contributionTitle}" maxlength="500">
+            <label for="evidenceReference" th:text="#{annual.evidence}">Evidence or DOI/URL reference</label><input id="evidenceReference" th:field="*{evidenceReference}" maxlength="1000">
+            <button type="submit" th:text="#{annual.addConference}">Add activity</button>
+        </form>
+    </section>
+
+    <section th:if="${mode == 'mentor' and report.status == 'SUBMITTED'}">
+        <h2 th:text="#{annual.mentorDecision}">Mentor review</h2>
+        <form method="post" th:action="@{/mentor/progress/{id}/review(id=${report.id})}">
+            <label for="mentorFeedback" th:text="#{annual.feedback}">Feedback (required when requesting changes)</label>
+            <textarea id="mentorFeedback" name="feedback" rows="4" maxlength="10000"></textarea>
+            <button type="submit" name="decision" value="approve" th:text="#{annual.approveForCoordinator}">Approve for coordinator</button>
+            <button class="btn small danger" type="submit" name="decision" value="return" th:text="#{annual.returnToStudent}">Return for changes</button>
+        </form>
+    </section>
+
+    <section th:if="${mode == 'coordinator' and report.status == 'SUPERVISOR_APPROVED'}">
+        <h2 th:text="#{annual.coordinatorDecision}">Coordinator review</h2>
+        <form method="post" th:action="@{/reports/{id}/review(id=${report.id})}">
+            <label for="coordinatorFeedback" th:text="#{annual.feedback}">Feedback (required when requesting changes)</label>
+            <textarea id="coordinatorFeedback" name="feedback" rows="4" maxlength="10000"></textarea>
+            <button type="submit" name="decision" value="approve" th:text="#{annual.approveReport}">Approve report</button>
+            <button class="btn small danger" type="submit" name="decision" value="return" th:text="#{annual.returnToStudent}">Return for changes</button>
+        </form>
+    </section>
+
+    <p th:if="${report.mentorReviewedBy != null}"><span th:text="#{annual.mentorReviewedBy}">Mentor review</span>:
+        <span th:text="${report.mentorReviewedBy}">mentor</span> · <span th:text="${#temporals.format(report.mentorReviewedAt, 'dd.MM.yyyy HH:mm')}">date</span></p>
+    <p th:if="${report.coordinatorReviewedBy != null}"><span th:text="#{annual.coordinatorReviewedBy}">Coordinator review</span>:
+        <span th:text="${report.coordinatorReviewedBy}">coordinator</span> · <span th:text="${#temporals.format(report.coordinatorReviewedAt, 'dd.MM.yyyy HH:mm')}">date</span></p>
+    <p><a th:if="${mode == 'student'}" th:href="@{/my/progress}" th:text="#{annual.back}">Back</a>
+       <a th:if="${mode == 'mentor'}" th:href="@{/mentor/progress}" th:text="#{annual.back}">Back</a>
+       <a th:if="${mode == 'coordinator'}" th:href="@{/reports}" th:text="#{annual.back}">Back</a></p>
+</main>
+</body>
+</html>
