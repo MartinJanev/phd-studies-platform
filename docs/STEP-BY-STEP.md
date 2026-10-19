@@ -135,10 +135,10 @@ Every one uses the password **`lozinka`**:
 |---|---|---|
 | `ana` | Кандидат | Apply, add prior education, upload documents, submit |
 | `sluzba` | Административна служба | Check document completeness, send on or reject |
-| `koordinator` | Координатор | Create and publish конкурси |
+| `koordinator` | Координатор | Create and publish конкурси; review annual doctoral reports |
 | `sovet` | Совет на студиската програма | Eligibility, ranking, прелиминарни листи, приговори |
 | `strucen` | Стручен совет за докторски студии | Confirm and publish the конечна листа |
-| `mentor` | Ментор | Grant Art. 31 consent; pick and sign an accepted candidate's subjects |
+| `mentor` | Ментор | Grant Art. 31 consent; pick and sign an accepted candidate's subjects; review assigned doctoral students' annual reports |
 | `admin` | Систем администратор | Switch into any role, force a status, edit/delete |
 
 `admin` is the one to use while developing: it can switch roles from the nav bar, so you

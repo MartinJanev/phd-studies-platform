@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="mk">
+<head th:replace="~{fragments :: head}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container">
+    <h1 th:text="#{annual.studentHeading}">Annual progress reports</h1>
+    <p class="lead" th:text="#{annual.studentIntro}">Create one report for each academic year of doctoral study.</p>
+    <p class="notice" th:if="${noticeKey}" th:text="#{${noticeKey}}">Saved</p>
+    <p class="error" th:if="${errorKey}" th:text="#{${errorKey}}">Error</p>
+
+    <section>
+        <h2 th:text="#{annual.newReport}">Start a report</h2>
+        <p class="hint" th:if="${students.isEmpty()}" th:text="#{annual.noStudentRecord}">Reports are available after enrollment is confirmed.</p>
+        <form th:unless="${students.isEmpty()}" method="post" th:action="@{/my/progress}" th:object="${reportForm}">
+            <label for="studentId" th:text="#{annual.studentRecord}">Doctoral student record</label>
+            <select id="studentId" th:field="*{studentId}" required>
+                <option value="" th:text="#{annual.selectStudent}">Select a record</option>
+                <option th:each="student : ${students}" th:value="${student.id}"
+                        th:text="|${student.matriculationNumber} — ${student.application.callStudyProgram.studyProgram.name}|">student</option>
+            </select>
+            <label for="academicYear" th:text="#{annual.academicYear}">Academic year</label>
+            <input id="academicYear" th:field="*{academicYear}" placeholder="2026/2027"
+                   pattern="[0-9]{4}/[0-9]{4}" maxlength="9" required>
+            <p class="hint" th:text="#{annual.yearHint}">Use the academic year, for example 2026/2027.</p>
+            <button type="submit" th:text="#{annual.createOrOpen}">Create or open report</button>
+        </form>
+    </section>
+
+    <section>
+        <h2 th:text="#{annual.myReports}">My reports</h2>
+        <p th:if="${reports.isEmpty()}" th:text="#{annual.emptyStudent}">No reports yet.</p>
+        <table th:unless="${reports.isEmpty()}">
+            <thead><tr>
+                <th th:text="#{annual.academicYear}">Academic year</th>
+                <th th:text="#{annual.studentRecord}">Student record</th>
+                <th th:text="#{annual.programme}">Programme</th>
+                <th th:text="#{annual.status}">Status</th>
+                <th></th>
+            </tr></thead>
+            <tbody><tr th:each="report : ${reports}">
+                <td th:text="${report.academicYear}">2026/2027</td>
+                <td th:text="${report.student.matriculationNumber}">123</td>
+                <td th:text="${report.student.application.callStudyProgram.studyProgram.name}">Informatics</td>
+                <td th:text="#{${'annual.status.' + report.status}}">Draft</td>
+                <td><a class="btn small" th:href="@{/my/progress/{id}(id=${report.id})}" th:text="#{annual.open}">Open</a></td>
+            </tr></tbody>
+        </table>
+    </section>
+</main>
+</body>
+</html>
