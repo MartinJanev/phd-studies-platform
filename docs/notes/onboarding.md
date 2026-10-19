@@ -120,8 +120,9 @@ glossary in `CLAUDE.md`: don't invent translations and don't transliterate.
 
 ## 4. The migrations, at a glance
 
-Flyway V1–V25, applied. Each cites the regulation article it enforces; each constraint is
-tested against a real PostgreSQL 17.
+Flyway V1–V26, applied. Each cites the regulation article it enforces; each constraint is
+tested against a real PostgreSQL 17. **Except V26**, which arrived from upstream with no
+citation and no constraint tests yet.
 
 | | |
 |---|---|
@@ -149,6 +150,7 @@ tested against a real PostgreSQL 17.
 | **V23** | the КНИ course catalogue, seeded from the elaborate's tables |
 | **V24** | subject enrolment and the mentor's signature |
 | **V25** | the elaborate's four subject-selection rules |
+| **V26** | annual progress reports and conference participation for enrolled students |
 
 **There is no V13.** The number was skipped while numbering and never existed in any branch.
 Nothing is missing; don't go looking for it. **The next free number is one past the highest
