@@ -55,6 +55,12 @@ right; **the handoff between slices is always a status**.
 | **4 — Appeals & final list** | Council rules on a приговор once; the Стручен совет confirms and publishes the конечна листа | `sovet`, `strucen` | `/appeals/**`, `/board/**` | V8, V19 |
 | **5 — Enrollment & contract** | Mentor consent, договор, three signatures, `ENROLLED`, досие | `ana`, `mentor`, `koordinator` | `/mentor/**`, `/enrollment/**` | V3, V6, V17, V18 |
 | **6 — Subjects & mentor signature** | Course catalogue from the КНИ elaborate; mentor picks and signs subjects from `FINAL_ACCEPTED` | `mentor` | `/mentor/candidates/{id}/subjects` | V22–V25 |
+| **7 — Annual progress reports** | Enrolled students record yearly progress and conference activity; mentor reviews first, coordinator approves or requests changes | enrolled candidate, `mentor`, `koordinator` | `/my/progress/**`, `/mentor/progress/**`, `/reports/**` | V26 |
+
+Conference participation is research activity, separate from course enrolment. It is
+informational here: no conference count or annual deadline is enforced until the governing
+programme rules are confirmed. Conference evidence is an optional DOI/URL reference; this
+slice does not upload evidence files.
 
 ### Before you change a built slice
 
