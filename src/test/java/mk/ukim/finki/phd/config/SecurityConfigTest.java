@@ -87,6 +87,13 @@ class SecurityConfigTest {
         mvc.perform(get("/login")).andExpect(status().isOk());
     }
 
+    /** The error page itself must render for anyone — otherwise an anonymous visitor's error becomes a login redirect. */
+    @Test
+    void the_error_page_needs_no_login() throws Exception {
+        mvc.perform(get("/error"))
+                .andExpect(result -> assertThat(result.getResponse().getRedirectedUrl()).isNull());
+    }
+
     @Test
     void a_protected_page_redirects_an_anonymous_visitor_to_login() throws Exception {
         mvc.perform(get("/my/applications"))
