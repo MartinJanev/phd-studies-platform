@@ -59,18 +59,18 @@ public class AdminServiceImpl implements AdminService {
     @Override
     @Transactional
     public void forceStatus(Long applicationId, ApplicationStatus toStatus, String actorUser, String note) {
+        // A DRAFT has no шифра (V1 shape constraint), and an issued шифра is write-once
+        // (Art. 26(3), V1 trigger) — so no application can be forced back to DRAFT.
+        // Assumption, not settled law: open-regulatory-questions.md.
+        if (toStatus == ApplicationStatus.DRAFT) {
+            throw new IllegalArgumentException("an application cannot be forced back to DRAFT: its шифра is write-once (Art. 26(3))");
+        }
         Application a = applications.findById(applicationId)
                 .orElseThrow(() -> new IllegalArgumentException("no application " + applicationId));
 
-        // V1 requires the "shape" to match the status: a DRAFT has no шифра and no
-        // submission instant, anything else must have both. The transition guard would
-        // otherwise let the move through and the shape constraint would reject it — so
-        // bring the columns along with the status. This satisfies the constraint rather
-        // than avoiding it: the row stays legal either way.
-        if (toStatus == ApplicationStatus.DRAFT) {
-            a.setApplicationCode(null);
-            a.setSubmittedAt(null);
-        } else if (a.getApplicationCode() == null) {
+        // V1 requires the "shape" to match the status: anything past DRAFT has a шифра and a
+        // submission instant, so a DRAFT forced forward is given both.
+        if (a.getApplicationCode() == null) {
             a.setApplicationCode(generateCode(a));
             a.setSubmittedAt(java.time.Instant.now());
         }

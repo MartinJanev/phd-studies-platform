@@ -249,7 +249,7 @@ SELECT actor_role, to_status, count(*) FROM application_status_change GROUP BY 1
 **Cost to settle:** one migration deleting rows from `allowed_transition`, plus one line in
 `SecurityConfig`. That cost stays low *only* while nobody hardcodes a role.
 
-### 2. Seven unanswered regulatory questions
+### 2. Eight unanswered regulatory questions
 
 None are answered. Each is recorded in `docs/notes/open-regulatory-questions.md` with the
 reading currently encoded and what breaks if it is wrong:
@@ -268,6 +268,8 @@ reading currently encoded and what breaks if it is wrong:
 6. **May a draft конкурс be discarded?** Encoded as outright deletion (V20).
 7. **May a конкурс's lifecycle step be reversed?** Encoded as never (V15) — which has
    already cost an `ALTER TABLE ... DISABLE TRIGGER` once (TX.11).
+8. **May a submitted application be returned to DRAFT?** Encoded as never: the admin override
+   refuses it, because the шифра is write-once (Art. 26(3)).
 
 ### 3. The status machine runs on reversible defaults
 

@@ -157,6 +157,32 @@ class ApplicationTransitionServiceTest {
         assertThat(status()).isEqualTo("SUBMITTED");
     }
 
+    /** Review happens after the submission window: a CLOSED конкурс must not freeze its applications. */
+    @Test
+    void a_status_change_still_works_after_the_call_is_closed() {
+        closeTheCall();
+
+        service.transition(applicationId, ApplicationStatus.UNDER_ADMINISTRATIVE_REVIEW,
+                ActorRole.ADMIN_OFFICE, "sluzba.filip");
+
+        assertThat(status()).isEqualTo("UNDER_ADMINISTRATIVE_REVIEW");
+    }
+
+    @Test
+    void moving_the_submission_instant_after_the_call_is_closed_is_still_refused() {
+        closeTheCall();
+
+        assertThatThrownBy(() -> jdbc.update(
+                "UPDATE application SET submitted_at = submitted_at + INTERVAL '1 minute' WHERE id = ?",
+                applicationId))
+                .hasMessageContaining("cannot submit to a конкурс in status CLOSED");
+    }
+
+    private void closeTheCall() {
+        jdbc.update("UPDATE call SET status = 'ACTIVE' WHERE id = 1");
+        jdbc.update("UPDATE call SET status = 'CLOSED' WHERE id = 1");
+    }
+
     @Test
     void the_actor_setting_does_not_leak_to_a_later_transaction() {
         service.transition(applicationId, ApplicationStatus.UNDER_ADMINISTRATIVE_REVIEW,
