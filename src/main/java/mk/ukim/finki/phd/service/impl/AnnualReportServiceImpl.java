@@ -77,13 +77,14 @@ public class AnnualReportServiceImpl implements AnnualReportService {
             DoctoralStudent student = students.findForCandidate(user.getCandidate().getId()).stream()
                     .filter(s -> s.getId().equals(form.getStudentId()))
                     .findFirst().orElseThrow(() -> new AccessDeniedException("not an enrolled student"));
-            var existing = reports.findByStudentIdAndAcademicYear(student.getId(), form.getAcademicYear());
-            if (existing.isPresent()) {
-                return displayReport(existing.get().getId());
-            }
-            report = new DoctoralAnnualReport();
-            report.setStudent(student);
-            report.setAcademicYear(form.getAcademicYear());
+            // One report per student and year (V26): a repeated create edits that one.
+            report = reports.findByStudentIdAndAcademicYear(student.getId(), form.getAcademicYear())
+                    .orElseGet(() -> {
+                        DoctoralAnnualReport created = new DoctoralAnnualReport();
+                        created.setStudent(student);
+                        created.setAcademicYear(form.getAcademicYear());
+                        return created;
+                    });
         } else {
             report = reportForCandidate(reportId, username);
         }

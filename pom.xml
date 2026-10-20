@@ -20,7 +20,7 @@
 
     <groupId>mk.ukim.finki</groupId>
     <artifactId>phd-admissions</artifactId>
-    <version>0.0.1-SNAPSHOT</version>
+    <version>2.1.0</version>
     <name>phd-admissions</name>
     <description>Doctoral (third-cycle) admissions system for FINKI, UKIM</description>
 

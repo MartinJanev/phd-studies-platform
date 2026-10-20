@@ -9,9 +9,11 @@ CLEANUP.txt
 # Real applicants' files must never be committed.
 uploads/
 
+
 # Claude Code local state: scratch worktrees and per-machine settings. Ignored as
 # contents rather than as the whole directory, so that a shared settings.json can
 # still be committed if the team wants one — a bare `.claude/` would stop git
 # descending into it and silently swallow that file.
-.claude/*
+/.claude/
 !.claude/settings.json
+CLAUDE.md

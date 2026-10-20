@@ -5,7 +5,7 @@ next all live here. No other file tracks status: `CLAUDE.md` holds the conventio
 decisions, `STEP-BY-STEP.md` holds the commands and the build pattern, and this file holds
 what is left to do.
 
-**Last verified against the code: 2026-10-15.** Verified means each ☐ below was checked
+**Last verified against the code: 2026-10-20.** Verified means each ☐ below was checked
 by reading `src/`, not copied forward from an older note.
 
 ---
@@ -77,9 +77,19 @@ what still bites:
   7.50 route lives on the U2 condition row, not on `application.status`.
 - **`PENDING` on the eligibility screen is not a rejection.** Saving with U4 pending records the
   work and leaves the application at the gate; only a conclusive evaluation transitions it.
+- **A column-scoped trigger must early-return when its columns are unchanged.** Hibernate
+  names every column in every UPDATE, and PostgreSQL fires `UPDATE OF col` whenever `col` is
+  named. V1's submission window and V24's course check forgot this and froze every
+  application of a CLOSED конкурс, and every subject of a deactivated course (fixed in V27).
+- **`DocumentStorage` follows the transaction:** `delete` happens on commit, and `store` is
+  undone on rollback. Don't add compensating deletes around it.
 - **A no-op transition is not an illegal one.** V2's guard returns early when the new status
   equals the old, so a service that must refuse re-entry has to check explicitly
   (`AppealService` does).
+- **An uncaught exception becomes `templates/error.html`, never Whitelabel.** `GlobalExceptionHandler`
+  maps `IllegalArgumentException` → 404, `IllegalStateException` / refused transition / DB
+  refusal → 409, bad parameters → 400, and never shows the exception text. A controller's
+  own `try/catch` still wins — catch locally when the user needs a specific message.
 - **The lists refuse to form while candidatures are unresolved** — V21 for the прелиминарни,
   V19 for the конечна (`APPEAL_SUBMITTED` above all). The database is the authority; the
   service check and the screen warning only make it legible.
@@ -124,6 +134,11 @@ what still bites:
 | ☐ | **TX.10** | **`application.status` can drift apart from the records that describe it.** `eligibility_outcome` and `doctoral_student` are both written beside a status change and then never re-checked, so an out-of-band edit desyncs them: an application can be missing from *both* `/council/queue` and `/council/decided`, or appear in both at once. Same family as **TX.8** — read that and `open-regulatory-questions.md` #5 together | M | — | `db/migration/`, `service/impl/` |
 | ☐ | **TX.11** | **A конкурс's lifecycle cannot be stepped back, at all.** V15 permits four forward steps and carries no `app.admin_override` hatch, so undoing an accidental archive needs `ALTER TABLE ... DISABLE TRIGGER`. Hit for real on 2026-09-03. **Read `open-regulatory-questions.md` #7 first** — whether reversal is allowed, and how far, is unanswered; `call` also has no status history to audit one with | M | — | `db/migration/`, `service/impl/`, `web/call/` |
 | ☐ | **TX.12** | **`prior_education` has no database guard at all.** The DRAFT-only rule for adding, editing and deleting a prior study lives solely in `CandidateApplicationServiceImpl.requireDraft` — the table has only a touch trigger. These rows are what U1 and U2 are computed from (Art. 21), so editing one after submission rewrites the basis of a decision | M | — | `db/migration/`, `service/impl/` |
+| ☐ | **TX.13** | **Lost updates.** Only `Call` has `@Version`; Hibernate writes every column on UPDATE, so two edits of the same `Application` or `DoctoralAnnualReport` (mentor feedback vs. a student's draft save) silently overwrite each other | M | — | `model/` |
+| ☐ | **TX.14** | **Subject-selection race.** `SubjectEnrolmentServiceImpl.addCourse` checks the upper bounds in Java and V25's trigger takes no lock, so two concurrent adds can give one teacher three electives. Capacity (V3) is safe — it locks `FOR UPDATE` | S | — | `db/migration/` |
+| ☐ | **TX.15** | **An appeal-admitted candidate has no rank on the конечна листа.** `FinalListServiceImpl.getRankFromEntries` reads only `PRELIMINARY_ADMITTED`, so rank is NULL for anyone admitted on appeal. Needs a reading of Art. 26(2)/29 first: rank must be inherited, never invented | M | — | `service/impl/` |
+| ☐ | **TX.16** | **`application_code` is `VARCHAR(16)`** while the generated code is `<programme>-YYYY-XXXXXX`: a programme code of 5+ characters makes every submission fail as "transition rejected" | S | — | `db/migration/` |
+| ☐ | **TX.17** | **Deleting an annual report with conferences fails** (latent — nothing deletes reports yet). V26's `guard_conference_report_editable` reads the parent's status during the cascade, finds no row, and raises | S | — | `db/migration/` |
 | ☐ | **TX.7** | **Make the mentor's consent screen readable.** One flat row per candidate with a stage dropdown, and a second table of recorded consents that does not say *whose* they are | M | — | `web/mentor/`, `templates/mentor/` |
 
 **⚠️ Notes**
@@ -292,7 +307,7 @@ error is raw → **TX.2** · почитувани рокови ✅ DB trigger.
 
 | Thing | Where |
 |---|---|
-| Database V1–V26, every rule enforced, each migration citing its article or elaborate table — except V26, which cites nothing and has no constraint tests yet | `src/main/resources/db/migration/` |
+| Database V1–V27, every rule enforced, each migration citing its article or elaborate table — except V26, which cites nothing and has no constraint tests yet | `src/main/resources/db/migration/` |
 | Eligibility rules U1–U5 — pure Java, no Spring, no DB | `eligibility/` |
 | Subject-selection rules — pure Java, no Spring, no DB | `subjects/` |
 | `EligibilityService` — runs the rules, records the result | `service/` |
@@ -302,4 +317,4 @@ error is raw → **TX.2** · почитувани рокови ✅ DB trigger.
 | Administration — role switch, force status, edit/delete | `service/AdminService`, `web/admin/` |
 | Layout, FINKI theme, MK/EN i18n | `templates/fragments.html`, `static/css/app.css` |
 | Demo data — seven accounts, an open конкурс, Ана at `FINAL_ACCEPTED` | `config/DevDataSeeder` |
-| 28 test classes, ~300 tests | `src/test/java/` |
+| 32 test classes, 295 tests | `src/test/java/` |

@@ -78,8 +78,12 @@ public class AnnualReportController {
     }
 
     @PostMapping("/my/progress/{reportId}/submit")
-    public String submitStudentReport(@PathVariable Long reportId, RedirectAttributes redirect) {
+    public String submitStudentReport(@PathVariable Long reportId,
+                                     @ModelAttribute("reportForm") AnnualReportForm form,
+                                     RedirectAttributes redirect) {
         try {
+            // The submit button posts the edit form: save what is on it, then submit that.
+            annualReports.saveDraft(reportId, form, currentUser.requireUsername());
             annualReports.submit(reportId, currentUser.requireUsername());
             redirect.addFlashAttribute("noticeKey", "annual.submitted");
         } catch (RuntimeException e) {
