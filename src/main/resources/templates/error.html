@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="mk">
+<head th:replace="~{fragments :: head}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container">
+    <!-- Rendered by GlobalExceptionHandler and by Spring Boot's error controller (403, 500, ...). -->
+    <h1 th:text="#{error.title}">Something went wrong</h1>
+    <p class="error"
+       th:text="${#messages.msgOrNull('error.' + status)} ?: #{error.generic}">The request could not be completed.</p>
+    <a class="btn" th:href="@{/}" th:text="#{nav.home}">Home</a>
+</main>
+</body>
+</html>

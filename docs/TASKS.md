@@ -86,6 +86,10 @@ what still bites:
 - **A no-op transition is not an illegal one.** V2's guard returns early when the new status
   equals the old, so a service that must refuse re-entry has to check explicitly
   (`AppealService` does).
+- **An uncaught exception becomes `templates/error.html`, never Whitelabel.** `GlobalExceptionHandler`
+  maps `IllegalArgumentException` → 404, `IllegalStateException` / refused transition / DB
+  refusal → 409, bad parameters → 400, and never shows the exception text. A controller's
+  own `try/catch` still wins — catch locally when the user needs a specific message.
 - **The lists refuse to form while candidatures are unresolved** — V21 for the прелиминарни,
   V19 for the конечна (`APPEAL_SUBMITTED` above all). The database is the authority; the
   service check and the screen warning only make it legible.
