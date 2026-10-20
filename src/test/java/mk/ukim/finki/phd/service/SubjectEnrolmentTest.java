@@ -393,6 +393,29 @@ class SubjectEnrolmentTest {
             assertThat(signed.signedBy()).isEqualTo(MENTOR);
         }
 
+        /** Signing touches only the signature; a course retired after it was picked must not block it. */
+        @Test
+        void a_subject_can_still_be_signed_after_its_course_is_deactivated() {
+            chooseThreeDistinctTeachers();
+            jdbc.update("UPDATE course SET active = FALSE WHERE id = ?", KNI_A);
+
+            subjects.sign(enrolmentId(KNI_A), MENTOR);
+
+            assertThat(subjects.selectionFor(ACCEPTED, MENTOR).anySigned()).isTrue();
+        }
+
+        @Test
+        void an_inactive_course_still_cannot_be_picked() {
+            jdbc.update("UPDATE course SET active = FALSE WHERE id = ?", KNI_A);
+
+            assertThatThrownBy(() -> jdbc.update("""
+                    INSERT INTO student_course_enrolment
+                        (application_id, course_id, semester, academic_year, selected_by)
+                    VALUES (?,?,1,'2026/2027','biljana')
+                    """, ACCEPTED, KNI_A))
+                    .hasMessageContaining("is not active");
+        }
+
         @Test
         void sign_all_signs_every_outstanding_subject_at_once() {
             chooseThreeDistinctTeachers();

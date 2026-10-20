@@ -23,8 +23,10 @@ import org.springframework.stereotype.Component;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
+import java.time.Duration;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.time.ZoneOffset;
 
 /**
  * Demo data for local development — {@code dev} profile only, never production.
@@ -89,21 +91,22 @@ public class DevDataSeeder implements CommandLineRunner {
         // and accredited mentors, and only then published. V15 refuses publication of a
         // конкурс whose programmes have no mentors (Art. 20(3)), so the order is the rule.
         Call call = new Call();
-        call.setAcademicYear("2026/2027");
-        call.setName("Конкурс за запишување на трет циклус студии 2026/2027");
-        call.setNameEn("Call for third-cycle studies 2026/2027");
+        Timeline dates = timeline(LocalDate.now());
+        call.setAcademicYear(dates.academicYear());
+        call.setName("Конкурс за запишување на трет циклус студии " + dates.academicYear());
+        call.setNameEn("Call for third-cycle studies " + dates.academicYear());
         call.setStatus("DRAFT");
         call.setOrganizerUnit("Факултет за информатички науки и компјутерско инженерство, УКИМ");
         call.setSelectionCriteria("""
                 Просечен успех од претходно завршеното образование (60%), \
                 релевантност на истражувачкиот интерес за студиската програма (25%), \
                 и претходно истражувачко искуство (15%).""");
-        call.setTeachingStartsOn(LocalDate.of(2026, 10, 1));
-        call.setSubmissionDeadline(Instant.parse("2026-12-31T21:59:00Z"));
-        call.setPreliminaryListDate(Instant.parse("2027-01-15T10:00:00Z"));
-        call.setAppealDeadline(Instant.parse("2027-01-25T21:59:00Z"));
-        call.setFinalListDate(Instant.parse("2027-02-10T10:00:00Z"));
-        call.setEnrollmentDeadline(Instant.parse("2027-03-15T21:59:00Z"));
+        call.setTeachingStartsOn(dates.teachingStartsOn());
+        call.setSubmissionDeadline(dates.submissionDeadline());
+        call.setPreliminaryListDate(dates.preliminaryListDate());
+        call.setAppealDeadline(dates.appealDeadline());
+        call.setFinalListDate(dates.finalListDate());
+        call.setEnrollmentDeadline(dates.enrollmentDeadline());
         call = calls.save(call);
 
         // INF grants the Art. 21 exception; KNI does not — so both paths are demoable.
@@ -161,7 +164,7 @@ public class DevDataSeeder implements CommandLineRunner {
         // than via CallService.advance(): Art. 20(4) wants five months' notice, and a demo
         // конкурс whose teaching starts this October could not be published today.
         call.setStatus("PUBLISHED");
-        call.setPublishedOn(LocalDate.of(2026, 3, 1));
+        call.setPublishedOn(dates.publishedOn());
         // saveAndFlush, not save: Hibernate's action queue runs entity INSERTs before
         // UPDATEs within a flush, so Ана's application below would otherwise reach the
         // database while this конкурс was still DRAFT — and V1's trigger refuses a
@@ -197,8 +200,8 @@ public class DevDataSeeder implements CommandLineRunner {
         anaApplication.setCandidate(ana);
         anaApplication.setCallStudyProgram(kniCsp);
         anaApplication.setStatus("FINAL_ACCEPTED");
-        anaApplication.setApplicationCode("КНИ-2026-001");
-        anaApplication.setSubmittedAt(Instant.now());
+        anaApplication.setApplicationCode("КНИ-" + dates.academicYear().substring(0, 4) + "-001");
+        anaApplication.setSubmittedAt(dates.submittedAt());
         anaApplication.setProposedMentorId(biljana.getId());
         anaApplication.setResearchInterest("Федерирано машинско учење во здравството.");
         applications.save(anaApplication);
@@ -291,5 +294,29 @@ public class DevDataSeeder implements CommandLineRunner {
         u.setActive(true);
         u.setCanActAsAnyRole(canActAsAnyRole);
         users.save(u);
+    }
+
+    /** The demo конкурс's dates. */
+    record Timeline(String academicYear, LocalDate publishedOn, LocalDate teachingStartsOn,
+                    Instant submissionDeadline, Instant preliminaryListDate, Instant appealDeadline,
+                    Instant finalListDate, Instant enrollmentDeadline, Instant submittedAt) {
+    }
+
+    /**
+     * Derived from {@code today} so the demo seeds on any day: the конкурс of the current
+     * academic year (starting 1 October, published 1 March — Art. 20(4)'s five months),
+     * still open for applications, with the рокови spaced as before.
+     */
+    static Timeline timeline(LocalDate today) {
+        int start = today.getMonthValue() >= 10 ? today.getYear() : today.getYear() - 1;
+        LocalDate teachingStartsOn = LocalDate.of(start, 10, 1);
+        Instant submissionDeadline = today.plusMonths(2).atTime(21, 59).toInstant(ZoneOffset.UTC);
+        return new Timeline(start + "/" + (start + 1), teachingStartsOn.minusMonths(7), teachingStartsOn,
+                submissionDeadline,
+                submissionDeadline.plus(Duration.ofDays(15)),
+                submissionDeadline.plus(Duration.ofDays(25)),
+                submissionDeadline.plus(Duration.ofDays(41)),
+                submissionDeadline.plus(Duration.ofDays(74)),
+                today.atStartOfDay(ZoneOffset.UTC).toInstant());
     }
 }

@@ -31,7 +31,7 @@
             <td class="actions">
                 <form method="post" th:action="@{/admin/applications/{id}/status(id=${a.id})}" class="inline-form">
                     <select name="status">
-                        <option th:each="s : ${statuses}" th:value="${s}"
+                        <option th:each="s : ${statuses}" th:if="${s.name() != 'DRAFT'}" th:value="${s}"
                                 th:text="#{'status.' + ${s}}" th:selected="${s.name() == a.status}">X</option>
                     </select>
                     <button class="btn small" type="submit" th:text="#{admin.setStatus}">Set</button>

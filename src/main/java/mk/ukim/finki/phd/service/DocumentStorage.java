@@ -26,10 +26,14 @@ import java.io.InputStream;
  */
 public interface DocumentStorage {
 
-    /** Store the bytes and return the reference to keep in {@code storage_ref}. */
+    /**
+     * Store the bytes and return the reference to keep in {@code storage_ref}. Inside a
+     * transaction that rolls back, the bytes are removed again.
+     */
     String store(MultipartFile file);
 
     InputStream read(String storageRef);
 
+    /** Remove the bytes — inside a transaction, only once it commits. */
     void delete(String storageRef);
 }

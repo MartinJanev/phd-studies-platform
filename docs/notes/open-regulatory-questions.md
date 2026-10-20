@@ -213,6 +213,27 @@ question wearing different clothes — what may be undone, and by whom, once a �
 
 ---
 
+## 8. May a submitted application be returned to DRAFT?
+
+**Status: open. Encoded reading: no — the administrative override refuses it.**
+
+The `SYSTEM_ADMIN` force-status tool used to offer `DRAFT` and then always failed: it cleared
+the шифра to satisfy V1's shape constraint (a DRAFT has none), and V1's write-once trigger
+refused, because Art. 26(3) and Art. 29(2) publish the lists under that шифра. Since
+`AdminServiceImpl.forceStatus` refuses `DRAFT` outright and the screen no longer offers it.
+
+**What the Правилник says: nothing direct.** Art. 26(3) makes the шифра the identity on the
+published lists; nothing describes un-submitting a кандидатура.
+
+- **A — never (encoded).** Consistent with the шифра being write-once.
+- **B — only before the шифра appears on any list.** Would need the code-immutability trigger
+  to honour `app.admin_override` and a check that no `admission_list_entry` exists.
+
+**What breaks under A:** a candidate who submitted by mistake cannot be given their draft
+back; the remedy is `WITHDRAWN` and a fresh application.
+
+---
+
 ## Findings that are settled
 
 Not questions — verified readings. The first has since been **folded into CLAUDE.md** (see
