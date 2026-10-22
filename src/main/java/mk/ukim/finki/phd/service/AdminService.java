@@ -1,7 +1,7 @@
 package mk.ukim.finki.phd.service;
 
 import mk.ukim.finki.phd.model.Application;
-import mk.ukim.finki.phd.workflow.ApplicationStatus;
+import mk.ukim.finki.phd.model.enumerations.ApplicationStatus;
 
 import java.util.List;
 

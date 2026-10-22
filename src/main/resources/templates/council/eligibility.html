@@ -146,7 +146,7 @@
     <form th:if="${c.open}" method="post" th:action="@{/council/applications/{id}/decide(id=${app.id})}">
         <fieldset>
             <legend th:text="#{council.decide.english}">English (U3)</legend>
-            <label th:each="v : ${T(mk.ukim.finki.phd.eligibility.EnglishProofStatus).values()}">
+            <label th:each="v : ${T(mk.ukim.finki.phd.model.enumerations.EnglishProofStatus).values()}">
                 <input type="radio" name="englishProof" th:value="${v}"
                        th:checked="${v == c.recordedEnglishProof}">
                 <span th:text="#{'englishProof.' + ${v}}">proven</span>
@@ -155,7 +155,7 @@
 
         <fieldset>
             <legend th:text="#{council.decide.appropriateness}">Appropriateness of prior studies (U4)</legend>
-            <label th:each="v : ${T(mk.ukim.finki.phd.eligibility.HumanDecision).values()}">
+            <label th:each="v : ${T(mk.ukim.finki.phd.model.enumerations.HumanDecision).values()}">
                 <input type="radio" name="appropriateness" th:value="${v}"
                        th:checked="${v == c.recordedAppropriateness}">
                 <span th:text="#{'humanDecision.' + ${v}}">approved</span>
@@ -164,7 +164,7 @@
 
         <fieldset>
             <legend th:text="#{council.decide.additional}">Additional conditions (U5)</legend>
-            <label th:each="v : ${T(mk.ukim.finki.phd.eligibility.HumanDecision).values()}">
+            <label th:each="v : ${T(mk.ukim.finki.phd.model.enumerations.HumanDecision).values()}">
                 <input type="radio" name="additionalConditions" th:value="${v}"
                        th:checked="${v == c.recordedAdditionalConditions}">
                 <span th:text="#{'humanDecision.' + ${v}}">approved</span>

@@ -1,6 +1,6 @@
 package mk.ukim.finki.phd.service;
 
-import mk.ukim.finki.phd.workflow.ApplicationStatus;
+import mk.ukim.finki.phd.model.enumerations.ApplicationStatus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

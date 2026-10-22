@@ -1,4 +1,4 @@
-package mk.ukim.finki.phd.service;
+package mk.ukim.finki.phd.model.exceptions;
 
 /**
  * The конкурс's рок за запишување has passed (Art. 30: the рокови "за другите елементи

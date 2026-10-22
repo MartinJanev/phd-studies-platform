@@ -58,15 +58,16 @@ Layered packages, under `src/main/java/mk/ukim/finki/phd/`:
 | Folder | Holds |
 |---|---|
 | `model/` | JPA entities — one per table, mirroring it exactly |
+| `model/enumerations/` | Every enum: `ApplicationStatus`, `ActorRole`, `SignatoryRole`, and the eligibility vocabulary (`ConditionOutcome`, `RejectionReason`, …) |
+| `model/exceptions/` | Every domain exception, incl. `TransitionNotAllowedException` |
 | `repository/` | Spring Data interfaces |
-| `service/` | Service **interfaces**, plus exceptions and `CurrentUser` |
+| `service/` | Service **interfaces**, plus `CurrentUser` |
 | `service/impl/` | The implementations. `@Transactional` lives here |
 | `web/<area>/` | `@Controller`s, one folder per functional area |
 | `web/dto/` | DTOs that cross the web boundary. **There is no `model/dtos`** — deliberately |
 | `config/` | Security, i18n, dev seed data |
 | `eligibility/` | The U1–U5 rules. **Pure Java — no Spring, no database.** Keep it that way |
 | `subjects/` | The elaborate's subject-selection rules. Pure Java, same as `eligibility/` |
-| `workflow/` | The status-machine vocabulary: `ApplicationStatus`, `ActorRole` |
 
 And under `src/main/resources/`:
 

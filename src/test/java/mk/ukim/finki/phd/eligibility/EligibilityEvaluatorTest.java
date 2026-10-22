@@ -1,5 +1,12 @@
 package mk.ukim.finki.phd.eligibility;
 
+import mk.ukim.finki.phd.model.enumerations.ConditionCode;
+import mk.ukim.finki.phd.model.enumerations.ConditionOutcome;
+import mk.ukim.finki.phd.model.enumerations.EligibilityOutcome;
+import mk.ukim.finki.phd.model.enumerations.EnglishProofStatus;
+import mk.ukim.finki.phd.model.enumerations.HumanDecision;
+import mk.ukim.finki.phd.model.enumerations.RejectionReason;
+import mk.ukim.finki.phd.model.enumerations.StudyKind;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
 

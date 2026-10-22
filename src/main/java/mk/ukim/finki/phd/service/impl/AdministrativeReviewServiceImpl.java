@@ -1,6 +1,6 @@
 package mk.ukim.finki.phd.service.impl;
 
-import mk.ukim.finki.phd.eligibility.RejectionReason;
+import mk.ukim.finki.phd.model.enumerations.RejectionReason;
 import mk.ukim.finki.phd.model.Application;
 import mk.ukim.finki.phd.model.ApplicationDocument;
 import mk.ukim.finki.phd.model.CallStudyProgramRequiredDocument;
@@ -13,8 +13,8 @@ import mk.ukim.finki.phd.repository.PriorEducationRepository;
 import mk.ukim.finki.phd.service.AdministrativeReviewService;
 import mk.ukim.finki.phd.service.ApplicationTransitionService;
 import mk.ukim.finki.phd.service.DocumentStorage;
-import mk.ukim.finki.phd.workflow.ActorRole;
-import mk.ukim.finki.phd.workflow.ApplicationStatus;
+import mk.ukim.finki.phd.model.enumerations.ActorRole;
+import mk.ukim.finki.phd.model.enumerations.ApplicationStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;

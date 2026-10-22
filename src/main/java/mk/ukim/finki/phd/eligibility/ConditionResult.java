@@ -1,6 +1,9 @@
 package mk.ukim.finki.phd.eligibility;
 
 import java.util.Objects;
+import mk.ukim.finki.phd.model.enumerations.ConditionCode;
+import mk.ukim.finki.phd.model.enumerations.ConditionOutcome;
+import mk.ukim.finki.phd.model.enumerations.RejectionReason;
 
 /**
  * The result of evaluating one condition. Carries a {@link RejectionReason} exactly when

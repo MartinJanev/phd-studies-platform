@@ -1,6 +1,6 @@
 package mk.ukim.finki.phd.web;
 
-import mk.ukim.finki.phd.workflow.TransitionNotAllowedException;
+import mk.ukim.finki.phd.model.exceptions.TransitionNotAllowedException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;

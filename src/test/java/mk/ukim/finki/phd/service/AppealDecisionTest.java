@@ -1,9 +1,10 @@
 package mk.ukim.finki.phd.service;
 
+import mk.ukim.finki.phd.model.exceptions.AppealAlreadyDecidedException;
 import mk.ukim.finki.phd.repository.AppealRepository;
 import mk.ukim.finki.phd.repository.ApplicationRepository;
-import mk.ukim.finki.phd.workflow.ActorRole;
-import mk.ukim.finki.phd.workflow.TransitionNotAllowedException;
+import mk.ukim.finki.phd.model.enumerations.ActorRole;
+import mk.ukim.finki.phd.model.exceptions.TransitionNotAllowedException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

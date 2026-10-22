@@ -3,7 +3,7 @@ package mk.ukim.finki.phd.service;
 import mk.ukim.finki.phd.model.DoctoralStudent;
 import mk.ukim.finki.phd.model.StudyContract;
 import mk.ukim.finki.phd.model.StudyContractSignature;
-import mk.ukim.finki.phd.workflow.ActorRole;
+import mk.ukim.finki.phd.model.enumerations.ActorRole;
 
 import java.util.Collection;
 import java.util.List;

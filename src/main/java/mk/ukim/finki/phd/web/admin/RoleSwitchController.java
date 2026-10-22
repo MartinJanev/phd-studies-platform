@@ -2,7 +2,7 @@ package mk.ukim.finki.phd.web.admin;
 
 import mk.ukim.finki.phd.service.ActingRole;
 import mk.ukim.finki.phd.service.CurrentUser;
-import mk.ukim.finki.phd.workflow.ActorRole;
+import mk.ukim.finki.phd.model.enumerations.ActorRole;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestHeader;

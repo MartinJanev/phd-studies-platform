@@ -12,7 +12,7 @@ import mk.ukim.finki.phd.repository.StudentConferenceParticipationRepository;
 import mk.ukim.finki.phd.service.AnnualReportService;
 import mk.ukim.finki.phd.web.progress.AnnualReportForm;
 import mk.ukim.finki.phd.web.progress.ConferenceForm;
-import mk.ukim.finki.phd.workflow.ActorRole;
+import mk.ukim.finki.phd.model.enumerations.ActorRole;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

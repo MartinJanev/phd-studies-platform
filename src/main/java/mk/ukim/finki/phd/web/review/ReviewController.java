@@ -2,7 +2,7 @@ package mk.ukim.finki.phd.web.review;
 
 import mk.ukim.finki.phd.service.AdministrativeReviewService;
 import mk.ukim.finki.phd.service.CurrentUser;
-import mk.ukim.finki.phd.workflow.TransitionNotAllowedException;
+import mk.ukim.finki.phd.model.exceptions.TransitionNotAllowedException;
 import org.springframework.core.io.InputStreamResource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;

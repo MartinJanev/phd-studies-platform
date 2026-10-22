@@ -1,9 +1,9 @@
 package mk.ukim.finki.phd.service;
 
-import mk.ukim.finki.phd.eligibility.EligibilityOutcome;
-import mk.ukim.finki.phd.eligibility.EnglishProofStatus;
-import mk.ukim.finki.phd.eligibility.HumanDecision;
-import mk.ukim.finki.phd.eligibility.StudyKind;
+import mk.ukim.finki.phd.model.enumerations.EligibilityOutcome;
+import mk.ukim.finki.phd.model.enumerations.EnglishProofStatus;
+import mk.ukim.finki.phd.model.enumerations.HumanDecision;
+import mk.ukim.finki.phd.model.enumerations.StudyKind;
 import mk.ukim.finki.phd.model.Application;
 import mk.ukim.finki.phd.model.ApplicationConditionResult;
 import mk.ukim.finki.phd.model.Call;

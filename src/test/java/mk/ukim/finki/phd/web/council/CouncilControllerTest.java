@@ -1,12 +1,12 @@
 package mk.ukim.finki.phd.web.council;
 
 import mk.ukim.finki.phd.config.SecurityConfig;
-import mk.ukim.finki.phd.eligibility.ConditionCode;
+import mk.ukim.finki.phd.model.enumerations.ConditionCode;
 import mk.ukim.finki.phd.eligibility.ConditionResult;
 import mk.ukim.finki.phd.eligibility.EligibilityEvaluation;
-import mk.ukim.finki.phd.eligibility.EnglishProofStatus;
-import mk.ukim.finki.phd.eligibility.HumanDecision;
-import mk.ukim.finki.phd.eligibility.RejectionReason;
+import mk.ukim.finki.phd.model.enumerations.EnglishProofStatus;
+import mk.ukim.finki.phd.model.enumerations.HumanDecision;
+import mk.ukim.finki.phd.model.enumerations.RejectionReason;
 import mk.ukim.finki.phd.model.AdmissionList;
 import mk.ukim.finki.phd.model.AdmissionListEntry;
 import mk.ukim.finki.phd.model.Application;
@@ -18,7 +18,7 @@ import mk.ukim.finki.phd.model.StudyProgram;
 import mk.ukim.finki.phd.service.AcademicReviewService;
 import mk.ukim.finki.phd.service.AdmissionListService;
 import mk.ukim.finki.phd.service.CurrentUser;
-import mk.ukim.finki.phd.workflow.ActorRole;
+import mk.ukim.finki.phd.model.enumerations.ActorRole;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;

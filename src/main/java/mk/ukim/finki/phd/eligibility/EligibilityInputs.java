@@ -2,6 +2,8 @@ package mk.ukim.finki.phd.eligibility;
 
 import java.util.List;
 import java.util.Objects;
+import mk.ukim.finki.phd.model.enumerations.EnglishProofStatus;
+import mk.ukim.finki.phd.model.enumerations.HumanDecision;
 
 /**
  * Everything the evaluator needs — the auto-computable data (prior studies, thresholds)

@@ -1,4 +1,4 @@
-package mk.ukim.finki.phd.workflow;
+package mk.ukim.finki.phd.model.enumerations;
 
 import java.util.Optional;
 

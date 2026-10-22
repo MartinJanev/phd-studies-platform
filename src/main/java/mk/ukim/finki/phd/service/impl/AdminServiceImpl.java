@@ -4,8 +4,8 @@ import mk.ukim.finki.phd.model.Application;
 import mk.ukim.finki.phd.repository.ApplicationRepository;
 import mk.ukim.finki.phd.service.AdminService;
 import mk.ukim.finki.phd.service.ApplicationTransitionService;
-import mk.ukim.finki.phd.workflow.ActorRole;
-import mk.ukim.finki.phd.workflow.ApplicationStatus;
+import mk.ukim.finki.phd.model.enumerations.ActorRole;
+import mk.ukim.finki.phd.model.enumerations.ApplicationStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 

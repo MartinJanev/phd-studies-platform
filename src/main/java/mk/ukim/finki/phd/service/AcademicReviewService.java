@@ -2,12 +2,12 @@ package mk.ukim.finki.phd.service;
 
 import mk.ukim.finki.phd.eligibility.ConditionResult;
 import mk.ukim.finki.phd.eligibility.EligibilityEvaluation;
-import mk.ukim.finki.phd.eligibility.EnglishProofStatus;
-import mk.ukim.finki.phd.eligibility.HumanDecision;
-import mk.ukim.finki.phd.eligibility.RejectionReason;
+import mk.ukim.finki.phd.model.enumerations.EnglishProofStatus;
+import mk.ukim.finki.phd.model.enumerations.HumanDecision;
+import mk.ukim.finki.phd.model.enumerations.RejectionReason;
 import mk.ukim.finki.phd.model.Application;
 import mk.ukim.finki.phd.model.PriorEducation;
-import mk.ukim.finki.phd.workflow.ActorRole;
+import mk.ukim.finki.phd.model.enumerations.ActorRole;
 
 import java.math.BigDecimal;
 import java.util.List;

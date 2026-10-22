@@ -1,4 +1,4 @@
-package mk.ukim.finki.phd.eligibility;
+package mk.ukim.finki.phd.model.enumerations;
 
 /**
  * Outcome of a single condition. Mirrors the values used in

@@ -1,8 +1,8 @@
 package mk.ukim.finki.phd.service;
 
-import mk.ukim.finki.phd.eligibility.RejectionReason;
-import mk.ukim.finki.phd.workflow.ActorRole;
-import mk.ukim.finki.phd.workflow.ApplicationStatus;
+import mk.ukim.finki.phd.model.enumerations.RejectionReason;
+import mk.ukim.finki.phd.model.enumerations.ActorRole;
+import mk.ukim.finki.phd.model.enumerations.ApplicationStatus;
 
 /**
  * Performs guarded status transitions on an application.
@@ -11,7 +11,7 @@ import mk.ukim.finki.phd.workflow.ApplicationStatus;
  * application should change status. It does not decide whether a transition is legal —
  * the database does, from {@code allowed_transition} — it supplies the acting role and
  * user the guard requires, and lets the trigger validate the move and write the audit
- * row. An illegal move surfaces as {@link mk.ukim.finki.phd.workflow.TransitionNotAllowedException}.
+ * row. An illegal move surfaces as {@link mk.ukim.finki.phd.model.exceptions.TransitionNotAllowedException}.
  */
 public interface ApplicationTransitionService {
 

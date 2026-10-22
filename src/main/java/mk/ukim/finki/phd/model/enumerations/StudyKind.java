@@ -1,4 +1,4 @@
-package mk.ukim.finki.phd.eligibility;
+package mk.ukim.finki.phd.model.enumerations;
 
 /**
  * Kind of a completed prior study. Mirrors {@code prior_education.kind} in the schema

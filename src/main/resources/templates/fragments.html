@@ -32,7 +32,7 @@
         </span>
         <form sec:authorize="hasRole('SYSTEM_ADMIN')" method="post" th:action="@{/switch-role}" class="inline roleswitch">
             <select name="role" onchange="this.form.submit()">
-                <option th:each="r : ${T(mk.ukim.finki.phd.workflow.ActorRole).values()}"
+                <option th:each="r : ${T(mk.ukim.finki.phd.model.enumerations.ActorRole).values()}"
                         th:value="${r}" th:text="#{'role.' + ${r}}"
                         th:selected="${actingRoleNow == r.name()}">role</option>
             </select>

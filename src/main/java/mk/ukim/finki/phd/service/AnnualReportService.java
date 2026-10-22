@@ -5,7 +5,7 @@ import mk.ukim.finki.phd.model.DoctoralStudent;
 import mk.ukim.finki.phd.model.StudentConferenceParticipation;
 import mk.ukim.finki.phd.web.progress.AnnualReportForm;
 import mk.ukim.finki.phd.web.progress.ConferenceForm;
-import mk.ukim.finki.phd.workflow.ActorRole;
+import mk.ukim.finki.phd.model.enumerations.ActorRole;
 
 import java.util.List;
 

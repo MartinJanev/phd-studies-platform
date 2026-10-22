@@ -1,6 +1,6 @@
 package mk.ukim.finki.phd.service;
 
-import mk.ukim.finki.phd.workflow.ActorRole;
+import mk.ukim.finki.phd.model.enumerations.ActorRole;
 import mk.ukim.finki.phd.web.progress.AnnualReportForm;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;

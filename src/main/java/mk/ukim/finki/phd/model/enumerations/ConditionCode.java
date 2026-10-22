@@ -1,4 +1,4 @@
-package mk.ukim.finki.phd.eligibility;
+package mk.ukim.finki.phd.model.enumerations;
 
 /** The five eligibility conditions U1–U5 (Art. 21, 23). */
 public enum ConditionCode {

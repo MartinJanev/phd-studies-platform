@@ -2,6 +2,10 @@ package mk.ukim.finki.phd.eligibility;
 
 import java.math.BigDecimal;
 import java.util.List;
+import mk.ukim.finki.phd.model.enumerations.ConditionCode;
+import mk.ukim.finki.phd.model.enumerations.HumanDecision;
+import mk.ukim.finki.phd.model.enumerations.RejectionReason;
+import mk.ukim.finki.phd.model.enumerations.StudyKind;
 
 /**
  * Evaluates the doctoral eligibility conditions U1–U5 (Art. 21, 23). Pure, stateless,

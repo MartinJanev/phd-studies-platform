@@ -4,10 +4,10 @@ import mk.ukim.finki.phd.model.AdmissionList;
 import mk.ukim.finki.phd.model.AdmissionListEntry;
 import mk.ukim.finki.phd.repository.AdmissionListEntryRepository;
 import mk.ukim.finki.phd.repository.AdmissionListRepository;
-import mk.ukim.finki.phd.workflow.ApplicationStatus;
-import mk.ukim.finki.phd.workflow.ActorRole;
-import mk.ukim.finki.phd.workflow.TransitionNotAllowedException;
-import mk.ukim.finki.phd.service.FinalListNotReadyException;
+import mk.ukim.finki.phd.model.enumerations.ApplicationStatus;
+import mk.ukim.finki.phd.model.enumerations.ActorRole;
+import mk.ukim.finki.phd.model.exceptions.TransitionNotAllowedException;
+import mk.ukim.finki.phd.model.exceptions.FinalListNotReadyException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -94,7 +94,7 @@ class FinalListServiceTest {
             VALUES (1, 1, 'INITIAL', TRUE);
             """);
 
-        transitionService.transition(1L, mk.ukim.finki.phd.workflow.ApplicationStatus.PRELIMINARY_ACCEPTED, ActorRole.SP_COUNCIL, "sovet");
+        transitionService.transition(1L, mk.ukim.finki.phd.model.enumerations.ApplicationStatus.PRELIMINARY_ACCEPTED, ActorRole.SP_COUNCIL, "sovet");
     }
 
     @Test

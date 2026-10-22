@@ -3,7 +3,7 @@ package mk.ukim.finki.phd.service;
 import mk.ukim.finki.phd.model.AdmissionList;
 import mk.ukim.finki.phd.model.AdmissionListEntry;
 import mk.ukim.finki.phd.model.Application;
-import mk.ukim.finki.phd.workflow.ActorRole;
+import mk.ukim.finki.phd.model.enumerations.ActorRole;
 
 import java.math.BigDecimal;
 import java.util.List;

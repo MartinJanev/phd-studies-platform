@@ -1,4 +1,4 @@
-package mk.ukim.finki.phd.workflow;
+package mk.ukim.finki.phd.model.enumerations;
 
 /**
  * The roles that can drive an application status transition. {@link #name()} matches a

@@ -1,4 +1,4 @@
-package mk.ukim.finki.phd.workflow;
+package mk.ukim.finki.phd.model.exceptions;
 
 /**
  * Thrown when the database rejects a status transition — an illegal from→to edge, a role

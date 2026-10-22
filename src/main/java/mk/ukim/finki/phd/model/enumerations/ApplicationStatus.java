@@ -1,4 +1,4 @@
-package mk.ukim.finki.phd.workflow;
+package mk.ukim.finki.phd.model.enumerations;
 
 /**
  * The application status machine. {@link #name()} matches a code in

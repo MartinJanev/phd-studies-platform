@@ -6,7 +6,7 @@ import mk.ukim.finki.phd.service.CallService;
 import mk.ukim.finki.phd.service.CurrentUser;
 import mk.ukim.finki.phd.service.MentorService;
 import mk.ukim.finki.phd.web.call.CallController;
-import mk.ukim.finki.phd.workflow.TransitionNotAllowedException;
+import mk.ukim.finki.phd.model.exceptions.TransitionNotAllowedException;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;

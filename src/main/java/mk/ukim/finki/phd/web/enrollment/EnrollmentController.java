@@ -2,12 +2,12 @@ package mk.ukim.finki.phd.web.enrollment;
 
 import mk.ukim.finki.phd.model.StudyContractSignature;
 import mk.ukim.finki.phd.service.CurrentUser;
-import mk.ukim.finki.phd.service.EnrollmentAlreadyConfirmedException;
+import mk.ukim.finki.phd.model.exceptions.EnrollmentAlreadyConfirmedException;
 import mk.ukim.finki.phd.service.EnrollmentService;
-import mk.ukim.finki.phd.service.EnrollmentWindowClosedException;
-import mk.ukim.finki.phd.workflow.ActorRole;
-import mk.ukim.finki.phd.workflow.SignatoryRole;
-import mk.ukim.finki.phd.workflow.TransitionNotAllowedException;
+import mk.ukim.finki.phd.model.exceptions.EnrollmentWindowClosedException;
+import mk.ukim.finki.phd.model.enumerations.ActorRole;
+import mk.ukim.finki.phd.model.enumerations.SignatoryRole;
+import mk.ukim.finki.phd.model.exceptions.TransitionNotAllowedException;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;

@@ -1,25 +1,25 @@
 package mk.ukim.finki.phd.service.impl;
 
-import mk.ukim.finki.phd.eligibility.ConditionCode;
-import mk.ukim.finki.phd.eligibility.ConditionOutcome;
+import mk.ukim.finki.phd.model.enumerations.ConditionCode;
+import mk.ukim.finki.phd.model.enumerations.ConditionOutcome;
 import mk.ukim.finki.phd.eligibility.ConditionResult;
 import mk.ukim.finki.phd.eligibility.EligibilityEvaluation;
-import mk.ukim.finki.phd.eligibility.EligibilityOutcome;
-import mk.ukim.finki.phd.eligibility.EnglishProofStatus;
-import mk.ukim.finki.phd.eligibility.HumanDecision;
-import mk.ukim.finki.phd.eligibility.RejectionReason;
+import mk.ukim.finki.phd.model.enumerations.EligibilityOutcome;
+import mk.ukim.finki.phd.model.enumerations.EnglishProofStatus;
+import mk.ukim.finki.phd.model.enumerations.HumanDecision;
+import mk.ukim.finki.phd.model.enumerations.RejectionReason;
 import mk.ukim.finki.phd.model.Application;
 import mk.ukim.finki.phd.model.ApplicationConditionResult;
 import mk.ukim.finki.phd.model.PriorEducation;
 import mk.ukim.finki.phd.repository.ApplicationConditionResultRepository;
 import mk.ukim.finki.phd.repository.ApplicationRepository;
 import mk.ukim.finki.phd.repository.PriorEducationRepository;
-import mk.ukim.finki.phd.service.AcademicGateClosedException;
+import mk.ukim.finki.phd.model.exceptions.AcademicGateClosedException;
 import mk.ukim.finki.phd.service.AcademicReviewService;
 import mk.ukim.finki.phd.service.ApplicationTransitionService;
 import mk.ukim.finki.phd.service.EligibilityService;
-import mk.ukim.finki.phd.workflow.ActorRole;
-import mk.ukim.finki.phd.workflow.ApplicationStatus;
+import mk.ukim.finki.phd.model.enumerations.ActorRole;
+import mk.ukim.finki.phd.model.enumerations.ApplicationStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 

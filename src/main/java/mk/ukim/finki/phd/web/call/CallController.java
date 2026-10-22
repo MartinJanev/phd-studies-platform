@@ -1,7 +1,7 @@
 package mk.ukim.finki.phd.web.call;
 
 import mk.ukim.finki.phd.repository.StudyProgramRepository;
-import mk.ukim.finki.phd.service.CallNotDeletableException;
+import mk.ukim.finki.phd.model.exceptions.CallNotDeletableException;
 import mk.ukim.finki.phd.service.CallService;
 import mk.ukim.finki.phd.service.MentorService;
 import org.springframework.format.annotation.DateTimeFormat;
