@@ -12,10 +12,7 @@ Spring Boot 3.3 · Java 17 · PostgreSQL 17 · Thymeleaf · Flyway
 | **Get it running and ship your first slice** | [`docs/STEP-BY-STEP.md`](docs/STEP-BY-STEP.md) ← start here |
 | What is built, and what is left | [`docs/TASKS.md`](docs/TASKS.md) |
 | Find which file holds what | [`docs/notes/onboarding.md`](docs/notes/onboarding.md) |
-| Know the conventions and decisions | [`CLAUDE.md`](CLAUDE.md) |
-
-`CLAUDE.md` is loaded automatically by Claude Code, so an AI session in this repo already
-has the conventions, decisions and glossary.
+| Know the conventions and decisions | [`docs/notes/onboarding.md`](docs/notes/onboarding.md) |
 
 ## Prerequisites
 
@@ -114,4 +111,5 @@ demo/              the course-demo briefing, runbook and SQL (see demo/README.md
 ## Not in this repository
 
 `reference/` (FINKI's `common-model` and `magisterski`) is gitignored. Everything verified
-in them is recorded in `CLAUDE.md`, so you don't need them to work here.
+in them is recorded in `docs/notes/background/reference-conventions.md`, so you don't need
+them to work here.

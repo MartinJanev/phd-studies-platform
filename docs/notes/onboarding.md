@@ -1,7 +1,7 @@
 # Onboarding — where everything lives
 
-An index: which file to open, where code goes, how to name things. Conventions are in
-`CLAUDE.md`, commands in `STEP-BY-STEP.md`, state in `TASKS.md`.
+An index: which file to open, where code goes, how to name things. Commands are
+in `STEP-BY-STEP.md`, state in `TASKS.md`.
 
 ---
 
@@ -13,7 +13,6 @@ An index: which file to open, where code goes, how to name things. Conventions a
 |---|---|---|
 | [`../TASKS.md`](../TASKS.md) | **The single source of state.** What each slice built, the open tasks, and the coverage audit against the spec | You want to know what to build, or you just finished something |
 | [`../STEP-BY-STEP.md`](../STEP-BY-STEP.md) | The commands: clone → running app → merged PR. Plus the build pattern with real code, and troubleshooting | You are setting up, building a screen, or something broke |
-| [`../../CLAUDE.md`](../../CLAUDE.md) | Conventions, glossary, stack, and the reasoning behind every decision. Loaded automatically by Claude Code | You need to know *why*, or what a Macedonian term maps to |
 | [`../../README.md`](../../README.md) | The front door | Never, really — it points here |
 
 **Sources of truth** — when code and these disagree, **the documents win.**
@@ -114,7 +113,7 @@ src/main/java/mk/ukim/finki/phd/config/SecurityConfig.java
 
 **Code, identifiers, comments and commit messages are English.** User-facing strings are
 Macedonian, but always through an i18n key — never hardcoded. Domain terms come from the
-glossary in `CLAUDE.md`: don't invent translations and don't transliterate.
+project glossary: don't invent translations and don't transliterate.
 
 ---
 

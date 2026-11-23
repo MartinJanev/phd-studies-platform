@@ -18,7 +18,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 /**
  * The paperwork gate. The acting user and role always come from {@link CurrentUser} —
- * never from a request parameter, per CLAUDE.md's "never hardcode an actor role" rule.
+ * never from a request parameter, per the "never hardcode an actor role" rule.
  */
 @Controller
 @RequestMapping("/review")

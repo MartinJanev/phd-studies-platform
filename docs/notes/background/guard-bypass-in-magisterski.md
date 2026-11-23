@@ -144,7 +144,7 @@ a scheduled job, a repair script, or `psql` — equally, without cooperation. Th
 is the structural difference: a guard can be *not called*; a constraint cannot be
 *not enforced*.
 
-Mapped onto our invariants (see `CLAUDE.md`):
+Mapped onto our invariants:
 
 | Invariant | Application-code failure mode | DDL enforcement |
 |---|---|---|

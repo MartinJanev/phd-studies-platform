@@ -5,7 +5,7 @@ import java.util.List;
 
 /**
  * Evaluates the doctoral eligibility conditions U1–U5 (Art. 21, 23). Pure, stateless,
- * and free of Spring/JPA/DB — the design constraint CLAUDE.md sets for the eligibility
+ * and free of Spring/JPA/DB — a design constraint on the eligibility
  * rules, so this runs fast and in isolation.
  *
  * <p>U1–U3 are computed from the prior studies and the programme thresholds. U4

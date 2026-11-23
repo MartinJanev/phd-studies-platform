@@ -31,7 +31,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * <p>Not {@code @Transactional}: these tests drive real status transitions, and the point is
  * to see the V2 guard and the audit trail behave, not to roll them back.
  *
- * <p>Candidate 1 is the case CLAUDE.md names explicitly — просек 7.90 in the first cycle and
+ * <p>Candidate 1 is the case the conventions name explicitly — просек 7.90 in the first cycle and
  * 9.10 in the second. Their average is 8.50 and would pass a naive check; Art. 21 takes each
  * cycle "посебно" and rejects. Getting that one wrong admits people the regulation excludes,
  * so it is the first test here.

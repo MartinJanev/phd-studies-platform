@@ -22,7 +22,7 @@ public interface RegistrationService {
      * do something about — a username or e-mail that is already taken.
      *
      * <p>Carries an <strong>i18n key</strong>, never a display string: user-facing text is
-     * Macedonian via {@code messages*.properties} (CLAUDE.md), and a service has no business
+     * Macedonian via {@code messages*.properties}, and a service has no business
      * choosing the language its caller renders in.
      */
     class RegistrationRefusedException extends RuntimeException {

@@ -9,11 +9,12 @@ CLEANUP.txt
 # Real applicants' files must never be committed.
 uploads/
 
+# Personal working files kept out of the shared repo.
+docs/DOKUMENTACIJA.md
+docs/sugestion.txt
 
-# Claude Code local state: scratch worktrees and per-machine settings. Ignored as
-# contents rather than as the whole directory, so that a shared settings.json can
-# still be committed if the team wants one — a bare `.claude/` would stop git
-# descending into it and silently swallow that file.
+# Local tool state and per-machine settings. Ignored as contents rather than as the
+# whole directory, so that a shared settings.json can still be committed.
 /.claude/
 !.claude/settings.json
 CLAUDE.md

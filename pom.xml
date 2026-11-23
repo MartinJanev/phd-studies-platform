@@ -5,7 +5,7 @@
     <modelVersion>4.0.0</modelVersion>
 
     <!--
-      Standalone single-module project (CLAUDE.md decision: not a module of either
+      Standalone single-module project (decision: not a module of either
       reference). We own our own database and Flyway migrations — see the
       standalone-database decision. groupId chosen 2026-08-01: mk.ukim.finki (the
       institutional reverse-DNS), dropping the reference's 'wp' (Web Programming)
@@ -43,7 +43,7 @@
             <artifactId>spring-boot-starter-data-jpa</artifactId>
         </dependency>
 
-        <!-- Server-rendered web (CLAUDE.md: Spring Boot + Thymeleaf, one app). -->
+        <!-- Server-rendered web (Spring Boot + Thymeleaf, one app). -->
         <dependency>
             <groupId>org.springframework.boot</groupId>
             <artifactId>spring-boot-starter-web</artifactId>
@@ -84,7 +84,7 @@
             <optional>true</optional>
         </dependency>
 
-        <!-- Testing (CLAUDE.md): JUnit 5 + Spring Boot Test, and Testcontainers because
+        <!-- Testing: JUnit 5 + Spring Boot Test, and Testcontainers because
              we assert PG-level constraint behaviour, which H2 cannot reproduce. -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

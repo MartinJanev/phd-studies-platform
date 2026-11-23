@@ -24,7 +24,7 @@ import java.util.Optional;
  * <p><strong>Who acts here is deliberately not fixed.</strong> The specification gives the
  * academic check to the координатор in one place and to the совет in another, so V12 grants
  * the transitions to both. Callers pass the role from {@code CurrentUser}; nothing in this
- * service names one (CLAUDE.md rule 2).
+ * service names one.
  */
 public interface AcademicReviewService {
 

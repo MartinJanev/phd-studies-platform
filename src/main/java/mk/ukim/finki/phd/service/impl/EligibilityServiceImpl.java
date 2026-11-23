@@ -32,7 +32,7 @@ public class EligibilityServiceImpl implements EligibilityService {
     private final PriorEducationRepository priorEducations;
     private final ApplicationConditionResultRepository conditionResults;
 
-    // Stateless and Spring-free by design (CLAUDE.md keeps the rules pure).
+    // Stateless and Spring-free by design: the rules stay pure.
     private final EligibilityEvaluator evaluator = new EligibilityEvaluator();
 
     public EligibilityServiceImpl(ApplicationRepository applications,

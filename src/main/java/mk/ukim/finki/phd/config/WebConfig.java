@@ -13,7 +13,7 @@ import java.util.Locale;
 /**
  * Web MVC configuration. i18n is set up here: the UI defaults to Macedonian, and
  * {@code ?lang=en} / {@code ?lang=mk} switches it. All user-facing strings come from
- * {@code messages*.properties} via {@code #{...}} keys — never hardcoded (CLAUDE.md).
+ * {@code messages*.properties} via {@code #{...}} keys — never hardcoded.
  */
 @Configuration
 public class WebConfig implements WebMvcConfigurer {

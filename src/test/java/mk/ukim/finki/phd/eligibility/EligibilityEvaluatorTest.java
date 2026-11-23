@@ -13,7 +13,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 /**
  * Pure unit tests for the eligibility rules — no Spring, no database. Covers each of
  * U1–U5 across its outcomes and the overall ELIGIBLE / ELIGIBLE_WITH_EXCEPTION /
- * INELIGIBLE aggregation (CLAUDE.md testing mandate).
+ * INELIGIBLE aggregation (testing mandate).
  */
 class EligibilityEvaluatorTest {
 
