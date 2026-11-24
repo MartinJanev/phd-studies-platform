@@ -8,7 +8,7 @@
 CREATE OR REPLACE FUNCTION expect_reject(p_label text, p_sql text)
 RETURNS text LANGUAGE plpgsql AS $$
 BEGIN
-    BEGIN EXECUTE p_sql; EXCEPTION WHEN others THEN RETURN 'PASS   ' || p_label; END;
+    BEGIN EXECUTE p_sql; EXCEPTION WHEN others THEN IF SQLSTATE LIKE '42%' THEN RETURN 'FAIL   ' || p_label || '   <-- the test SQL itself is broken (' || SQLERRM || ')'; END IF; RETURN 'PASS   ' || p_label; END;
     RETURN 'FAIL   ' || p_label || '   <-- ACCEPTED but must be REJECTED';
 END; $$;
 
@@ -26,18 +26,21 @@ VALUES (1, 'INF', 'Информатика', 'Informatics', 3, 180);
 -- programme total capacity = 2
 INSERT INTO call (id, academic_year, name, name_en, status, published_on, teaching_starts_on,
                   submission_deadline, preliminary_list_date, appeal_deadline, final_list_date, enrollment_deadline, selection_criteria)
-VALUES (1, '2026/2027', 'Конкурс', 'Call', 'PUBLISHED', DATE '2026-03-01', DATE '2026-10-01',
-        TIMESTAMPTZ '2026-04-30 23:59+02', TIMESTAMPTZ '2026-05-15 12:00+02', TIMESTAMPTZ '2026-05-25 23:59+02',
-        TIMESTAMPTZ '2026-06-10 12:00+02', TIMESTAMPTZ '2026-09-15 23:59+02', 'Просек и релевантност на истражувачкиот интерес.');
+VALUES (1, '2098/2099', 'Конкурс', 'Call', 'PUBLISHED', DATE '2098-03-01', DATE '2098-10-01',
+        TIMESTAMPTZ '2098-04-30 23:59+02', TIMESTAMPTZ '2098-05-15 12:00+02', TIMESTAMPTZ '2098-05-25 23:59+02',
+        TIMESTAMPTZ '2098-06-10 12:00+02', TIMESTAMPTZ '2098-09-15 23:59+02', 'Просек и релевантност на истражувачкиот интерес.');
 INSERT INTO call_study_program (id, call_id, study_program_id, available_slots, tuition_amount,
                                 ects_min, ects_min_integrated, gpa_min, english_level_min)
 VALUES (1, 1, 1, 2, 60000, 300, 360, 8.00, 'B2');
 
 -- mentors: A accredited with 1 slot, B with 2 slots; C exists but is NOT accredited here.
-INSERT INTO mentor (id, first_name, last_name, email) VALUES
-  (1, 'Билјана', 'Тојтовска', 'biljana@finki.ukim.mk'),
-  (2, 'Слободан', 'Калајџиски', 'slobodan@finki.ukim.mk'),
-  (3, 'Ненад',   'Никадворец', 'nenad@finki.ukim.mk');
+-- Since V22 the person lives on professor; mentor is the accredited role on top of it.
+-- V23 seeds the catalogue's professors, so these test persons take ids from 901 up.
+INSERT INTO professor (id, first_name, last_name, email, title) VALUES
+  (901, 'Билјана', 'Тојтовска', 'biljana.test@finki.ukim.mk', 'проф. д-р'),
+  (902, 'Слободан', 'Калајџиски', 'slobodan.test@finki.ukim.mk', 'проф. д-р'),
+  (903, 'Ненад',   'Никадворец', 'nenad.test@finki.ukim.mk', 'проф. д-р');
+INSERT INTO mentor (id, professor_id) VALUES (1, 901), (2, 902), (3, 903);
 SELECT setval(pg_get_serial_sequence('mentor','id'), 3);
 INSERT INTO call_study_program_mentor (call_study_program_id, mentor_id, slots) VALUES
   (1, 1, 1),   -- mentor A: 1 slot
@@ -54,12 +57,12 @@ SELECT setval(pg_get_serial_sequence('candidate','id'), 6);
 --  app1 -> mentor A     app2 -> mentor A     app3 -> mentor B     app4 -> mentor B
 --  app5 -> no mentor    app6 -> mentor B but NO initial consent (for the Art 31 gate)
 INSERT INTO application (id, candidate_id, call_study_program_id, application_code, status, submitted_at, proposed_mentor_id) VALUES
-  (1, 1, 1, 'INF-0001', 'RANKED', TIMESTAMPTZ '2026-04-20 10:00+02', 1),
-  (2, 2, 1, 'INF-0002', 'RANKED', TIMESTAMPTZ '2026-04-20 10:00+02', 1),
-  (3, 3, 1, 'INF-0003', 'RANKED', TIMESTAMPTZ '2026-04-20 10:00+02', 2),
-  (4, 4, 1, 'INF-0004', 'RANKED', TIMESTAMPTZ '2026-04-20 10:00+02', 2),
-  (5, 5, 1, 'INF-0005', 'RANKED', TIMESTAMPTZ '2026-04-20 10:00+02', NULL),
-  (6, 6, 1, 'INF-0006', 'RANKED', TIMESTAMPTZ '2026-04-20 10:00+02', 2);
+  (1, 1, 1, 'INF-0001', 'RANKED', TIMESTAMPTZ '2098-04-20 10:00+02', 1),
+  (2, 2, 1, 'INF-0002', 'RANKED', TIMESTAMPTZ '2098-04-20 10:00+02', 1),
+  (3, 3, 1, 'INF-0003', 'RANKED', TIMESTAMPTZ '2098-04-20 10:00+02', 2),
+  (4, 4, 1, 'INF-0004', 'RANKED', TIMESTAMPTZ '2098-04-20 10:00+02', 2),
+  (5, 5, 1, 'INF-0005', 'RANKED', TIMESTAMPTZ '2098-04-20 10:00+02', NULL),
+  (6, 6, 1, 'INF-0006', 'RANKED', TIMESTAMPTZ '2098-04-20 10:00+02', 2);
 SELECT setval(pg_get_serial_sequence('application','id'), 6);
 
 -- initial consent for the mentors each app proposes (Art. 31)
@@ -121,6 +124,12 @@ SELECT expect_accept('after a withdrawal, app4 can now be accepted (2/2 again)',
 -- advance app3 to FINAL_ACCEPTED (Board), then try to enrol without final consent.
 SET app.actor_role='DOCTORAL_BOARD'; SET app.actor_user='board';
 UPDATE application SET status='FINAL_ACCEPTED' WHERE id=3;
+-- Since V6, ENROLLED also needs a fully signed договор (Art. 32(2)). Sign it first, so that
+-- the check below is rejected for the missing consent and nothing else.
+INSERT INTO study_contract (application_id, contract_number) VALUES (3, 'C-2098-0003');
+INSERT INTO study_contract_signature (study_contract_id, signatory_role, signed_by)
+  SELECT id, r, 'signer' FROM study_contract, unnest(ARRAY['STUDENT','HEAD','DEAN']) AS r
+  WHERE application_id = 3;
 SET app.actor_role='CANDIDATE'; SET app.actor_user='c3';
 SELECT expect_reject('enrol without FINAL consent rejected (Art 31)',
   $$UPDATE application SET status='ENROLLED' WHERE id=3$$);
