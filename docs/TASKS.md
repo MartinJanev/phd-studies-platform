@@ -5,7 +5,7 @@ next all live here. No other file tracks status: `notes/conventions.md` holds th
 the glossary, `STEP-BY-STEP.md` the commands and the build pattern, and this file holds what
 is left to do.
 
-**Last verified against the code: 2026-10-20.** Verified means each ☐ below was checked
+**Last verified against the code: 2026-11-25** (the H.2 audit). Verified means each ☐ below was checked
 by reading `src/`, not copied forward from an older note.
 
 ---
@@ -140,6 +140,10 @@ what still bites:
 | ☐ | **TX.16** | **`application_code` is `VARCHAR(16)`** while the generated code is `<programme>-YYYY-XXXXXX`: a programme code of 5+ characters makes every submission fail as "transition rejected" | S | — | `db/migration/` |
 | ☐ | **TX.17** | **Deleting an annual report with conferences fails** (latent — nothing deletes reports yet). V26's `guard_conference_report_editable` reads the parent's status during the cascade, finds no row, and raises | S | — | `db/migration/` |
 | ☐ | **TX.7** | **Make the mentor's consent screen readable.** One flat row per candidate with a stage dropdown, and a second table of recorded consents that does not say *whose* they are | M | — | `web/mentor/`, `templates/mentor/` |
+| ☐ | **TX.18** | **Art. 20(4)'s five months is hardcoded.** `call_publication_lead_ck` (V1) writes `INTERVAL '5 months'` into the CHECK, while every other legal number (ECTS, GPA, English level) is configured. Either move it to configuration like the rest, or record in `notes/conventions.md` §4 why a universal Правилник number is the exception | S | — | `db/migration/`, `docs/notes/` |
+| ☐ | **TX.19** | **The конкурс has no English version.** Art. 20(1): *„Конкурсот треба да биде објавен и на англиски јазик“*. `call` has `name_en`, but `admission_conditions`, `selection_criteria`, `other_elements` and the programme texts are one language only, and `/open-calls` shows them as entered | M | — | `db/migration/`, `web/call/`, `templates/call/` |
+| ☐ | **TX.20** | **No рок for deciding a приговор.** Art. 30 puts the deadline *„за одлучување по приговори“* in the конкурс; `call` has the filing рок (`appeal_deadline`) but none for the совет's ruling. `final_list_date` bounds it only implicitly. Decide whether a sixth deadline is needed, or whether `final_list_date` is that deadline and say so | S | — | `db/migration/` |
+| ☐ | **TX.21** | **The mentor's yearly report (Art. 45) is not modelled**, and V26's report is authored and approved by different actors than any article names. **Read `open-regulatory-questions.md` #14 first** | M | #14 | `db/migration/`, `service/`, `web/progress/` |
 
 **⚠️ Notes**
 - **TX.1 edits `messages*.properties`, the highest-collision file on the project.** Add keys
@@ -223,7 +227,7 @@ what still bites:
 |---|---|---|---|---|---|
 | ✅ | **H.0** | **CI.** `.github/workflows/ci.yml` runs `./mvnw -B verify` on every PR and on `main`. Baseline on v2.2.0: 303 tests, all green, 43 s locally. Still to do by the repo owner: make the check *required* in `main`'s branch protection | S | — | `.github/workflows/` |
 | ✅ | **H.1** | **Docs that stand on their own.** A tracked `docs/notes/conventions.md` with the glossary, the seven invariants, the per-cycle `просек` rule and the deliberate ambiguities — today they exist in no tracked file. Linked from `README.md`, `onboarding.md` and `STEP-BY-STEP.md` | M | — | `docs/` |
-| ☐ | **H.2** | **Audit for missed bugs.** Click through the demo flow as all seven accounts; re-check the coverage appendix below against the Правилник and the spec, not against our notes; cite and review V26. Every finding becomes a TX row, and this file's "Last verified" is refreshed | M | — | `docs/TASKS.md` |
+| ✅ | **H.2** | **Audit for missed bugs.** Click through the demo flow as all seven accounts; re-check the coverage appendix below against the Правилник and the spec, not against our notes; cite and review V26. Every finding becomes a TX row, and this file's "Last verified" is refreshed | M | — | `docs/TASKS.md` |
 | ☐ | **H.3** | **Fail-fast tests.** (1) Render smoke test: every screen, every demo role, 200 and no `??key??`. (2) The three `messages*.properties` have identical keys. (3) Source guards: no `setStatus(` outside the transition service, no hardcoded `ActorRole` outside the two exceptions, no hardcoded flash text. (4) Port `src/test/resources/db/V*_tests.sql` to JUnit, test every V9–V27 constraint and trigger, and a meta-test that fails when a constraint name appears in no test. (5) The full status × status × role transition matrix | L | — | `src/test/` |
 | ☐ | **H.4** | **Section the packages.** Layer first, then section: `model/`, `repository/`, `service/`, `web/` each split into `common/`, `admission/`, `enrollment/`, `progress/` (and `activities/` for slice 8). Renames only, no logic. Templates stay where they are. Rewrite `onboarding.md` §2, whose "stay flat" rule this replaces | M | H.3 | `src/main/java/**`, `docs/notes/onboarding.md` |
 | ☐ | **H.5** | **The unblocked defects, each test-first:** TX.16, TX.12, TX.14, TX.17, TX.13, TX.15, then TX.1 → TX.2 → TX.3. One PR per task or small groups. TX.15 reads Art. 26(2)/29 first — if they don't settle it, it is an open question, not a guess | L | H.3 | see each TX row |
@@ -296,6 +300,8 @@ audit, as distinct from "what do I build next" above. Legend: ✅ done · 🟡 p
 | услов/доказ за англиски | ✅ (`english_level_min`) |
 | рокови (сите пет) | ✅ ordered and enforced · not editable even while DRAFT → **TX.6** |
 | **други елементи** | ✅ `call.other_elements` (V15) |
+| објава и на англиски јазик (Art. 20(1)) | 🟡 `name_en` only → **TX.19** |
+| рок за одлучување по приговори (Art. 30) | 🟡 implicit in `final_list_date` → **TX.20** |
 
 **Lifecycle** `draft → published → active → closed → archived`: ✅ all five valid, the four
 forward steps enforced as the only legal ones (V15), and all driveable from the screen ·
@@ -355,7 +361,7 @@ error is raw → **TX.2** · почитувани рокови ✅ DB trigger.
 
 | Thing | Where |
 |---|---|
-| Database V1–V27, every rule enforced, each migration citing its article or elaborate table — except V26, which cites nothing and has no constraint tests yet | `src/main/resources/db/migration/` |
+| Database V1–V27, every rule enforced, each migration citing its article or elaborate table — except V26, which cites nothing (the closest article is Art. 45, and it disagrees: open question #14) and has no constraint tests yet | `src/main/resources/db/migration/` |
 | Eligibility rules U1–U5 — pure Java, no Spring, no DB | `eligibility/` |
 | Subject-selection rules — pure Java, no Spring, no DB | `subjects/` |
 | `EligibilityService` — runs the rules, records the result | `service/` |

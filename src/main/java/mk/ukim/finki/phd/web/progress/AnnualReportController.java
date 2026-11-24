@@ -119,7 +119,12 @@ public class AnnualReportController {
 
     @GetMapping("/mentor/progress")
     public String mentorReports(Model model) {
-        model.addAttribute("reports", annualReports.reportsForMentor(currentUser.requireUsername()));
+        // Same as MentorController.candidates: an account that may act as any role holds the
+        // MENTOR authority without a mentor record, so say so instead of letting the service throw.
+        boolean notAMentor = !currentUser.isMentor();
+        model.addAttribute("notAMentor", notAMentor);
+        model.addAttribute("reports", notAMentor ? List.of()
+                : annualReports.reportsForMentor(currentUser.requireUsername()));
         return "annual/mentor";
     }
 
