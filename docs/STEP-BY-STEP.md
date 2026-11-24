@@ -348,6 +348,24 @@ src/main/resources/db/migration/V<n>__what_it_does.sql
 Every migration cites the article of the Правилник it enforces, in a comment at the top.
 Copy that habit from any existing file.
 
+**Every constraint and trigger you add needs a test that names it, or the build fails.**
+`SqlScriptTest` compares the schema with the test sources: a CHECK, UNIQUE, FOREIGN KEY or
+trigger that no test mentions by name is refused. The quickest way to write one:
+
+```
+src/test/resources/db/V<n>_<what>_tests.sql     ← picked up and run automatically
+```
+
+Copy the `expect_reject` / `expect_accept` helpers from any existing `V*_tests.sql`. Each check
+prints a `PASS` or `FAIL` row, and the build fails on any `FAIL`. **Name the constraint in the
+check's label** (`'bad shape rejected (call_deadline_order_ck)'`) — a rejection proves only that
+the database said no; naming the constraint is how a reader knows the *right* rule said it.
+Seed far-future dates (2098): a deadline compared with `now()` turns a passing test into a
+failing one the day it expires.
+
+`src/test/resources/db/untested-constraints.txt` lists the constraints that predate this rule.
+It may only shrink — if your test names one of them, delete its line in the same PR.
+
 ### Getting the state you need
 
 Need an application at a status deep in the flow? Don't click through it. Log in as `admin`, use

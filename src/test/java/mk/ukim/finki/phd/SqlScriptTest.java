@@ -1,6 +1,7 @@
 package mk.ukim.finki.phd;
 
 import org.flywaydb.core.Flyway;
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.MethodSource;
 import org.testcontainers.containers.Container.ExecResult;
@@ -14,7 +15,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
 import java.sql.DriverManager;
+import java.sql.ResultSet;
 import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.regex.Pattern;
 import java.util.stream.Stream;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -50,14 +55,7 @@ class SqlScriptTest {
     @MethodSource("scripts")
     void every_check_in_the_script_passes(String script) throws Exception {
         String db = script.replaceAll("\\W", "_").toLowerCase();
-        try (Connection c = DriverManager.getConnection(POSTGRES.getJdbcUrl(),
-                POSTGRES.getUsername(), POSTGRES.getPassword())) {
-            c.createStatement().execute("DROP DATABASE IF EXISTS " + db);
-            c.createStatement().execute("CREATE DATABASE " + db);
-        }
-        String url = POSTGRES.getJdbcUrl().replace("/" + POSTGRES.getDatabaseName(), "/" + db);
-        Flyway.configure().dataSource(url, POSTGRES.getUsername(), POSTGRES.getPassword())
-                .locations("classpath:db/migration").load().migrate();
+        freshMigratedDatabase(db);
 
         POSTGRES.copyFileToContainer(MountableFile.forClasspathResource("db/" + script), "/tmp/" + script);
         ExecResult run = POSTGRES.execInContainer("psql", "-At", "-v", "ON_ERROR_STOP=1",
@@ -67,5 +65,59 @@ class SqlScriptTest {
         assertThat(run.getExitCode()).as(script + " stopped on an SQL error:\n" + run.getStderr()).isZero();
         assertThat(lines.stream().filter(l -> l.startsWith("FAIL"))).as(script).isEmpty();
         assertThat(lines.stream().filter(l -> l.startsWith("PASS"))).as(script + " ran no checks").isNotEmpty();
+    }
+
+    /**
+     * Every CHECK, UNIQUE, FOREIGN KEY and EXCLUDE constraint and every trigger in the schema is
+     * named by some test, apart from the ratchet in {@code db/untested-constraints.txt} — which
+     * may only shrink. See that file's header.
+     */
+    @Test
+    void every_constraint_and_trigger_is_named_by_a_test() throws Exception {
+        String url = freshMigratedDatabase("constraint_names");
+        Set<String> inSchema = new TreeSet<>();
+        try (Connection c = DriverManager.getConnection(url, POSTGRES.getUsername(), POSTGRES.getPassword());
+             ResultSet rs = c.createStatement().executeQuery("""
+                     SELECT conname FROM pg_constraint c JOIN pg_namespace n ON n.oid = c.connamespace
+                      WHERE n.nspname = 'public' AND c.contype IN ('c', 'u', 'f', 'x')
+                     UNION
+                     SELECT tgname FROM pg_trigger WHERE NOT tgisinternal""")) {
+            while (rs.next()) inSchema.add(rs.getString(1));
+        }
+
+        String tests;
+        try (Stream<Path> files = Stream.concat(Files.walk(Path.of("src/test/java")),
+                Files.list(Path.of("src/test/resources/db")).filter(p -> p.toString().endsWith(".sql")))) {
+            StringBuilder all = new StringBuilder();
+            for (Path f : (Iterable<Path>) files.filter(Files::isRegularFile)::iterator) {
+                all.append(Files.readString(f)).append('\n');
+            }
+            tests = all.toString();
+        }
+        Set<String> listed = new TreeSet<>(Files.readAllLines(Path.of("src/test/resources/db/untested-constraints.txt"))
+                .stream().map(String::strip).filter(l -> !l.isEmpty() && !l.startsWith("#")).toList());
+
+        Set<String> unnamed = new TreeSet<>();
+        for (String name : inSchema) {
+            if (!Pattern.compile("\\b" + Pattern.quote(name) + "\\b").matcher(tests).find()) unnamed.add(name);
+        }
+
+        assertThat(unnamed).as("constraints/triggers no test names — write the test, or (for an existing "
+                + "gap only) list it in untested-constraints.txt").isSubsetOf(listed);
+        assertThat(listed).as("names in untested-constraints.txt that a test now names, or that no longer "
+                + "exist — delete these lines").isSubsetOf(unnamed);
+    }
+
+    /** A new database with every migration applied; returns its JDBC URL. */
+    private static String freshMigratedDatabase(String db) throws Exception {
+        try (Connection c = DriverManager.getConnection(POSTGRES.getJdbcUrl(),
+                POSTGRES.getUsername(), POSTGRES.getPassword())) {
+            c.createStatement().execute("DROP DATABASE IF EXISTS " + db);
+            c.createStatement().execute("CREATE DATABASE " + db);
+        }
+        String url = POSTGRES.getJdbcUrl().replace("/" + POSTGRES.getDatabaseName(), "/" + db);
+        Flyway.configure().dataSource(url, POSTGRES.getUsername(), POSTGRES.getPassword())
+                .locations("classpath:db/migration").load().migrate();
+        return url;
     }
 }
