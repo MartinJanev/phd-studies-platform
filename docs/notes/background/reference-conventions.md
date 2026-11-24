@@ -1,12 +1,12 @@
 # How the reference repos are built — and what we took from them
 
 **Settled reasoning, not a task list.** Read this when you are modeling an entity,
-designing the transition guard, or wondering why a convention in `CLAUDE.md` is
+designing the transition guard, or wondering why a project convention is
 phrased the way it is. Nothing here is work to do.
 
-Moved out of `CLAUDE.md` on 2026-09-23: it is reference archaeology that matters
+Moved out of the conventions file on 2026-09-23: it is reference archaeology that matters
 when you are actually reading `reference/`, not on every session. The **Decisions**
-these findings produced stayed in `CLAUDE.md`; only the supporting evidence lives here.
+these findings produced stayed in the conventions; only the supporting evidence lives here.
 
 Everything below describes `reference/common-model` and `reference/magisterski`.
 Both are gitignored local checkouts. Do not modify either.
@@ -37,7 +37,7 @@ What actually binds the services together is **the database, not the code**: bot
 `spring.jpa.hibernate.ddl-auto=validate` against it. common-model owns the schema;
 each service maps the slice of it that it needs.
 
-**What this produced:** the Decision in `CLAUDE.md` that the PhD system owns its own
+**What this produced:** the Decision that the PhD system owns its own
 tables. Doctoral admissions has entities with no analogue in the master's system —
 mentor consent, `DoctoralStudiesBoard` decisions, appeals, anonymization codes — so
 there is nothing to extend even if we wanted to. The copy-the-shared-classes pattern
@@ -61,7 +61,7 @@ so even there the copy is not a mirror.
 - ID generation is inconsistent across the references — bare `@GeneratedValue`
   dominates over explicit `GenerationType.IDENTITY`, with one named-generator
   `SEQUENCE`. Bare `@GeneratedValue` on Hibernate 6 means `SEQUENCE`. Hence the
-  `CLAUDE.md` instruction to pick one strategy and hold to it.
+  instruction to pick one strategy and hold to it.
 
 ## Why the transition registry is not a guard
 
@@ -156,4 +156,4 @@ two-stage `./mvnw install -DskipTests` build with
 
 The references use **gitflow** — per common-model's README, branch from `dev`, MR back
 into `dev` with the professor as reviewer, max 30 changed files per MR. We do not
-adopt it; see the CI/CD Decision in `CLAUDE.md`.
+adopt it; the CI/CD decision is feature branches + PRs into `main`.

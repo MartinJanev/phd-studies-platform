@@ -9,10 +9,10 @@ import mk.ukim.finki.phd.repository.AdmissionListRepository;
 import mk.ukim.finki.phd.repository.ApplicationRepository;
 import mk.ukim.finki.phd.repository.CallStudyProgramRepository;
 import mk.ukim.finki.phd.service.ApplicationTransitionService;
-import mk.ukim.finki.phd.service.FinalListNotReadyException;
+import mk.ukim.finki.phd.model.exceptions.FinalListNotReadyException;
 import mk.ukim.finki.phd.service.FinalListService;
-import mk.ukim.finki.phd.workflow.ActorRole;
-import mk.ukim.finki.phd.workflow.ApplicationStatus;
+import mk.ukim.finki.phd.model.enumerations.ActorRole;
+import mk.ukim.finki.phd.model.enumerations.ApplicationStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -92,7 +92,7 @@ public class FinalListServiceImpl implements FinalListService {
         // FINAL_* edge to DOCTORAL_BOARD and the trigger enforces it, so a second check in
         // Java could only ever disagree with the database — and this one did: it rejected
         // SYSTEM_ADMIN, whom V10 grants every transition and whom SecurityConfig lets into
-        // /board/**. CLAUDE.md rule 2: take the role from CurrentUser and let the database
+        // /board/**. Take the role from CurrentUser and let the database
         // be the authority.
 
         CallStudyProgram csp = callStudyProgramRepository.findById(callStudyProgramId)

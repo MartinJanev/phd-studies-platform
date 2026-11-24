@@ -1,6 +1,6 @@
-package mk.ukim.finki.phd.eligibility;
+package mk.ukim.finki.phd.model.enumerations;
 
-/** The five eligibility conditions U1–U5 (CLAUDE.md; Art. 21, 23). */
+/** The five eligibility conditions U1–U5 (Art. 21, 23). */
 public enum ConditionCode {
     U1, // appropriate prior education / sufficient ECTS
     U2, // GPA per cycle (посебно)

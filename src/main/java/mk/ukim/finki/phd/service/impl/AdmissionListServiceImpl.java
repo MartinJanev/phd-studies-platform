@@ -12,8 +12,8 @@ import mk.ukim.finki.phd.repository.CallStudyProgramRepository;
 import mk.ukim.finki.phd.repository.PriorEducationRepository;
 import mk.ukim.finki.phd.service.AdmissionListService;
 import mk.ukim.finki.phd.service.ApplicationTransitionService;
-import mk.ukim.finki.phd.workflow.ActorRole;
-import mk.ukim.finki.phd.workflow.ApplicationStatus;
+import mk.ukim.finki.phd.model.enumerations.ActorRole;
+import mk.ukim.finki.phd.model.enumerations.ApplicationStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 

@@ -1,4 +1,4 @@
-package mk.ukim.finki.phd.eligibility;
+package mk.ukim.finki.phd.model.enumerations;
 
 /**
  * External English-proof status for U3 (Art. 21) — a certificate from the Faculty of

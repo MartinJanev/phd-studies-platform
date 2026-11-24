@@ -2,12 +2,12 @@ package mk.ukim.finki.phd.service;
 
 import mk.ukim.finki.phd.eligibility.ConditionResult;
 import mk.ukim.finki.phd.eligibility.EligibilityEvaluation;
-import mk.ukim.finki.phd.eligibility.EnglishProofStatus;
-import mk.ukim.finki.phd.eligibility.HumanDecision;
-import mk.ukim.finki.phd.eligibility.RejectionReason;
+import mk.ukim.finki.phd.model.enumerations.EnglishProofStatus;
+import mk.ukim.finki.phd.model.enumerations.HumanDecision;
+import mk.ukim.finki.phd.model.enumerations.RejectionReason;
 import mk.ukim.finki.phd.model.Application;
 import mk.ukim.finki.phd.model.PriorEducation;
-import mk.ukim.finki.phd.workflow.ActorRole;
+import mk.ukim.finki.phd.model.enumerations.ActorRole;
 
 import java.math.BigDecimal;
 import java.util.List;
@@ -24,7 +24,7 @@ import java.util.Optional;
  * <p><strong>Who acts here is deliberately not fixed.</strong> The specification gives the
  * academic check to the координатор in one place and to the совет in another, so V12 grants
  * the transitions to both. Callers pass the role from {@code CurrentUser}; nothing in this
- * service names one (CLAUDE.md rule 2).
+ * service names one.
  */
 public interface AcademicReviewService {
 

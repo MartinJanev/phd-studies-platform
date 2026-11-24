@@ -139,7 +139,7 @@ class CallControllerTest {
     @Test
     @WithMockUser(username = "koordinator", roles = "COORDINATOR")
     void deleting_a_published_call_reports_why_rather_than_a_constraint_violation() throws Exception {
-        willThrow(mk.ukim.finki.phd.service.CallNotDeletableException.alreadyPublished("PUBLISHED"))
+        willThrow(mk.ukim.finki.phd.model.exceptions.CallNotDeletableException.alreadyPublished("PUBLISHED"))
                 .given(calls).deleteDraft(2L);
 
         mvc.perform(post("/calls/2/delete").with(csrf()))

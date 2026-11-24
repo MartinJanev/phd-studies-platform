@@ -3,7 +3,7 @@ package mk.ukim.finki.phd.web.progress;
 import mk.ukim.finki.phd.model.DoctoralAnnualReport;
 import mk.ukim.finki.phd.service.AnnualReportService;
 import mk.ukim.finki.phd.service.CurrentUser;
-import mk.ukim.finki.phd.workflow.ActorRole;
+import mk.ukim.finki.phd.model.enumerations.ActorRole;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;

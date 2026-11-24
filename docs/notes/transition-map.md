@@ -69,7 +69,7 @@ Terminal (no outgoing edge): **ENROLLED, FINAL_REJECTED, WITHDRAWN**.
 > ⚠️ **`COORDINATOR` is no longer operational-only.** `V12__coordinator_academic_review.sql`
 > grants it the academic-review transitions **as well as** `SP_COUNCIL`, because the
 > professor's spec contradicts itself about who performs them. Both are permitted on
-> purpose — see CLAUDE.md, *Deliberate ambiguities*. D4 above is therefore no longer applied
+> purpose, as a deliberate ambiguity. D4 above is therefore no longer applied
 > as written.
 
 `Mentor` and `WebsiteAdministrator` drive no status transition — mentor consent is recorded

@@ -3,6 +3,10 @@ package mk.ukim.finki.phd.eligibility;
 import java.util.List;
 import java.util.Objects;
 import java.util.Optional;
+import mk.ukim.finki.phd.model.enumerations.ConditionCode;
+import mk.ukim.finki.phd.model.enumerations.ConditionOutcome;
+import mk.ukim.finki.phd.model.enumerations.EligibilityOutcome;
+import mk.ukim.finki.phd.model.enumerations.RejectionReason;
 
 /**
  * The evaluated result across all five conditions, and the overall outcome derived from

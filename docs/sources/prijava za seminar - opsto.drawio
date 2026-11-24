@@ -1,0 +1,157 @@
+<mxfile host="Electron">
+  <diagram name="Page-1" id="AZa1Nt6axyFyXjIYCj3n">
+    <mxGraphModel dx="1052" dy="826" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="827" pageHeight="1169" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="iIfcJ1a5mvTUE0-DFZer-94" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="" vertex="1">
+          <mxGeometry height="525" width="236.5" x="483.5" y="75" as="geometry" />
+        </mxCell>
+        <mxCell id="iIfcJ1a5mvTUE0-DFZer-93" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="" vertex="1">
+          <mxGeometry height="525" width="283.5" x="200" y="75" as="geometry" />
+        </mxCell>
+        <mxCell id="iIfcJ1a5mvTUE0-DFZer-1" parent="1" style="ellipse;html=1;shape=endState;fillColor=#000000;strokeColor=#000000;" value="" vertex="1">
+          <mxGeometry height="30" width="30" x="623.5" y="550" as="geometry" />
+        </mxCell>
+        <mxCell id="iIfcJ1a5mvTUE0-DFZer-3" edge="1" parent="1" source="iIfcJ1a5mvTUE0-DFZer-2" style="edgeStyle=orthogonalEdgeStyle;html=1;verticalAlign=bottom;endArrow=open;endSize=8;strokeColor=#000000;rounded=0;defaultLabelBackgroundColor=page;entryX=0.514;entryY=-0.013;entryDx=0;entryDy=0;exitX=0.491;exitY=0.792;exitDx=0;exitDy=0;exitPerimeter=0;" target="iIfcJ1a5mvTUE0-DFZer-5" value="">
+          <mxGeometry relative="1" x="-0.4643" as="geometry">
+            <Array as="points">
+              <mxPoint x="313.7" y="111" />
+              <mxPoint x="310.2" y="111" />
+            </Array>
+            <mxPoint x="314" y="124.23999999999995" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="iIfcJ1a5mvTUE0-DFZer-4" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="Студент" vertex="1">
+          <mxGeometry height="30" width="60" x="230" y="90" as="geometry" />
+        </mxCell>
+        <mxCell id="iIfcJ1a5mvTUE0-DFZer-5" parent="1" style="rounded=1;whiteSpace=wrap;html=1;roundedPerimeter=1;arcSize=50;" value="пишува семинарски труд (минимум 5 или 10 страници) според упатство за пишување труд" vertex="1">
+          <mxGeometry height="60" width="195" x="210" y="142" as="geometry" />
+        </mxCell>
+        <mxCell id="iIfcJ1a5mvTUE0-DFZer-2" parent="1" style="ellipse;html=1;shape=startState;fillColor=#000000;strokeColor=#000000;" value="" vertex="1">
+          <mxGeometry height="30" width="30" x="296" y="90" as="geometry" />
+        </mxCell>
+        <mxCell id="iIfcJ1a5mvTUE0-DFZer-31" edge="1" parent="1" source="iIfcJ1a5mvTUE0-DFZer-80" style="endArrow=classic;html=1;rounded=0;defaultLabelBackgroundColor=page;" target="iIfcJ1a5mvTUE0-DFZer-1" value="">
+          <mxGeometry height="50" relative="1" width="50" as="geometry">
+            <mxPoint x="325.236486" y="580" as="sourcePoint" />
+            <mxPoint x="371.5" y="640" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="iIfcJ1a5mvTUE0-DFZer-38" parent="1" style="rounded=1;whiteSpace=wrap;html=1;roundedPerimeter=1;arcSize=50;" value="пополнува пријава за семинар 09-ПДС" vertex="1">
+          <mxGeometry height="40" width="140" x="237.5" y="230" as="geometry" />
+        </mxCell>
+        <mxCell id="iIfcJ1a5mvTUE0-DFZer-40" edge="1" parent="1" source="iIfcJ1a5mvTUE0-DFZer-38" style="endArrow=classic;html=1;rounded=0;defaultLabelBackgroundColor=page;" value="">
+          <mxGeometry height="50" relative="1" width="50" as="geometry">
+            <mxPoint x="740" y="210" as="sourcePoint" />
+            <mxPoint x="400" y="250" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="iIfcJ1a5mvTUE0-DFZer-48" edge="1" parent="1" source="iIfcJ1a5mvTUE0-DFZer-5" style="endArrow=classic;html=1;rounded=0;defaultLabelBackgroundColor=page;" target="iIfcJ1a5mvTUE0-DFZer-38" value="">
+          <mxGeometry height="50" relative="1" width="50" as="geometry">
+            <mxPoint x="700" y="250" as="sourcePoint" />
+            <mxPoint x="771.5957210000001" y="266" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="iIfcJ1a5mvTUE0-DFZer-57" parent="1" style="rounded=1;whiteSpace=wrap;html=1;roundedPerimeter=1;arcSize=50;" value="корекција на пишан семинарски труд" vertex="1">
+          <mxGeometry height="50" width="147" x="237.5" y="320" as="geometry" />
+        </mxCell>
+        <mxCell id="iIfcJ1a5mvTUE0-DFZer-58" parent="1" style="rounded=1;whiteSpace=wrap;html=1;roundedPerimeter=1;arcSize=50;" value="делува според коментари" vertex="1">
+          <mxGeometry height="40" width="117" x="251.5" y="396" as="geometry" />
+        </mxCell>
+        <mxCell id="iIfcJ1a5mvTUE0-DFZer-61" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="[да]" vertex="1">
+          <mxGeometry height="30" width="60" x="537" y="385" as="geometry" />
+        </mxCell>
+        <mxCell id="iIfcJ1a5mvTUE0-DFZer-70" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="[не]" vertex="1">
+          <mxGeometry height="30" width="60" x="630" y="440" as="geometry" />
+        </mxCell>
+        <mxCell id="iIfcJ1a5mvTUE0-DFZer-77" parent="1" style="rounded=1;whiteSpace=wrap;html=1;roundedPerimeter=1;arcSize=50;" value="предава документација за семинар" vertex="1">
+          <mxGeometry height="50" width="117" x="425" y="234" as="geometry" />
+        </mxCell>
+        <mxCell id="iIfcJ1a5mvTUE0-DFZer-78" parent="1" style="rounded=1;whiteSpace=wrap;html=1;roundedPerimeter=1;arcSize=50;" value="формира комисија за рецензија" vertex="1">
+          <mxGeometry height="50" width="117" x="580" y="234" as="geometry" />
+        </mxCell>
+        <mxCell id="iIfcJ1a5mvTUE0-DFZer-79" parent="1" style="rounded=1;whiteSpace=wrap;html=1;roundedPerimeter=1;arcSize=50;" value="пишување рецензија за семинарскиот труд" vertex="1">
+          <mxGeometry height="50" width="140" x="568.5" y="310" as="geometry" />
+        </mxCell>
+        <mxCell id="iIfcJ1a5mvTUE0-DFZer-80" parent="1" style="rounded=1;whiteSpace=wrap;html=1;roundedPerimeter=1;arcSize=50;" value="потпишување на рецензија" vertex="1">
+          <mxGeometry height="50" width="117" x="580" y="470" as="geometry" />
+        </mxCell>
+        <mxCell id="iIfcJ1a5mvTUE0-DFZer-81" edge="1" parent="1" source="iIfcJ1a5mvTUE0-DFZer-77" style="endArrow=classic;html=1;rounded=0;defaultLabelBackgroundColor=page;" target="iIfcJ1a5mvTUE0-DFZer-78" value="">
+          <mxGeometry height="50" relative="1" width="50" as="geometry">
+            <mxPoint x="470" y="260" as="sourcePoint" />
+            <mxPoint x="512" y="260" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="iIfcJ1a5mvTUE0-DFZer-82" edge="1" parent="1" source="iIfcJ1a5mvTUE0-DFZer-78" style="endArrow=classic;html=1;rounded=0;defaultLabelBackgroundColor=page;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="iIfcJ1a5mvTUE0-DFZer-79" value="">
+          <mxGeometry height="50" relative="1" width="50" as="geometry">
+            <mxPoint x="570" y="350" as="sourcePoint" />
+            <mxPoint x="613" y="350" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="iIfcJ1a5mvTUE0-DFZer-83" edge="1" parent="1" source="iIfcJ1a5mvTUE0-DFZer-79" style="endArrow=classic;html=1;rounded=0;defaultLabelBackgroundColor=page;entryX=0.5;entryY=0;entryDx=0;entryDy=0;" target="iIfcJ1a5mvTUE0-DFZer-84" value="">
+          <mxGeometry height="50" relative="1" width="50" as="geometry">
+            <mxPoint x="641" y="370" as="sourcePoint" />
+            <mxPoint x="640" y="405" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="iIfcJ1a5mvTUE0-DFZer-84" parent="1" style="rhombus;whiteSpace=wrap;html=1;shapeInside=1;fontSize=9;" value="коментари?" vertex="1">
+          <mxGeometry height="50" width="81" x="598" y="390" as="geometry" />
+        </mxCell>
+        <mxCell id="iIfcJ1a5mvTUE0-DFZer-85" edge="1" parent="1" source="iIfcJ1a5mvTUE0-DFZer-84" style="endArrow=classic;html=1;rounded=0;defaultLabelBackgroundColor=page;" target="iIfcJ1a5mvTUE0-DFZer-80" value="">
+          <mxGeometry height="50" relative="1" width="50" as="geometry">
+            <mxPoint x="690" y="410" as="sourcePoint" />
+            <mxPoint x="690" y="437" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="iIfcJ1a5mvTUE0-DFZer-86" edge="1" parent="1" source="iIfcJ1a5mvTUE0-DFZer-84" style="endArrow=classic;html=1;rounded=0;defaultLabelBackgroundColor=page;exitX=0;exitY=0.5;exitDx=0;exitDy=0;" target="iIfcJ1a5mvTUE0-DFZer-58" value="">
+          <mxGeometry height="50" relative="1" width="50" as="geometry">
+            <mxPoint x="490" y="510" as="sourcePoint" />
+            <mxPoint x="540" y="460" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="iIfcJ1a5mvTUE0-DFZer-87" edge="1" parent="1" style="endArrow=none;html=1;rounded=0;defaultLabelBackgroundColor=page;strokeWidth=3;" value="">
+          <mxGeometry height="50" relative="1" width="50" as="geometry">
+            <mxPoint x="402" y="276" as="sourcePoint" />
+            <mxPoint x="402" y="236" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="iIfcJ1a5mvTUE0-DFZer-88" edge="1" parent="1" style="endArrow=classic;html=1;rounded=0;defaultLabelBackgroundColor=page;" target="iIfcJ1a5mvTUE0-DFZer-77" value="">
+          <mxGeometry height="50" relative="1" width="50" as="geometry">
+            <mxPoint x="403" y="260" as="sourcePoint" />
+            <mxPoint x="425" y="249.5" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="iIfcJ1a5mvTUE0-DFZer-89" edge="1" parent="1" source="iIfcJ1a5mvTUE0-DFZer-58" style="endArrow=classic;html=1;rounded=0;defaultLabelBackgroundColor=page;exitX=0.5;exitY=0;exitDx=0;exitDy=0;" target="iIfcJ1a5mvTUE0-DFZer-57" value="">
+          <mxGeometry height="50" relative="1" width="50" x="0.576" as="geometry">
+            <Array as="points">
+              <mxPoint x="310" y="390" />
+            </Array>
+            <mxPoint x="330" y="380" as="sourcePoint" />
+            <mxPoint x="380" y="330" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="iIfcJ1a5mvTUE0-DFZer-90" edge="1" parent="1" source="iIfcJ1a5mvTUE0-DFZer-57" style="endArrow=classic;html=1;rounded=0;defaultLabelBackgroundColor=page;exitX=0.75;exitY=0;exitDx=0;exitDy=0;" value="">
+          <mxGeometry height="50" relative="1" width="50" x="0.576" as="geometry">
+            <Array as="points">
+              <mxPoint x="380" y="270" />
+            </Array>
+            <mxPoint x="360" y="406" as="sourcePoint" />
+            <mxPoint x="400" y="270" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+        <mxCell id="iIfcJ1a5mvTUE0-DFZer-91" parent="1" style="text;html=1;whiteSpace=wrap;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;rounded=0;" value="Ментор" vertex="1">
+          <mxGeometry height="30" width="60" x="608.5" y="100" as="geometry" />
+        </mxCell>
+        <mxCell id="iIfcJ1a5mvTUE0-DFZer-95" parent="1" style="shape=note;whiteSpace=wrap;html=1;backgroundOutline=1;darkOpacity=0.05;fontSize=8;fillColor=#f5f5f5;fontColor=#333333;strokeColor=#666666;size=15;" value="советот на докторските студии треба да ја одобри трочлената комисија" vertex="1">
+          <mxGeometry height="70" width="97" x="500" y="110" as="geometry" />
+        </mxCell>
+        <mxCell id="iIfcJ1a5mvTUE0-DFZer-96" edge="1" parent="1" source="iIfcJ1a5mvTUE0-DFZer-95" style="endArrow=none;dashed=1;html=1;rounded=0;defaultLabelBackgroundColor=page;strokeColor=#808080;" target="iIfcJ1a5mvTUE0-DFZer-78" value="">
+          <mxGeometry height="50" relative="1" width="50" as="geometry">
+            <mxPoint x="510" y="180" as="sourcePoint" />
+            <mxPoint x="560" y="130" as="targetPoint" />
+          </mxGeometry>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

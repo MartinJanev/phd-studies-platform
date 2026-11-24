@@ -1,8 +1,7 @@
 # TASKS — what is built, and what is left
 
 **This is the single source of project state.** What is done, what is not, and what to do
-next all live here. No other file tracks status: `CLAUDE.md` holds the conventions and
-decisions, `STEP-BY-STEP.md` holds the commands and the build pattern, and this file holds
+next all live here. No other file tracks status: `STEP-BY-STEP.md` holds the commands and the build pattern, and this file holds
 what is left to do.
 
 **Last verified against the code: 2026-10-20.** Verified means each ☐ below was checked
@@ -208,6 +207,34 @@ what still bites:
     is due while the application is pre-decision, FINAL only after `FINAL_ACCEPTED` (V3
     gates `ENROLLED` on it). Showing the *due* action per row beats offering both.
   - Worth grouping by state — awaiting my consent / decided — rather than one flat list.
+
+### Slice 8 — Art. 42: докторски семинари и годишни конференции
+
+> **Not started.** Two seminars (semesters III, V; 3 ECTS each) and three annual conferences
+> (II, IV, VI; 4 ECTS each), 18 ECTS in all. **Read first:** Art. 42 in `regulations.pdf`, and
+> `docs/sources/seminars-conferences.md`, which has the docx and the three `.drawio` diagrams as
+> text. Open questions **#9–#13** in `open-regulatory-questions.md` are this slice's, and the new
+> glossary terms (`ActivityDefinition`, `ActivityEvent`, `ActivitySubmission`, `Commission`) are
+> the project glossary terms.
+>
+> **Two rules that shape every task below.** (1) The status machine copies **V2**: edges are rows,
+> and the guard reads the same `app.actor_*` settings as `ApplicationTransitionServiceImpl`. Do not
+> copy V26's hardcoded trigger. (2) V26's `student_conference_participation` covers *external*
+> conferences. It is a different concept, so do **not** extend it.
+>
+> Branch as `feature/A42.<n>-…`. A42.4 and A42.5 can run in parallel once A42.3 is merged.
+
+| ☐ | # | Task | Size | Blocked by | Files |
+|---|---|---|---|---|---|
+| ☐ | **A42.1** | **Definitions and events.** `activity_definition` holds the Art. 42 rows per programme (kind, semester, ECTS, `min_pages`, `notice_days_min`, prerequisite), seeded rather than hardcoded. `activity_event` has the lifecycle DRAFT → OPEN → CLOSED → SCHEDULED → PUBLISHED → HELD → ARCHIVED, and a trigger refuses PUBLISHED later than `notice_days_min` before `held_on` (Art. 42(4), seven days). Includes the coordinator's `/activities/**` and a public `/conferences` agenda | M | — | `db/migration/` (V28), `web/activities/` |
+| ☐ | **A42.2** | **The student's пријава (O9-ПДС / O11-ГК).** `activity_submission` with a V2-style status lookup, `activity_allowed_transition` keyed on kind (with `windowed`, `requires_reason` and `member_only`), an audit table, and a guard trigger. The guard checks the page minimum (Art. 42(2): над 5 / над 10) and the prerequisite chain (КОНФ-2 needs СЕМ-1, КОНФ-3 needs СЕМ-2). Uploads go through `DocumentStorage`. The coordinator can return a submission or accept it, and gets a printable O12 list (diagram A.1) | M | A42.1 | `db/migration/` (V29), `web/activities/`, `/my/activities` |
+| ☐ | **A42.3** | **Commissions.** `commission` (one per submission) and `commission_member` (FK `app_user`). A trigger requires exactly 3 members. For a conference the composition is strict per Art. 42(4): a `DOCTORAL_BOARD` member, a `COORDINATOR` and the student's mentor. Proposal is by the mentor or the совет, and approval by the совет (open question #9, both readings encoded). `member_only` edges are checked against membership | M | A42.2 | `db/migration/` (V30), `config/DevDataSeeder` |
+| ☐ | **A42.4** | **Seminar review loop** (diagram A.3). Per-member comments, then the student corrects and resubmits. REVIEWED needs all 3 signatures on the latest version, and signatures reset on a new upload. REVIEWED → PASSED is the coordinator's validation, a faculty practice rather than Art. 42 (docx §5.1) | M | A42.3 | `db/migration/` (V31), `/commission/**` |
+| ☐ | **A42.5** | **Holding a conference and the записник** (diagram A.2). Per candidate, in agenda order, the outcome is PASSED or NOT_PASSED, and needs all 3 signatures. Includes a printable записник. The view `doctoral_student_activity_ects` puts the earned ECTS into the досие | M | A42.3 | `db/migration/` (V32), `/commission/**` |
+
+**Out of scope for slice 8:** the индекс signature (#10), e-mail (no mail stack exists yet; the
+A.1 announcement is a banner instead), PDF generation (the pages use print CSS), the student's
+semester (#13), and the joint seminars with other universities in Art. 42(3).
 
 ---
 

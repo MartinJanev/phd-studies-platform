@@ -2,6 +2,7 @@ package mk.ukim.finki.phd.eligibility;
 
 import java.math.BigDecimal;
 import java.util.Objects;
+import mk.ukim.finki.phd.model.enumerations.StudyKind;
 
 /**
  * One completed prior study. A pure value object (mirrors a {@code prior_education}

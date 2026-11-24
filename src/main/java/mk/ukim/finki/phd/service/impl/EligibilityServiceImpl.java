@@ -1,16 +1,16 @@
 package mk.ukim.finki.phd.service.impl;
 
-import mk.ukim.finki.phd.eligibility.ConditionOutcome;
+import mk.ukim.finki.phd.model.enumerations.ConditionOutcome;
 import mk.ukim.finki.phd.eligibility.ConditionResult;
 import mk.ukim.finki.phd.eligibility.EligibilityEvaluation;
 import mk.ukim.finki.phd.eligibility.EligibilityEvaluator;
 import mk.ukim.finki.phd.eligibility.EligibilityInputs;
-import mk.ukim.finki.phd.eligibility.EligibilityOutcome;
-import mk.ukim.finki.phd.eligibility.EnglishProofStatus;
-import mk.ukim.finki.phd.eligibility.HumanDecision;
+import mk.ukim.finki.phd.model.enumerations.EligibilityOutcome;
+import mk.ukim.finki.phd.model.enumerations.EnglishProofStatus;
+import mk.ukim.finki.phd.model.enumerations.HumanDecision;
 import mk.ukim.finki.phd.eligibility.PriorStudy;
 import mk.ukim.finki.phd.eligibility.ProgrammeThresholds;
-import mk.ukim.finki.phd.eligibility.StudyKind;
+import mk.ukim.finki.phd.model.enumerations.StudyKind;
 import mk.ukim.finki.phd.model.Application;
 import mk.ukim.finki.phd.model.ApplicationConditionResult;
 import mk.ukim.finki.phd.model.CallStudyProgram;
@@ -32,7 +32,7 @@ public class EligibilityServiceImpl implements EligibilityService {
     private final PriorEducationRepository priorEducations;
     private final ApplicationConditionResultRepository conditionResults;
 
-    // Stateless and Spring-free by design (CLAUDE.md keeps the rules pure).
+    // Stateless and Spring-free by design: the rules stay pure.
     private final EligibilityEvaluator evaluator = new EligibilityEvaluator();
 
     public EligibilityServiceImpl(ApplicationRepository applications,

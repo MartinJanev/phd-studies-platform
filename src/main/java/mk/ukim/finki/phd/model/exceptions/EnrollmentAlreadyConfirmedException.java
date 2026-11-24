@@ -1,4 +1,4 @@
-package mk.ukim.finki.phd.service;
+package mk.ukim.finki.phd.model.exceptions;
 
 /**
  * A signature on the договор cannot be withdrawn because the student is already enrolled.

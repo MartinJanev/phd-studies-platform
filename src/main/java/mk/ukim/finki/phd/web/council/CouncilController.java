@@ -1,14 +1,14 @@
 package mk.ukim.finki.phd.web.council;
 
 import mk.ukim.finki.phd.eligibility.EligibilityEvaluation;
-import mk.ukim.finki.phd.eligibility.EnglishProofStatus;
-import mk.ukim.finki.phd.eligibility.HumanDecision;
-import mk.ukim.finki.phd.service.AcademicGateClosedException;
+import mk.ukim.finki.phd.model.enumerations.EnglishProofStatus;
+import mk.ukim.finki.phd.model.enumerations.HumanDecision;
+import mk.ukim.finki.phd.model.exceptions.AcademicGateClosedException;
 import mk.ukim.finki.phd.service.AcademicReviewService;
 import mk.ukim.finki.phd.service.AdmissionListService;
 import mk.ukim.finki.phd.service.CallService;
 import mk.ukim.finki.phd.service.CurrentUser;
-import mk.ukim.finki.phd.workflow.TransitionNotAllowedException;
+import mk.ukim.finki.phd.model.exceptions.TransitionNotAllowedException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;

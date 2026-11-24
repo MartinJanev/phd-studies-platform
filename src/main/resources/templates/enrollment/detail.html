@@ -21,7 +21,7 @@
     <h2 th:text="#{enrollment.signatures}">Signatures</h2>
     <p th:text="#{enrollment.signatureHint}">Three signatures are required.</p>
     <table><tbody>
-        <tr th:each="role : ${T(mk.ukim.finki.phd.workflow.SignatoryRole).values()}"
+        <tr th:each="role : ${T(mk.ukim.finki.phd.model.enumerations.SignatoryRole).values()}"
             th:with="signature=${signaturesByRole.get(role.name())}">
             <td th:text="#{'enrollment.role.' + ${role}}">STUDENT</td>
             <td>

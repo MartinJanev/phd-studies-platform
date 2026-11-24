@@ -1,7 +1,7 @@
 # Onboarding — where everything lives
 
-An index: which file to open, where code goes, how to name things. Conventions are in
-`CLAUDE.md`, commands in `STEP-BY-STEP.md`, state in `TASKS.md`.
+An index: which file to open, where code goes, how to name things. Commands are
+in `STEP-BY-STEP.md`, state in `TASKS.md`.
 
 ---
 
@@ -13,7 +13,6 @@ An index: which file to open, where code goes, how to name things. Conventions a
 |---|---|---|
 | [`../TASKS.md`](../TASKS.md) | **The single source of state.** What each slice built, the open tasks, and the coverage audit against the spec | You want to know what to build, or you just finished something |
 | [`../STEP-BY-STEP.md`](../STEP-BY-STEP.md) | The commands: clone → running app → merged PR. Plus the build pattern with real code, and troubleshooting | You are setting up, building a screen, or something broke |
-| [`../../CLAUDE.md`](../../CLAUDE.md) | Conventions, glossary, stack, and the reasoning behind every decision. Loaded automatically by Claude Code | You need to know *why*, or what a Macedonian term maps to |
 | [`../../README.md`](../../README.md) | The front door | Never, really — it points here |
 
 **Sources of truth** — when code and these disagree, **the documents win.**
@@ -59,15 +58,16 @@ Layered packages, under `src/main/java/mk/ukim/finki/phd/`:
 | Folder | Holds |
 |---|---|
 | `model/` | JPA entities — one per table, mirroring it exactly |
+| `model/enumerations/` | Every enum: `ApplicationStatus`, `ActorRole`, `SignatoryRole`, and the eligibility vocabulary (`ConditionOutcome`, `RejectionReason`, …) |
+| `model/exceptions/` | Every domain exception, incl. `TransitionNotAllowedException` |
 | `repository/` | Spring Data interfaces |
-| `service/` | Service **interfaces**, plus exceptions and `CurrentUser` |
+| `service/` | Service **interfaces**, plus `CurrentUser` |
 | `service/impl/` | The implementations. `@Transactional` lives here |
 | `web/<area>/` | `@Controller`s, one folder per functional area |
 | `web/dto/` | DTOs that cross the web boundary. **There is no `model/dtos`** — deliberately |
 | `config/` | Security, i18n, dev seed data |
 | `eligibility/` | The U1–U5 rules. **Pure Java — no Spring, no database.** Keep it that way |
 | `subjects/` | The elaborate's subject-selection rules. Pure Java, same as `eligibility/` |
-| `workflow/` | The status-machine vocabulary: `ApplicationStatus`, `ActorRole` |
 
 And under `src/main/resources/`:
 
@@ -114,7 +114,7 @@ src/main/java/mk/ukim/finki/phd/config/SecurityConfig.java
 
 **Code, identifiers, comments and commit messages are English.** User-facing strings are
 Macedonian, but always through an i18n key — never hardcoded. Domain terms come from the
-glossary in `CLAUDE.md`: don't invent translations and don't transliterate.
+project glossary: don't invent translations and don't transliterate.
 
 ---
 

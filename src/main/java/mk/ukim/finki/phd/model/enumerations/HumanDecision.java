@@ -1,4 +1,4 @@
-package mk.ukim.finki.phd.eligibility;
+package mk.ukim.finki.phd.model.enumerations;
 
 /**
  * A human decision fed into the evaluator for the conditions that are not

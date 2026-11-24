@@ -1,8 +1,8 @@
 package mk.ukim.finki.phd.service;
 
 import mk.ukim.finki.phd.eligibility.EligibilityEvaluation;
-import mk.ukim.finki.phd.eligibility.EnglishProofStatus;
-import mk.ukim.finki.phd.eligibility.HumanDecision;
+import mk.ukim.finki.phd.model.enumerations.EnglishProofStatus;
+import mk.ukim.finki.phd.model.enumerations.HumanDecision;
 
 /**
  * Evaluates an application's eligibility and records the result. Bridges the pure

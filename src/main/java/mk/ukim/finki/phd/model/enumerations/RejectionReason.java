@@ -1,4 +1,4 @@
-package mk.ukim.finki.phd.eligibility;
+package mk.ukim.finki.phd.model.enumerations;
 
 /**
  * Structured reason for a negative outcome (invariant 5). Each constant's

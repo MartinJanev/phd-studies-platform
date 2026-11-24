@@ -2,7 +2,7 @@ package mk.ukim.finki.phd.web.review;
 
 import mk.ukim.finki.phd.service.AdministrativeReviewService;
 import mk.ukim.finki.phd.service.CurrentUser;
-import mk.ukim.finki.phd.workflow.TransitionNotAllowedException;
+import mk.ukim.finki.phd.model.exceptions.TransitionNotAllowedException;
 import org.springframework.core.io.InputStreamResource;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
@@ -18,7 +18,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 /**
  * The paperwork gate. The acting user and role always come from {@link CurrentUser} —
- * never from a request parameter, per CLAUDE.md's "never hardcode an actor role" rule.
+ * never from a request parameter, per the "never hardcode an actor role" rule.
  */
 @Controller
 @RequestMapping("/review")

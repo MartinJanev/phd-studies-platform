@@ -9,7 +9,6 @@ It is deliberately *not* a description of the project. For those, read:
 |---|---|
 | What the project is | [`docs/notes/onboarding.md`](notes/onboarding.md) |
 | **What is built, and what is left** | [`TASKS.md`](TASKS.md) |
-| The conventions and the decisions behind them | [`CLAUDE.md`](../CLAUDE.md) |
 
 By the end of §6 you will have the app running with demo data and will have clicked
 through a complete candidate application. That takes about 30 minutes, most of it
@@ -155,8 +154,7 @@ saves you an afternoon later.
 1. Log in as `ana`.
 2. **Мои пријави** → create a draft application. Pick a study programme.
 3. Add a **prior education** row — one per completed cycle. Note that the просек (GPA) is
-   per cycle, not one combined number. That is Art. 21 and it matters; see the glossary in
-   `CLAUDE.md`.
+   per cycle, not one combined number. That is Art. 21 and it matters.
 4. **Propose a mentor.** Only mentors accredited for that конкурс appear.
 5. **Upload a document.** The checklist shows what this конкурс requires and what is still
    missing.
@@ -379,8 +377,8 @@ here — rejections are the thing that gets audited, and they are legal acts.
 - [ ] No status is changed with `save()` — every one goes through
       `ApplicationTransitionService`
 - [ ] No role is hardcoded — it comes from `CurrentUser`. (The only two exceptions:
-      `CANDIDATE` acting on their own application, and `SYSTEM_ADMIN`. CLAUDE.md's
-      *Deliberate ambiguities* section explains why this matters more than it looks.)
+      `CANDIDATE` acting on their own application, and `SYSTEM_ADMIN`. Some transitions are deliberately
+      granted to two roles, which is why this matters more than it looks.)
 - [ ] Your task's box is ticked in `TASKS.md`, in this same PR
 - [ ] No legal number is hardcoded — GPA 8.00/7.50, ECTS 300/360 and every deadline are
       configured per Call or per StudyProgram
@@ -402,28 +400,12 @@ commit messages that say *why*; the history is this project's memory.
 
 ---
 
-## If you're using Claude Code
-
-`CLAUDE.md` loads automatically at the start of every session, so the conventions, glossary
-and decisions are already in context — don't paste them.
-
-What it does *not* know is which task is yours. Open with something like:
-
-> Read `docs/TASKS.md`. I'm taking TX.4, the status history timeline on the candidate's
-> application detail. Follow Slice 1 as the pattern.
-
-Two things worth telling it explicitly, because they are the mistakes that cost the most to
-undo: **take the actor's role from `CurrentUser`, never hardcode it**, and **never change a
-status with `save()`**.
-
----
-
 ## When it goes wrong
 
 **`Could not find a valid Docker environment`** — usually not a Docker problem. If Docker
 Desktop *is* running, it's version skew between Docker Engine and Testcontainers; we pin
 `testcontainers.version` to 1.21.4 in `pom.xml` to fix it. If a future engine breaks it
-again, bump that property. See CLAUDE.md → Commands.
+again, bump that property.
 
 **The app won't start: `Schema-validation: missing column ...`** — an entity and the schema
 disagree. Fix the **entity**. Do not edit the migration.

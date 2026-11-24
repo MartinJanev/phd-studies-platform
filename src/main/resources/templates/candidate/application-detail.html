@@ -72,7 +72,7 @@
 
             <label th:for="|k${pe.id}|" th:text="#{my.priorEducation.kind}">Kind</label>
             <select th:id="|k${pe.id}|" name="kind" required>
-                <option th:each="k : ${T(mk.ukim.finki.phd.eligibility.StudyKind).values()}"
+                <option th:each="k : ${T(mk.ukim.finki.phd.model.enumerations.StudyKind).values()}"
                         th:value="${k}" th:text="#{'studyKind.' + ${k}}"
                         th:selected="${k.name() == pe.kind}">FIRST_CYCLE</option>
             </select>

@@ -1,4 +1,4 @@
-package mk.ukim.finki.phd.service;
+package mk.ukim.finki.phd.model.exceptions;
 
 /**
  * The совет has already ruled on this приговор. Art. 28(3) makes that ruling конечна, and

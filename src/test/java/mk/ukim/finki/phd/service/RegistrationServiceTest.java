@@ -27,7 +27,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 /**
  * Candidate self-registration, against real PostgreSQL.
  *
- * <p>Covers the rejection paths as well as the happy one — per CLAUDE.md the rejections are
+ * <p>Covers the rejection paths as well as the happy one — the rejections are
  * what get audited, and an untested rejection is a defect. Also asserts that every key a
  * rejection carries actually resolves in both language bundles, since a missing key is only
  * discovered by a user otherwise.
@@ -166,7 +166,7 @@ class RegistrationServiceTest {
     }
 
     /**
-     * A rejection carries an i18n key, never display text (CLAUDE.md: user-facing strings are
+     * A rejection carries an i18n key, never display text (user-facing strings are
      * Macedonian via keys). A key that is missing from a bundle would otherwise surface to a
      * candidate as a raw key or an exception.
      */

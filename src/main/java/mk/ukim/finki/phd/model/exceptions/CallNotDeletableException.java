@@ -1,4 +1,4 @@
-package mk.ukim.finki.phd.service;
+package mk.ukim.finki.phd.model.exceptions;
 
 /**
  * A конкурс cannot be deleted.

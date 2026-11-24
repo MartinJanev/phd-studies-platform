@@ -10,7 +10,7 @@ import mk.ukim.finki.phd.repository.CallStudyProgramRequiredDocumentRepository;
 import mk.ukim.finki.phd.repository.DocumentTypeRepository;
 import mk.ukim.finki.phd.repository.StudyProgramRepository;
 import mk.ukim.finki.phd.repository.ApplicationRepository;
-import mk.ukim.finki.phd.service.CallNotDeletableException;
+import mk.ukim.finki.phd.model.exceptions.CallNotDeletableException;
 import mk.ukim.finki.phd.service.CallService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;

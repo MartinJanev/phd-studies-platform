@@ -1,4 +1,4 @@
-package mk.ukim.finki.phd.service;
+package mk.ukim.finki.phd.model.exceptions;
 
 /**
  * The конкурс's рок за приговор has passed (Art. 30; spec §Приговори: "во рок утврден со

@@ -37,7 +37,7 @@ public class AppUserDetailsService implements UserDetailsService {
         // ActingRole and still validated by the database guard.
         List<SimpleGrantedAuthority> authorities =
                 Boolean.TRUE.equals(user.getCanActAsAnyRole())
-                        ? java.util.Arrays.stream(mk.ukim.finki.phd.workflow.ActorRole.values())
+                        ? java.util.Arrays.stream(mk.ukim.finki.phd.model.enumerations.ActorRole.values())
                                 .map(r -> new SimpleGrantedAuthority("ROLE_" + r.name()))
                                 .toList()
                         : List.of(new SimpleGrantedAuthority("ROLE_" + user.getRole()));

@@ -1,20 +1,20 @@
 package mk.ukim.finki.phd.service.impl;
 
-import mk.ukim.finki.phd.eligibility.RejectionReason;
+import mk.ukim.finki.phd.model.enumerations.RejectionReason;
 import mk.ukim.finki.phd.model.Appeal;
 import mk.ukim.finki.phd.model.AppealDocument;
 import mk.ukim.finki.phd.model.Application;
 import mk.ukim.finki.phd.repository.AppealDocumentRepository;
 import mk.ukim.finki.phd.repository.AppealRepository;
-import mk.ukim.finki.phd.service.AppealAlreadyDecidedException;
-import mk.ukim.finki.phd.service.AppealAlreadyFiledException;
+import mk.ukim.finki.phd.model.exceptions.AppealAlreadyDecidedException;
+import mk.ukim.finki.phd.model.exceptions.AppealAlreadyFiledException;
 import mk.ukim.finki.phd.service.AppealService;
-import mk.ukim.finki.phd.service.AppealWindowClosedException;
+import mk.ukim.finki.phd.model.exceptions.AppealWindowClosedException;
 import mk.ukim.finki.phd.service.ApplicationTransitionService;
 import mk.ukim.finki.phd.service.CandidateApplicationService;
 import mk.ukim.finki.phd.service.DocumentStorage;
-import mk.ukim.finki.phd.workflow.ActorRole;
-import mk.ukim.finki.phd.workflow.ApplicationStatus;
+import mk.ukim.finki.phd.model.enumerations.ActorRole;
+import mk.ukim.finki.phd.model.enumerations.ApplicationStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;

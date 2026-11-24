@@ -17,7 +17,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
  * Ports the headline assertions from {@code src/test/resources/db/V1_constraint_tests.sql}
- * into JUnit 5 + Testcontainers, per CLAUDE.md's testing mandate. Runs against a real
+ * into JUnit 5 + Testcontainers, per the project's testing mandate. Runs against a real
  * PostgreSQL 17 because we assert PG-level constraint behaviour, which H2 cannot reproduce.
  *
  * <p>This is the pattern, not the full port — the remaining ~36 assertions from the SQL

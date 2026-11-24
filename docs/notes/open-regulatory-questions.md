@@ -1,7 +1,7 @@
 # Open regulatory questions
 
 Ambiguities found while reading `docs/sources/regulations.pdf` (Правилник, Универзитетски
-гласник бр. 530, 31.12.2020) against `docs/sources/professor-spec.pdf`. CLAUDE.md says to ask
+гласник бр. 530, 31.12.2020) against `docs/sources/professor-spec.pdf`. The rule is to ask
 rather than invent, so each is recorded here with the reading currently encoded in the
 schema, and what breaks if that reading is wrong.
 
@@ -64,7 +64,7 @@ appeal later — worth getting right before building.
 
 **Why unclear:** the spec says *"Системот треба да поддржи верзионирање на конкурсот со
 следните статуси: draft, published, active, closed, archived"*, which reads as though
-the statuses *are* the versioning. But CLAUDE.md lists the lifecycle and versioning as
+the statuses *are* the versioning. But the project conventions list the lifecycle and versioning as
 separate properties.
 
 **The real question:** must a superseded **published** конкурс be retained as a distinct,
@@ -85,12 +85,12 @@ mentor tables).
 - Art. 32(2): the договор за студирање is signed by *"раководителот на студиската
   програма"*.
 - The professor's spec lists the actor as *"Координатор на студиска програма"*.
-- CLAUDE.md's glossary maps координатор → `Coordinator` and has **no entry** for
+- The project glossary maps координатор → `Coordinator` and has **no entry** for
   раководител.
 - FINKI's site names a **Раководител** per programme (Информатика — проф. д-р Билјана
   Тојтовска Рибарски; Компјутерски науки и инженерство — проф. д-р Слободан Калајџиски).
 
-CLAUDE.md forbids inventing translations, and раководител is not in the glossary. If the
+The conventions forbid inventing translations, and раководител is not in the glossary. If the
 two words denote the same person, the glossary needs the synonym recorded. If they are
 distinct roles (a coordinator who runs admissions vs. a head who signs contracts), then
 `StudyProgram` needs two references and the authorization model needs both.
@@ -234,13 +234,97 @@ back; the remedy is `WITHDRAWN` and a fresh application.
 
 ---
 
+> **#9–#13 belong to the Art. 42 module** (докторски семинари и годишни конференции).
+> Sources: `docs/sources/seminars-conferences.md` (the docx and the three diagrams as text)
+> and Art. 42 in `regulations.pdf`.
+
+## 9. Who forms the seminar commission?
+
+**Status: open. Encoded reading: both — proposed by the mentor *or* the совет, approved by
+the совет.**
+
+- **Art. 42(2):** the тричлена комисија is *„определена од советот на студиската
+  програма“*.
+- **Docx Y2-S3-04 / Y3-S5-04:** the Совет на студиската програма forms it.
+- **Diagram A.3:** the **ментор** forms it, and *„советот на докторските студии треба да ја
+  одобри“*. Which council that is (the study programme's, or the Стручен совет) is not
+  said.
+
+**Encoded:** `MENTOR`, `SP_COUNCIL` and `COORDINATOR` may propose a commission; `SP_COUNCIL`
+and `COORDINATOR` may approve it (Art. 42(2)). It is the same pattern as the coordinator /
+council ambiguity: rows in the transition table, cheap to delete.
+
+**What breaks if wrong:** if approval belongs to the Стручен совет (`DOCTORAL_BOARD`), the
+approval rows need one `INSERT`/`DELETE`; no code changes.
+
+## 10. Is the signature in the индекс a real step?
+
+**Status: open. Encoded reading: no step. A `PASSED` submission credits the ECTS.**
+
+The docx lists *„Потпис во индекс од раководителот“* as condition C7 and marks it itself:
+*„(???) — ова досега не сме го правеле!!!!“*. Art. 42 does not mention the индекс; it
+requires the рецензија (seminars) and the записник (conferences) to be in the досие.
+
+**What breaks if wrong:** one more status after `PASSED`, signed by the `COORDINATOR`
+(the раководител, see #4). That is an additive migration.
+
+## 11. What happens after a negative review or a failed presentation?
+
+**Status: open. Encoded reading: seminars loop on comments; a `NOT_PASSED` conference may
+be retaken at a later event.**
+
+Art. 42 gives the commission the валоризација but no scale, no negative outcome and no
+resubmission procedure. The docx says so explicitly (D5, D10: *„понатамошната постапка
+треба да се утврди со надлежен акт или одлука“*).
+
+- **Seminars (diagram A.3):** commission comments → student corrects → resubmits. There is
+  no terminal "failed" state.
+- **Conferences (diagram A.2):** the записник records ОСВОЕНИ or НЕОСВОЕНИ ЕКТС. A
+  `NOT_PASSED` student may submit to a later event of the same activity. A partial `UNIQUE`
+  on `PASSED` allows one pass and any number of attempts.
+
+**What breaks if wrong:** if a failed attempt must be final, or limited in number, that
+becomes a trigger on `activity_submission`.
+
+## 12. Is „школа за докторски студии“ the Стручен совет?
+
+**Status: open. Encoded reading: yes — `DOCTORAL_BOARD`.**
+
+Diagram A.1 sends the O12 list to *„школата за докторски студии на УКИМ“*, which returns a
+date and a представник. Art. 42(4) puts *„член на Стручниот совет за докторски студии“* on
+the conference commission, and Art. 42(3)/(4) also name the *Универзитетска школа за
+докторски студии* as the organiser. The sources use both names for what may be one body.
+
+**What breaks if wrong:** the school's representative would need an actor of its own. The
+commission composition check (one `DOCTORAL_BOARD` member) is the only place that depends
+on it.
+
+## 13. Which semester is the student in?
+
+**Status: open. Encoded reading: not tracked. Order is enforced only by the prerequisite
+chain.**
+
+Art. 42 places each activity in a semester (seminars III and V; conferences II, IV and VI),
+but nothing in the schema knows a doctoral student's current semester: `doctoral_student`
+(V6) has `enrolled_at` and nothing else.
+
+**Encoded:** the second conference requires a reviewed paper from the first seminar, and
+the third conference one from the second seminar (Art. 42(4): *„презентација на
+рецензираниот труд од семинарот во претходниот семестар“*). Nothing stops a first-year
+student from applying to a third-year seminar.
+
+**What breaks if wrong:** if semesters must be enforced, `doctoral_student` needs a study
+year/semester, and someone must own advancing it. That is a module of its own.
+
+---
+
 ## Findings that are settled
 
-Not questions — verified readings. The first has since been **folded into CLAUDE.md** (see
-its *"`просек` is not one number"* section) and into the schema; the other two are recorded
+Not questions — verified readings. The first has since been **folded into the project conventions**
+(*"`просек` is not one number"*) and into the schema; the other two are recorded
 here only.
 
-### Art. 21 does not define a single просек — ✅ now in CLAUDE.md and in the schema
+### Art. 21 does not define a single просек — ✅ now in the conventions and in the schema
 
 The glossary maps просек → `gpa`, singular. Art. 21 requires *"просечен успех … (прв и
 втор циклус студии **посебно**, односно на интегрираните студии), од најмалку 8"* —
@@ -257,7 +341,7 @@ and rejects them. A single `gpa` column admits candidates the Правилник
 
 ### Art. 22 is the regulation's own U5
 
-CLAUDE.md describes U5 as "additional per-program conditions, configurable". Art. 22 is
+The project conventions describe U5 as "additional per-program conditions, configurable". Art. 22 is
 exactly that, already in the Правилник, per faculty: Pharmacy, Medicine, Veterinary,
 Dentistry, Architecture (специјалист, признавање најмногу 60 кредити), and Dramatic Arts
 — the last requiring two films screened at festivals or two staged productions.
@@ -268,7 +352,7 @@ conditions are open-ended by law, not by preference.
 
 ### ELIGIBLE_WITH_EXCEPTION is an outcome, not a status
 
-CLAUDE.md's status machine has `ELIGIBLE | INELIGIBLE`, but the eligibility rules have
+The status machine has `ELIGIBLE | INELIGIBLE`, but the eligibility rules have
 three outcomes including `ELIGIBLE_WITH_EXCEPTION`. These are different axes: the
 exception (Art. 21's 7.50 path) qualifies *how* a candidate is eligible, and the
 `application.status` column deliberately does not carry it. It belongs on the

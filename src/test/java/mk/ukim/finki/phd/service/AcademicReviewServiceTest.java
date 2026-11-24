@@ -1,14 +1,15 @@
 package mk.ukim.finki.phd.service;
 
-import mk.ukim.finki.phd.eligibility.ConditionCode;
-import mk.ukim.finki.phd.eligibility.ConditionOutcome;
+import mk.ukim.finki.phd.model.enumerations.ConditionCode;
+import mk.ukim.finki.phd.model.enumerations.ConditionOutcome;
 import mk.ukim.finki.phd.eligibility.EligibilityEvaluation;
-import mk.ukim.finki.phd.eligibility.EligibilityOutcome;
-import mk.ukim.finki.phd.eligibility.EnglishProofStatus;
-import mk.ukim.finki.phd.eligibility.HumanDecision;
-import mk.ukim.finki.phd.eligibility.RejectionReason;
-import mk.ukim.finki.phd.workflow.ActorRole;
-import mk.ukim.finki.phd.workflow.TransitionNotAllowedException;
+import mk.ukim.finki.phd.model.enumerations.EligibilityOutcome;
+import mk.ukim.finki.phd.model.enumerations.EnglishProofStatus;
+import mk.ukim.finki.phd.model.enumerations.HumanDecision;
+import mk.ukim.finki.phd.model.enumerations.RejectionReason;
+import mk.ukim.finki.phd.model.enumerations.ActorRole;
+import mk.ukim.finki.phd.model.exceptions.AcademicGateClosedException;
+import mk.ukim.finki.phd.model.exceptions.TransitionNotAllowedException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -31,7 +32,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * <p>Not {@code @Transactional}: these tests drive real status transitions, and the point is
  * to see the V2 guard and the audit trail behave, not to roll them back.
  *
- * <p>Candidate 1 is the case CLAUDE.md names explicitly — просек 7.90 in the first cycle and
+ * <p>Candidate 1 is the case the conventions name explicitly — просек 7.90 in the first cycle and
  * 9.10 in the second. Their average is 8.50 and would pass a naive check; Art. 21 takes each
  * cycle "посебно" and rejects. Getting that one wrong admits people the regulation excludes,
  * so it is the first test here.

@@ -2,7 +2,9 @@ package mk.ukim.finki.phd.service;
 
 import mk.ukim.finki.phd.model.Appeal;
 import mk.ukim.finki.phd.model.AppealDocument;
-import mk.ukim.finki.phd.workflow.ActorRole;
+import mk.ukim.finki.phd.model.enumerations.ActorRole;
+import mk.ukim.finki.phd.model.exceptions.AppealAlreadyDecidedException;
+import mk.ukim.finki.phd.model.exceptions.AppealWindowClosedException;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
@@ -32,7 +34,7 @@ public interface AppealService {
      * <p>Which outcomes may be appealed is not decided here: V2 grants the
      * {@code → APPEAL_SUBMITTED} edge only from {@code PRELIMINARY_REJECTED} and
      * {@code INELIGIBLE}, and only to {@code CANDIDATE}, so anything else surfaces as
-     * {@link mk.ukim.finki.phd.workflow.TransitionNotAllowedException}.
+     * {@link mk.ukim.finki.phd.model.exceptions.TransitionNotAllowedException}.
      *
      * @param evidence прилог/доказ, optional — Art. 28(2) requires only the образложение
      * @throws AppealWindowClosedException past the конкурс's рок за приговор
@@ -79,7 +81,7 @@ public interface AppealService {
      * <p><strong>Accepting can be refused by the database</strong>, and legitimately: V3
      * requires an accredited proposed mentor with the Art. 31 initial consent, and free
      * slots on both the mentor and the programme. That arrives as
-     * {@link mk.ukim.finki.phd.workflow.TransitionNotAllowedException} and rolls the whole
+     * {@link mk.ukim.finki.phd.model.exceptions.TransitionNotAllowedException} and rolls the whole
      * ruling back — no half-decided приговор.
      *
      * @throws AppealAlreadyDecidedException the ruling is final (Art. 28(3))

@@ -1,4 +1,4 @@
-package mk.ukim.finki.phd.service;
+package mk.ukim.finki.phd.model.exceptions;
 
 /**
  * A приговор has already been filed on this application. Art. 28 gives one appeal, and the

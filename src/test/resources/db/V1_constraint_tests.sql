@@ -12,7 +12,7 @@
 --   psql -f src/main/resources/db/migration/V1__initial_schema.sql
 --   psql -f src/test/resources/db/V1_constraint_tests.sql
 --
--- INTERIM FORM. Per CLAUDE.md these become JUnit 5 + Spring Boot Test against a real
+-- INTERIM FORM. These become JUnit 5 + Spring Boot Test against a real
 -- Postgres once the Maven skeleton exists (blocked on the groupId decision). The
 -- assertions transfer as-is; only the harness changes.
 --

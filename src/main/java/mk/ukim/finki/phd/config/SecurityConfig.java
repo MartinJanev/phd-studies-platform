@@ -13,7 +13,7 @@ import org.springframework.security.web.SecurityFilterChain;
  *
  * <p>The URL rules below are a COARSE OUTER GATE only. They cannot express "this role may
  * make this transition from this state" — that is enforced in the domain and, ultimately,
- * by the database guard (V2). CLAUDE.md records this explicitly: URL-level roles are not
+ * by the database guard (V2). This is deliberate: URL-level roles are not
  * sufficient for our per-transition authorization requirement, so never treat a passing
  * URL rule as proof that an action is allowed.
  *

@@ -1,7 +1,7 @@
-package mk.ukim.finki.phd.workflow;
+package mk.ukim.finki.phd.model.enumerations;
 
 /**
- * The application status machine (CLAUDE.md). {@link #name()} matches a code in
+ * The application status machine. {@link #name()} matches a code in
  * {@code application_status} (V2). The legal edges are DATA in
  * {@code allowed_transition}, not encoded here — the database is the authority on which
  * moves are permitted, so this enum deliberately carries no transition table.
