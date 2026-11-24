@@ -85,7 +85,7 @@ mentor tables).
 - Art. 32(2): the договор за студирање is signed by *"раководителот на студиската
   програма"*.
 - The professor's spec lists the actor as *"Координатор на студиска програма"*.
-- The project glossary maps координатор → `Coordinator` and has **no entry** for
+- The glossary in [`conventions.md`](conventions.md) maps координатор → `Coordinator` and has **no entry** for
   раководител.
 - FINKI's site names a **Раководител** per programme (Информатика — проф. д-р Билјана
   Тојтовска Рибарски; Компјутерски науки и инженерство — проф. д-р Слободан Калајџиски).

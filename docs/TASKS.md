@@ -1,8 +1,9 @@
 # TASKS — what is built, and what is left
 
 **This is the single source of project state.** What is done, what is not, and what to do
-next all live here. No other file tracks status: `STEP-BY-STEP.md` holds the commands and the build pattern, and this file holds
-what is left to do.
+next all live here. No other file tracks status: `notes/conventions.md` holds the rules and
+the glossary, `STEP-BY-STEP.md` the commands and the build pattern, and this file holds what
+is left to do.
 
 **Last verified against the code: 2026-10-20.** Verified means each ☐ below was checked
 by reading `src/`, not copied forward from an older note.
@@ -221,8 +222,8 @@ what still bites:
 | ☐ | # | Task | Size | Blocked by | Files |
 |---|---|---|---|---|---|
 | ✅ | **H.0** | **CI.** `.github/workflows/ci.yml` runs `./mvnw -B verify` on every PR and on `main`. Baseline on v2.2.0: 303 tests, all green, 43 s locally. Still to do by the repo owner: make the check *required* in `main`'s branch protection | S | — | `.github/workflows/` |
-| ☐ | **H.1** | **Docs that stand on their own.** A tracked `docs/notes/conventions.md` with the glossary, the seven invariants, the per-cycle `просек` rule and the deliberate ambiguities — today they exist in no tracked file. Link it from `README.md` and `onboarding.md`; refresh this file's "Last verified" | M | — | `docs/` |
-| ☐ | **H.2** | **Audit for missed bugs.** Click through the demo flow as all seven accounts; re-check the coverage appendix below against the Правилник and the spec, not against our notes; cite and review V26. Every finding becomes a TX row | M | — | `docs/TASKS.md` |
+| ✅ | **H.1** | **Docs that stand on their own.** A tracked `docs/notes/conventions.md` with the glossary, the seven invariants, the per-cycle `просек` rule and the deliberate ambiguities — today they exist in no tracked file. Linked from `README.md`, `onboarding.md` and `STEP-BY-STEP.md` | M | — | `docs/` |
+| ☐ | **H.2** | **Audit for missed bugs.** Click through the demo flow as all seven accounts; re-check the coverage appendix below against the Правилник and the spec, not against our notes; cite and review V26. Every finding becomes a TX row, and this file's "Last verified" is refreshed | M | — | `docs/TASKS.md` |
 | ☐ | **H.3** | **Fail-fast tests.** (1) Render smoke test: every screen, every demo role, 200 and no `??key??`. (2) The three `messages*.properties` have identical keys. (3) Source guards: no `setStatus(` outside the transition service, no hardcoded `ActorRole` outside the two exceptions, no hardcoded flash text. (4) Port `src/test/resources/db/V*_tests.sql` to JUnit, test every V9–V27 constraint and trigger, and a meta-test that fails when a constraint name appears in no test. (5) The full status × status × role transition matrix | L | — | `src/test/` |
 | ☐ | **H.4** | **Section the packages.** Layer first, then section: `model/`, `repository/`, `service/`, `web/` each split into `common/`, `admission/`, `enrollment/`, `progress/` (and `activities/` for slice 8). Renames only, no logic. Templates stay where they are. Rewrite `onboarding.md` §2, whose "stay flat" rule this replaces | M | H.3 | `src/main/java/**`, `docs/notes/onboarding.md` |
 | ☐ | **H.5** | **The unblocked defects, each test-first:** TX.16, TX.12, TX.14, TX.17, TX.13, TX.15, then TX.1 → TX.2 → TX.3. One PR per task or small groups. TX.15 reads Art. 26(2)/29 first — if they don't settle it, it is an open question, not a guess | L | H.3 | see each TX row |
@@ -235,7 +236,7 @@ what still bites:
 > `docs/sources/seminars-conferences.md`, which has the docx and the three `.drawio` diagrams as
 > text. Open questions **#9–#13** in `open-regulatory-questions.md` are this slice's, and the new
 > glossary terms (`ActivityDefinition`, `ActivityEvent`, `ActivitySubmission`, `Commission`) are
-> the project glossary terms.
+> in the glossary in [`notes/conventions.md`](notes/conventions.md).
 >
 > **Two rules that shape every task below.** (1) The status machine copies **V2**: edges are rows,
 > and the guard reads the same `app.actor_*` settings as `ApplicationTransitionServiceImpl`. Do not

@@ -1,0 +1,236 @@
+# Conventions — the rules every change follows
+
+The domain vocabulary, the invariants that come from the regulations, and the handful of
+project decisions that are easy to get wrong. **Read this before your first change.** Where to
+put a file and how to name it is in [`onboarding.md`](onboarding.md); the commands are in
+[`../STEP-BY-STEP.md`](../STEP-BY-STEP.md); what is built and what is left is in
+[`../TASKS.md`](../TASKS.md).
+
+---
+
+## 1. The four rules broken most often
+
+1. **Never change an application's status with `save()`.** Always go through
+   `ApplicationTransitionService` — it supplies the actor the audit trail requires, and the
+   database rejects anything else anyway.
+2. **Never hardcode an actor role. Take it from `CurrentUser`.** The only exceptions are a
+   candidate acting on their own application (`CANDIDATE`) and the administrative override
+   (`SYSTEM_ADMIN`). See [§6](#6-deliberate-ambiguities--do-not-resolve-these-in-code) for why.
+3. **Never hardcode a user-facing string.** Add the key to **all three** of
+   `messages.properties`, `messages_en.properties`, `messages_mk.properties`.
+4. **Never hardcode a legal number.** GPA 8.00 / 7.50, ECTS 300 / 360 and every deadline are
+   configured per `Call` / per `StudyProgram`.
+
+```java
+// ✅ adapts for free when the professor settles who performs this step
+transitions.transition(id, ApplicationStatus.ELIGIBLE,
+                       currentUser.role().orElseThrow(), currentUser.requireUsername());
+
+// ❌ freezes a guess into code, in a place nobody will remember to grep
+transitions.transition(id, ApplicationStatus.ELIGIBLE, ActorRole.SP_COUNCIL, user);
+```
+
+---
+
+## 2. Glossary (MK → code term)
+
+Domain terms come from the Macedonian source documents. Use these — **do not invent new
+translations, and do not transliterate.** A term that is missing here is a question, not a
+licence to coin one (see open question #4, раководител).
+
+| Macedonian | Code term |
+|---|---|
+| конкурс | `Call` (admission call) |
+| кандидатура / пријава | `Application` |
+| кандидат | `Candidate` |
+| студиска програма | `StudyProgram` |
+| ментор | `Mentor` |
+| Совет на студиска програма | `StudyProgramCouncil` |
+| Стручен совет за докторски студии | `DoctoralStudiesBoard` |
+| координатор | `Coordinator` |
+| прелиминарна листа | `PreliminaryList` |
+| конечна листа | `FinalList` |
+| приговор | `Appeal` |
+| шифра / код | `applicationCode` (anonymization code) |
+| договор за студирање | `StudyContract` |
+| услов | `EligibilityCondition` (U1–U5) |
+| слободни места | `availableSlots` |
+| просек | `gpa` — **per prior study, never one combined average** (see [§3](#3-просек-is-not-one-number-art-21)) |
+| претходно завршено образование | `PriorEducation` |
+| рок | `deadline` |
+| докторски семинар / годишна конференција (Art. 42) | `ActivityKind.SEMINAR` / `ActivityKind.CONFERENCE` |
+| активност по Art. 42 (СЕМ-1, КОНФ-2, …) | `ActivityDefinition` |
+| одржување / термин на семинар или конференција | `ActivityEvent` |
+| пријава O9-ПДС / O11-ГК | `ActivitySubmission` — **not** `Application`, which is the кандидатура |
+| комисија (за семинар / за конференција) | `Commission`, `CommissionMember` |
+| рецензија / записник | `review` / `minutes` |
+
+---
+
+## 3. `просек` is not one number (Art. 21)
+
+Art. 21 aggregates its two thresholds **differently over the same prior studies**:
+
+- **ECTS — збирно.** *"најмалку 300 ЕКТС-кредити од првиот и вториот циклус студии
+  **збирно**"* → summed across cycles.
+- **Просек — посебно.** *"просечен успех … (прв и втор циклус студии **посебно**, односно на
+  интегрираните студии), од најмалку 8"* → **every cycle** must clear the bar on its own.
+
+So `gpa` lives on `PriorEducation`, one row per completed prior study, and U2 is
+`MIN(gpa) >= gpa_min`, not `AVG(...)`. A single `gpa` on `Application` **admits candidates the
+regulation excludes**: cycle I 7.90 + cycle II 9.10 averages 8.50 and passes a naive check,
+while Art. 21 takes 7.90 and rejects. `AcademicReviewServiceTest` holds exactly this case.
+
+---
+
+## 4. Invariants that must never be violated
+
+These come from the regulations, not from preference. Enforce them in the domain layer **and**,
+wherever a constraint can express them, in the database.
+
+1. **Anonymization.** Published preliminary and final lists show `applicationCode`, never the
+   candidate's name. The code↔identity mapping is visible only to the candidate and the study
+   programme council.
+2. **Mentor capacity.** No candidate is accepted beyond the free-slot capacity of accredited
+   mentors; admissions reconcile with mentor slots and the call's `availableSlots`.
+3. **Final list immutability.** Once published, the final list changes only through an
+   explicit, audited administrative procedure.
+4. **Deadlines are hard.** Submission, appeal and enrollment are rejected outside their
+   configured windows. Deadlines live on the `Call`, never in code.
+5. **Every rejection is structured.** `INELIGIBLE` carries a machine-readable reason code
+   (insufficient ECTS, insufficient GPA, no valid English proof, prior studies not appropriate,
+   incomplete documents, no mentor capacity, additional conditions unmet) — not free text alone.
+6. **Full audit trail.** Every status change records actor, timestamp and reason. Decisions on
+   appeals and eligibility are legal acts.
+7. **Configuration over code.** Conditions, criteria, required documents, slot counts and
+   deadlines are configured per `Call` / `StudyProgram`.
+
+### Eligibility conditions
+
+| | Condition | Computed? |
+|---|---|---|
+| **U1** | Appropriate prior education: 300 ECTS across cycles I+II; old-system postgraduate with 60 credits recognised; regulated professions ≥ 300; integrated studies 360 | Yes |
+| **U2** | GPA ≥ 8.00 per cycle; exceptionally ≥ 7.50 where the programme defines the exception | Yes |
+| **U3** | English at B2 or equivalent — Faculty of Philology certificate, international certificate, or a prior degree taught in English | Yes |
+| **U4** | Appropriateness of prior studies — a **human decision** by the council | No |
+| **U5** | Additional per-programme conditions (Art. 22) | Configurable |
+
+Each evaluates to `ELIGIBLE`, `ELIGIBLE_WITH_EXCEPTION` or `INELIGIBLE`. The rules live in
+`eligibility/` as pure Java — no Spring, no database — so they test in milliseconds.
+
+### Status machines
+
+```
+Application: DRAFT → SUBMITTED → UNDER_ADMINISTRATIVE_REVIEW → UNDER_ACADEMIC_REVIEW →
+             ELIGIBLE | INELIGIBLE → RANKED → PRELIMINARY_ACCEPTED | PRELIMINARY_REJECTED →
+             APPEAL_SUBMITTED → FINAL_ACCEPTED | FINAL_REJECTED → ENROLLED
+             (WITHDRAWN from most states)
+
+Call:        DRAFT → PUBLISHED → ACTIVE → CLOSED → ARCHIVED
+```
+
+The legal edges are **rows** in `allowed_transition`, keyed on actor role, and a database trigger
+refuses anything else. Which edges exist and why: [`transition-map.md`](transition-map.md).
+
+---
+
+## 5. Actors
+
+| `ActorRole` | Macedonian | Notes |
+|---|---|---|
+| `CANDIDATE` | Кандидат | Acts only on their own application |
+| `ADMIN_OFFICE` | Административна служба | Document completeness |
+| `COORDINATOR` | Координатор | Конкурс setup; **also** academic review — see §6 |
+| `MENTOR` | Ментор | Art. 31 consent; performs no status transition of its own |
+| `SP_COUNCIL` | Совет на студиската програма | The legal acts (Art. 23(1)) |
+| `DOCTORAL_BOARD` | Стручен совет за докторски студии | Authors every `FINAL_*` |
+| `SYSTEM_ADMIN` | Систем администратор | Unrestricted (V10); still fully audited |
+
+Authorization is enforced **per transition, in the database**. `SecurityConfig`'s URL rules are
+only a coarse outer gate — they cannot express "this role may make this transition from this
+state".
+
+---
+
+## 6. Deliberate ambiguities — do not resolve these in code
+
+**Read this before you "clean up" anything that looks redundant.** The source documents
+contradict each other in places. Where they do, both readings are encoded and the question is
+left open. That duplication is a decision; removing it is a regression.
+
+- **Who performs the academic review — координатор or совет?** The spec's validation section
+  says координатор, its use-case list says совет, its workflow says "Совет/комисија".
+  `V12__coordinator_academic_review.sql` grants the transitions to **both**. The same applies to
+  who creates a конкурс. It will be settled from real use, not by re-reading the document —
+  every transition records the role that made it:
+
+  ```sql
+  SELECT actor_role, to_status, count(*) FROM application_status_change GROUP BY 1, 2;
+  ```
+
+  Settling it then costs one migration deleting `allowed_transition` rows and one line in
+  `SecurityConfig` — **only while nobody hardcodes a role.**
+- **The unanswered regulatory questions** — one конкурс per year, which list is appealable,
+  what "верзионирање" means, раководител vs координатор, the досие after a reversed enrollment,
+  and more — are each in [`open-regulatory-questions.md`](open-regulatory-questions.md) with the
+  reading currently encoded and what breaks if it is wrong.
+- **The status machine runs on reversible defaults** (D1–D6 in
+  [`transition-map.md`](transition-map.md)). Because edges are rows, a correction is an
+  `INSERT`/`DELETE` in a later migration, never a logic rewrite. Keep it that way.
+
+**Hit a new ambiguity?** Do not invent a rule — these are legal acts. Add it to
+`open-regulatory-questions.md`, encode the cheapest reversible reading if something must exist
+to proceed, mark it as an assumption, and say so in the PR.
+
+---
+
+## 7. The source documents
+
+`docs/sources/regulations.pdf` (the Правилник) and `docs/sources/professor-spec.pdf` are the
+source of truth; when code and they disagree, the documents win. Never modify them.
+`kni_doktorski_elaborat.pdf` is the source of the course catalogue (V22/V23), and
+`seminars-conferences.md` is the text form of the Art. 42 material.
+
+- **Building a feature:** the spec is the requirement list.
+- **Enforcing a rule:** the Правилник is the authority, and a citation must point at an article
+  that actually says it. If a rule exists only in the spec, cite the spec.
+- **Read the article, not our notes about it.** Art. 20(5) says *"износот на школарината **и
+  другите давачки**"* — plural — and was once ticked as done against a single column.
+
+They are scanned two-column PDFs; read them as text:
+
+```sh
+pdftotext -layout docs/sources/regulations.pdf /tmp/reg.txt      # brew install poppler
+grep -n "Член 2[0-9]" /tmp/reg.txt
+```
+
+---
+
+## 8. Database and migrations
+
+**We own our database.** It is standalone; nothing here touches FINKI's shared
+`finki-services-db`, and `reference/` is a guide to entity shape and naming only — not to its
+schema, its migration numbering or its shared-database setup.
+
+- The schema is the primary deliverable: real foreign keys, CHECK and UNIQUE constraints, and
+  triggers for the invariants. A rule that *can* be a constraint *should* also be one.
+- The audit trail is columns with constraints — actor, timestamp, structured reason — never a
+  JSON snapshot.
+- Migrations are `V<n>__snake_case.sql`, plain sequential integers. The next number is one past
+  the highest in `src/main/resources/db/migration/`; **claim it in the group chat first.** There
+  is no V13, deliberately.
+- Every migration cites in its header the article it enforces (or the elaborate's table, for
+  the course catalogue).
+- **Never edit an applied migration.** Flyway checksums them and refuses to start.
+
+## 9. Tests
+
+JUnit 5 + Spring Boot Test, and Testcontainers for anything that needs PostgreSQL — never H2,
+because what we assert is PostgreSQL's constraint behaviour. Mandatory, not aspirational:
+
+1. **Every eligibility rule**, U1–U5, across all three outcomes.
+2. **Every state transition, including every rejection path** — wrong role, outside the window,
+   illegal from → to. Rejections are what get audited.
+3. **Every database constraint** gets a test proving the database rejects the violation.
+
+CI runs the full suite on every pull request.

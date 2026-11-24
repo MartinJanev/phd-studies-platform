@@ -9,6 +9,7 @@ It is deliberately *not* a description of the project. For those, read:
 |---|---|
 | What the project is | [`docs/notes/onboarding.md`](notes/onboarding.md) |
 | **What is built, and what is left** | [`TASKS.md`](TASKS.md) |
+| The rules every change follows, and the glossary | [`notes/conventions.md`](notes/conventions.md) |
 
 By the end of §6 you will have the app running with demo data and will have clicked
 through a complete candidate application. That takes about 30 minutes, most of it
@@ -154,7 +155,8 @@ saves you an afternoon later.
 1. Log in as `ana`.
 2. **Мои пријави** → create a draft application. Pick a study programme.
 3. Add a **prior education** row — one per completed cycle. Note that the просек (GPA) is
-   per cycle, not one combined number. That is Art. 21 and it matters.
+   per cycle, not one combined number. That is Art. 21 and it matters; see
+   [`notes/conventions.md`](notes/conventions.md) §3.
 4. **Propose a mentor.** Only mentors accredited for that конкурс appear.
 5. **Upload a document.** The checklist shows what this конкурс requires and what is still
    missing.
