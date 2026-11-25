@@ -187,8 +187,13 @@ class AcademicReviewServiceTest {
         assertThat(status(1L)).isEqualTo("INELIGIBLE");
 
         // Someone corrects the просек afterwards. The recorded decision must not silently
-        // rewrite itself — it is the legal act the council performed on the day.
-        jdbc.update("UPDATE prior_education SET gpa = 9.50 WHERE application_id = 1 AND kind = 'FIRST_CYCLE'");
+        // rewrite itself — it is the legal act the council performed on the day. Since V29
+        // (TX.12) the only way to make that correction is the explicit admin override.
+        jdbc.execute("""
+                DO $$ BEGIN
+                    PERFORM set_config('app.admin_override', 'true', true);
+                    UPDATE prior_education SET gpa = 9.50 WHERE application_id = 1 AND kind = 'FIRST_CYCLE';
+                END $$""");
 
         var c = service.caseFor(1L);
         var u2 = c.conditions().stream().filter(r -> r.condition() == ConditionCode.U2).findFirst().orElseThrow();
