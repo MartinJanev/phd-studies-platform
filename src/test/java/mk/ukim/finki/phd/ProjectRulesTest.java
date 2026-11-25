@@ -40,10 +40,10 @@ class ProjectRulesTest {
      * {@code setStatus} do so on something that is not an application's status, or create a row.
      */
     private static final Set<String> MAY_SET_STATUS = Set.of(
-            "service/impl/ApplicationTransitionServiceImpl.java",   // the funnel itself
-            "service/impl/CandidateApplicationServiceImpl.java",    // a new application is created as DRAFT
-            "service/impl/CallServiceImpl.java",                    // the конкурс lifecycle, guarded by V15
-            "service/impl/AnnualReportServiceImpl.java",            // V26's report lifecycle
+            "service/common/impl/ApplicationTransitionServiceImpl.java",   // the funnel itself
+            "service/admission/impl/CandidateApplicationServiceImpl.java",    // a new application is created as DRAFT
+            "service/common/impl/CallServiceImpl.java",                    // the конкурс lifecycle, guarded by V15
+            "service/progress/impl/AnnualReportServiceImpl.java",            // V26's report lifecycle
             "config/DevDataSeeder.java");                           // a fixture, inserted rather than transitioned
 
     /**
@@ -51,13 +51,13 @@ class ProjectRulesTest {
      * which may only shrink: slice 7 checks and stamps its roles by name (open question #14).
      */
     private static final Map<String, Integer> KNOWN_HARDCODED_ROLES = Map.of(
-            "service/impl/AnnualReportServiceImpl.java", 3);
+            "service/progress/impl/AnnualReportServiceImpl.java", 3);
 
     /** Rule 3 — hardcoded flash text. Known offenders, burned down by TX.1. */
     private static final Map<String, Integer> KNOWN_HARDCODED_FLASH = Map.of(
-            "web/candidate/CandidateApplicationController.java", 4,
-            "web/admin/AdminController.java", 3,
-            "web/mentor/MentorController.java", 1);
+            "web/admission/candidate/CandidateApplicationController.java", 4,
+            "web/common/admin/AdminController.java", 3,
+            "web/enrollment/mentor/MentorController.java", 1);
 
     @Test
     void only_the_funnel_and_the_listed_exceptions_call_setStatus() throws IOException {

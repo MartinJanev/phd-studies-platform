@@ -1,9 +1,9 @@
 package mk.ukim.finki.phd.config;
 
-import mk.ukim.finki.phd.model.AppUser;
-import mk.ukim.finki.phd.model.Candidate;
-import mk.ukim.finki.phd.repository.AppUserRepository;
-import mk.ukim.finki.phd.repository.CandidateRepository;
+import mk.ukim.finki.phd.model.common.AppUser;
+import mk.ukim.finki.phd.model.common.Candidate;
+import mk.ukim.finki.phd.repository.common.AppUserRepository;
+import mk.ukim.finki.phd.repository.common.CandidateRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;

@@ -54,39 +54,52 @@ a task list.**
 
 ## 2. Where code goes
 
-Layered packages, under `src/main/java/mk/ukim/finki/phd/`:
+**Layer first, then section**, under `src/main/java/mk/ukim/finki/phd/`. Each layer is split
+into the same sections, so a feature's files are found by the same path in every layer:
+
+| Section | What belongs there | Examples |
+|---|---|---|
+| `common` | What every section uses: the конкурс and its programmes, users, candidates, mentors, the application itself, and the transition funnel | `Call`, `Application`, `AppUser`, `CurrentUser`, `ApplicationTransitionService` |
+| `admission` | Slices 1–4: applying, administrative and academic review, ranking, lists, appeals, the конечна листа, mentor consent | `PriorEducation`, `Appeal`, `AdmissionList`, `EligibilityService` |
+| `enrollment` | Slices 5–6: the договор, the досие, the course catalogue and subject signing | `StudyContract`, `DoctoralStudent`, `Course`, `SubjectEnrolmentService` |
+| `progress` | Slice 7: annual progress reports | `DoctoralAnnualReport`, `AnnualReportService` |
+| `activities` | Slice 8 (Art. 42), when it lands — create it then, not before | `ActivitySubmission` |
 
 | Folder | Holds |
 |---|---|
-| `model/` | JPA entities — one per table, mirroring it exactly |
-| `model/enumerations/` | Every enum: `ApplicationStatus`, `ActorRole`, `SignatoryRole`, and the eligibility vocabulary (`ConditionOutcome`, `RejectionReason`, …) |
+| `model/<section>/` | JPA entities — one per table, mirroring it exactly |
+| `model/enumerations/` | Every enum, whatever section uses it: `ApplicationStatus`, `ActorRole`, `SignatoryRole`, the eligibility vocabulary (`ConditionOutcome`, `RejectionReason`, …) |
 | `model/exceptions/` | Every domain exception, incl. `TransitionNotAllowedException` |
-| `repository/` | Spring Data interfaces |
-| `service/` | Service **interfaces**, plus `CurrentUser` |
-| `service/impl/` | The implementations. `@Transactional` lives here |
-| `web/<area>/` | `@Controller`s, one folder per functional area |
+| `repository/<section>/` | Spring Data interfaces — in the section of the entity they serve |
+| `service/<section>/` | Service **interfaces** (and `CurrentUser`, in `common`) |
+| `service/<section>/impl/` | The implementations. `@Transactional` lives here |
+| `web/<section>/<area>/` | `@Controller`s, one folder per functional area — `web/admission/council/`, `web/enrollment/mentor/`, `web/common/call/`. `progress` has one area, so its controllers sit in `web/progress/` directly |
+| `web/common/` | The cross-cutting web pieces: `GlobalExceptionHandler`, `GlobalModelAttributes`, home, login, registration |
 | `web/dto/` | DTOs that cross the web boundary. **There is no `model/dtos`** — deliberately |
 | `config/` | Security, i18n, dev seed data |
 | `eligibility/` | The U1–U5 rules. **Pure Java — no Spring, no database.** Keep it that way |
 | `subjects/` | The elaborate's subject-selection rules. Pure Java, same as `eligibility/` |
 
+Tests mirror the main package, so `AppealFilingTest` sits in `service/admission/`.
+
 And under `src/main/resources/`:
 
 | Folder | Holds |
 |---|---|
-| `templates/<area>/` | Thymeleaf views, matching the `web/<area>/` folder name |
+| `templates/<area>/` | Thymeleaf views, named by **area** only (`templates/council/`) — no section level, because the area names are already unique |
 | `db/migration/` | Flyway migrations |
 | `messages*.properties` | i18n bundles — three of them |
 | `static/css/` | `app.css` |
 
 ### Own your folder
 
-`<area>` is the slice you're on — `review`, `council`, `appeals`, `board`, `enrollment`.
-Controllers go in `web/<area>/`, templates in `templates/<area>/`.
+`<area>` is the screen group you're on — `review`, `council`, `appeals`, `board`, `enrollment`.
+Controllers go in `web/<section>/<area>/`, templates in `templates/<area>/`.
 
-`model/`, `repository/` and `service/` stay flat. Too much is shared to split them — `Appeal`
-is used by two slices, `Application` by all five, so you'd end up with a `model/shared/`
-holding most of it anyway.
+**Which section?** The one whose slice the class serves. Something two sections need goes in
+`common` — but only once a second section actually needs it; don't pre-share. An entity
+referenced from another section is fine (`DoctoralStudent` points at an `Application`); a
+section importing another section's *service* is a sign the code is in the wrong place.
 
 **Four files everyone collides on.** Keep edits small, and say so in the group chat:
 
@@ -107,8 +120,8 @@ src/main/java/mk/ukim/finki/phd/config/SecurityConfig.java
 | **Branch** | `feature/<task-id>-short-name`, using the ID from `TASKS.md` | `feature/TX.4-status-timeline` |
 | **PR title** | Starts with the task ID | `TX.4 — status history timeline` |
 | **Entity** | Singular, matching the table in `@Table(name = ...)` | `AdmissionListEntry` → `admission_list_entry` |
-| **Service** | Interface `XService` in `service/`, impl `XServiceImpl` in `service/impl/` | `AppealService` / `AppealServiceImpl` |
-| **Controller** | `<Area>Controller` in `web/<area>/` | `web/council/CouncilController` |
+| **Service** | Interface `XService` in `service/<section>/`, impl `XServiceImpl` in `service/<section>/impl/` | `AppealService` / `AppealServiceImpl` |
+| **Controller** | `<Area>Controller` in `web/<section>/<area>/` | `web/admission/council/CouncilController` |
 | **Template** | `templates/<area>/<screen>.html`, lowercase, hyphenated | `templates/council/eligibility.html` |
 | **i18n key** | Dotted, prefixed by area. Add to **all three** bundles — `messages`, `messages_en`, `messages_mk` | `review.queue.heading` |
 | **Test** | `<ClassUnderTest>Test`, mirroring the main package | `AppealServiceTest` |

@@ -1,0 +1,250 @@
+package mk.ukim.finki.phd.web.common.call;
+
+import mk.ukim.finki.phd.repository.common.StudyProgramRepository;
+import mk.ukim.finki.phd.model.exceptions.CallNotDeletableException;
+import mk.ukim.finki.phd.service.common.CallService;
+import mk.ukim.finki.phd.service.admission.MentorService;
+import org.springframework.format.annotation.DateTimeFormat;
+import org.springframework.stereotype.Controller;
+import org.springframework.ui.Model;
+import org.springframework.web.bind.annotation.*;
+import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+
+import java.math.BigDecimal;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
+import java.util.List;
+
+/**
+ * Управување со конкурс — the coordinator's setup: creating a конкурс, stating its
+ * Art. 20(5) elements, adding programmes, configuring the required documents and the
+ * accredited-mentor list, and driving the lifecycle through to ARCHIVED.
+ *
+ * <p>Every rule this screen appears to enforce is really enforced one layer down: the
+ * lifecycle order, Art. 20(4)'s five months and Art. 20(3)'s "листа на ментори утврдена
+ * пред објавување" are all database rules (V1, V15). The controller's job is to give
+ * those refusals a readable message.
+ */
+@Controller
+@RequestMapping("/calls")
+public class CallController {
+
+    private final CallService calls;
+    private final MentorService mentors;
+    private final StudyProgramRepository studyPrograms;
+
+    public CallController(CallService calls, MentorService mentors, StudyProgramRepository studyPrograms) {
+        this.calls = calls;
+        this.mentors = mentors;
+        this.studyPrograms = studyPrograms;
+    }
+
+    @GetMapping
+    public String list(Model model) {
+        model.addAttribute("calls", calls.allCalls());
+        return "call/list";
+    }
+
+    @GetMapping("/{id}")
+    public String detail(@PathVariable Long id, Model model) {
+        var call = calls.call(id);
+        model.addAttribute("call", call);
+        model.addAttribute("programmes", calls.programmesOf(id));
+        model.addAttribute("allStudyPrograms", studyPrograms.findAll());
+        model.addAttribute("nextStatus", calls.nextStatus(call.getStatus()));
+        model.addAttribute("editable", "DRAFT".equals(call.getStatus()));
+        return "call/detail";
+    }
+
+    @PostMapping
+    public String create(@RequestParam String academicYear,
+                         @RequestParam String name,
+                         @RequestParam(required = false) String nameEn,
+                         @RequestParam String organizerUnit,
+                         @RequestParam @DateTimeFormat(pattern = "dd.MM.yyyy") LocalDate teachingStartsOn,
+                         @RequestParam @DateTimeFormat(pattern = "dd.MM.yyyy") LocalDate submissionDeadline,
+                         @RequestParam @DateTimeFormat(pattern = "dd.MM.yyyy") LocalDate preliminaryListDate,
+                         @RequestParam @DateTimeFormat(pattern = "dd.MM.yyyy") LocalDate appealDeadline,
+                         @RequestParam @DateTimeFormat(pattern = "dd.MM.yyyy") LocalDate finalListDate,
+                         @RequestParam @DateTimeFormat(pattern = "dd.MM.yyyy") LocalDate enrollmentDeadline,
+                         RedirectAttributes redirect) {
+        try {
+            var created = calls.createCall(academicYear, name, nameEn, organizerUnit, teachingStartsOn,
+                    endOfDay(submissionDeadline), endOfDay(preliminaryListDate), endOfDay(appealDeadline),
+                    endOfDay(finalListDate), endOfDay(enrollmentDeadline));
+            return "redirect:/calls/" + created.getId();
+        } catch (RuntimeException e) {
+            // Deadline order, the academic-year format and one-per-year are DB rules. The
+            // ordering one is reachable by hand — the picker greys those dates out, but a
+            // typed date or a client without JavaScript still gets here — so it earns a real
+            // message rather than the raw constraint text.
+            if (rootMessage(e).contains("call_deadline_order_ck")) {
+                redirect.addFlashAttribute("errorKey", "calls.error.deadlineOrder");
+            } else {
+                redirect.addFlashAttribute("error", rootMessage(e));
+            }
+            return "redirect:/calls";
+        }
+    }
+
+    @PostMapping("/{id}/delete")
+    public String delete(@PathVariable Long id, RedirectAttributes redirect) {
+        try {
+            calls.deleteDraft(id);
+            redirect.addFlashAttribute("noticeKey", "calls.deleted");
+        } catch (CallNotDeletableException e) {
+            redirect.addFlashAttribute("errorKey",
+                    e.isPublished() ? "calls.error.deletePublished" : "calls.error.deleteHasApplications");
+        }
+        return "redirect:/calls";
+    }
+
+    /** Art. 20(5): организатор/единица, критериуми за селекција, други елементи. */
+    @PostMapping("/{id}/details")
+    public String updateDetails(@PathVariable Long id,
+                                @RequestParam String organizerUnit,
+                                @RequestParam(required = false) String selectionCriteria,
+                                @RequestParam(required = false) String otherElements,
+                                RedirectAttributes redirect) {
+        try {
+            calls.updateArt20Fields(id, organizerUnit, selectionCriteria, otherElements);
+            redirect.addFlashAttribute("noticeKey", "calls.detailsSaved");
+        } catch (RuntimeException e) {
+            redirect.addFlashAttribute("error", rootMessage(e));
+        }
+        return "redirect:/calls/" + id;
+    }
+
+    @PostMapping("/{id}/programmes")
+    public String addProgramme(@PathVariable Long id,
+                               @RequestParam Long studyProgramId,
+                               @RequestParam int availableSlots,
+                               @RequestParam BigDecimal tuitionAmount,
+                               @RequestParam BigDecimal ectsMin,
+                               @RequestParam BigDecimal ectsMinIntegrated,
+                               @RequestParam BigDecimal gpaMin,
+                               @RequestParam(required = false) BigDecimal gpaMinException,
+                               @RequestParam(defaultValue = "B2") String englishLevelMin,
+                               @RequestParam(required = false) Short studyDurationYears,
+                               RedirectAttributes redirect) {
+        try {
+            calls.addProgramme(id, studyProgramId, new CallService.ProgrammeConfig(
+                    availableSlots, tuitionAmount, ectsMin, ectsMinIntegrated, gpaMin, gpaMinException,
+                    englishLevelMin, studyDurationYears, null, null, null));
+            redirect.addFlashAttribute("noticeKey", "calls.programmeAdded");
+        } catch (RuntimeException e) {
+            redirect.addFlashAttribute("error", rootMessage(e));
+        }
+        return "redirect:/calls/" + id;
+    }
+
+    /** One step along DRAFT → PUBLISHED → ACTIVE → CLOSED → ARCHIVED (V15 judges it). */
+    @PostMapping("/{id}/advance")
+    public String advance(@PathVariable Long id, @RequestParam String toStatus,
+                          RedirectAttributes redirect) {
+        try {
+            calls.advance(id, toStatus);
+            redirect.addFlashAttribute("noticeKey", "calls.advanced." + toStatus);
+        } catch (RuntimeException e) {
+            // Art. 20(3)/20(4) refusals arrive from the database already in Macedonian,
+            // citing the article — more useful to the coordinator than a generic key.
+            redirect.addFlashAttribute("error", rootMessage(e));
+        }
+        return "redirect:/calls/" + id;
+    }
+
+    // ---------------------------------------------------------------------
+    // One programme within the конкурс: its Art. 20(5) prose, its documents,
+    // and its accredited mentors.
+    // ---------------------------------------------------------------------
+
+    @GetMapping("/{id}/programmes/{cspId}")
+    public String programme(@PathVariable Long id, @PathVariable Long cspId, Model model) {
+        var csp = calls.callStudyProgram(cspId);
+        model.addAttribute("call", csp.getCall());
+        model.addAttribute("programme", csp);
+        model.addAttribute("documents", calls.documentConfiguration(cspId));
+        model.addAttribute("requirements", CallService.DocumentRequirement.values());
+        model.addAttribute("editable", "DRAFT".equals(csp.getCall().getStatus()));
+        return "call/programme";
+    }
+
+    /** Art. 25: which documents this конкурс/programme asks for, and which are mandatory. */
+    @PostMapping("/{id}/programmes/{cspId}/documents")
+    public String configureDocuments(@PathVariable Long id, @PathVariable Long cspId,
+                                     @RequestParam("code") List<String> codes,
+                                     @RequestParam("requirement") List<String> requirements,
+                                     RedirectAttributes redirect) {
+        try {
+            calls.configureRequiredDocuments(cspId, codes, requirements);
+            redirect.addFlashAttribute("noticeKey", "calls.documentsSaved");
+        } catch (RuntimeException e) {
+            redirect.addFlashAttribute("error", rootMessage(e));
+        }
+        return "redirect:/calls/" + id + "/programmes/" + cspId;
+    }
+
+    /** Art. 20(5) per-programme prose: другите давачки, услови, дополнителни услови. */
+    @PostMapping("/{id}/programmes/{cspId}/text")
+    public String updateProgrammeText(@PathVariable Long id, @PathVariable Long cspId,
+                                      @RequestParam(required = false) String otherFees,
+                                      @RequestParam(required = false) String admissionConditions,
+                                      @RequestParam(required = false) String additionalConditions,
+                                      RedirectAttributes redirect) {
+        try {
+            calls.updateProgrammeText(cspId, otherFees, admissionConditions, additionalConditions);
+            redirect.addFlashAttribute("noticeKey", "calls.detailsSaved");
+        } catch (RuntimeException e) {
+            redirect.addFlashAttribute("error", rootMessage(e));
+        }
+        return "redirect:/calls/" + id + "/programmes/" + cspId;
+    }
+
+    @GetMapping("/{id}/programmes/{cspId}/mentors")
+    public String mentors(@PathVariable Long id, @PathVariable Long cspId, Model model) {
+        var csp = calls.callStudyProgram(cspId);
+        model.addAttribute("call", csp.getCall());
+        model.addAttribute("programme", csp);
+        model.addAttribute("accredited", mentors.accreditedFor(cspId));
+        model.addAttribute("available", mentors.availableToAccredit(cspId));
+        return "call/mentors";
+    }
+
+    /** "број на места по ментор" — accredit, or change an existing slot count. */
+    @PostMapping("/{id}/programmes/{cspId}/mentors")
+    public String accredit(@PathVariable Long id, @PathVariable Long cspId,
+                           @RequestParam Long mentorId, @RequestParam int slots,
+                           RedirectAttributes redirect) {
+        try {
+            mentors.accredit(cspId, mentorId, slots);
+            redirect.addFlashAttribute("noticeKey", "calls.mentorSaved");
+        } catch (RuntimeException e) {
+            redirect.addFlashAttribute("error", rootMessage(e));
+        }
+        return "redirect:/calls/" + id + "/programmes/" + cspId + "/mentors";
+    }
+
+    @PostMapping("/{id}/programmes/{cspId}/mentors/{mentorId}/withdraw")
+    public String withdraw(@PathVariable Long id, @PathVariable Long cspId, @PathVariable Long mentorId,
+                           RedirectAttributes redirect) {
+        try {
+            mentors.withdrawAccreditation(cspId, mentorId);
+            redirect.addFlashAttribute("noticeKey", "calls.mentorWithdrawn");
+        } catch (RuntimeException e) {
+            redirect.addFlashAttribute("error", rootMessage(e));
+        }
+        return "redirect:/calls/" + id + "/programmes/" + cspId + "/mentors";
+    }
+
+    /** Deadlines are entered as dates; store them as end of that day, local time. */
+    private static java.time.Instant endOfDay(LocalDate d) {
+        return LocalDateTime.of(d, java.time.LocalTime.of(23, 59)).atZone(ZoneId.systemDefault()).toInstant();
+    }
+
+    private static String rootMessage(Throwable t) {
+        Throwable root = t;
+        while (root.getCause() != null && root.getCause() != root) root = root.getCause();
+        return root.getMessage() == null ? t.toString() : root.getMessage().strip();
+    }
+}

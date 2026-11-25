@@ -167,8 +167,8 @@ saves you an afternoon later.
 Then read the code you just used, in this order — about 20 minutes:
 
 ```
-src/main/java/mk/ukim/finki/phd/web/candidate/CandidateApplicationController.java
-src/main/java/mk/ukim/finki/phd/service/impl/CandidateApplicationServiceImpl.java
+src/main/java/mk/ukim/finki/phd/web/admission/candidate/CandidateApplicationController.java
+src/main/java/mk/ukim/finki/phd/service/admission/impl/CandidateApplicationServiceImpl.java
 src/main/resources/templates/candidate/application-detail.html
 ```
 
@@ -211,11 +211,11 @@ you start the next.
 
 | # | What | Where | Copy from |
 |---|---|---|---|
-| 1 | Entity | `model/Thing.java` | `model/ApplicationDocument.java` |
-| 2 | Repository | `repository/ThingRepository.java` | `repository/ApplicationDocumentRepository.java` |
-| 3 | Service interface | `service/ThingService.java` | `service/CandidateApplicationService.java` |
-| 4 | Implementation | `service/impl/ThingServiceImpl.java` | `service/impl/CandidateApplicationServiceImpl.java` |
-| 5 | Controller | `web/<area>/ThingController.java` | `web/candidate/CandidateApplicationController.java` |
+| 1 | Entity | `model/<section>/Thing.java` | `model/admission/ApplicationDocument.java` |
+| 2 | Repository | `repository/<section>/ThingRepository.java` | `repository/admission/ApplicationDocumentRepository.java` |
+| 3 | Service interface | `service/<section>/ThingService.java` | `service/admission/CandidateApplicationService.java` |
+| 4 | Implementation | `service/<section>/impl/ThingServiceImpl.java` | `service/admission/impl/CandidateApplicationServiceImpl.java` |
+| 5 | Controller | `web/<section>/<area>/ThingController.java` | `web/admission/candidate/CandidateApplicationController.java` |
 | 6 | Template | `templates/<area>/screen.html` | `templates/candidate/application-detail.html` |
 
 **Copy the shape from the file in the last column — don't retype it from memory.** The
@@ -249,7 +249,7 @@ public interface ApplicationDocumentRepository extends JpaRepository<Application
 }
 ```
 
-**3–4. Service** — interface in `service/`, implementation in `service/impl/`.
+**3–4. Service** — interface in `service/<section>/`, implementation in `service/<section>/impl/`.
 
 ```java
 @Service
@@ -381,8 +381,8 @@ docker exec -it phd-db psql -U phd -d phd
 Two kinds, and you need both:
 
 ```sh
-# the screen — fast, no database. Copy: src/test/java/.../web/StudyProgramControllerTest.java
-# the rules  — real Postgres.    Copy: src/test/java/.../service/CandidateApplicationServiceTest.java
+# the screen — fast, no database. Copy: src/test/java/.../web/common/StudyProgramControllerTest.java
+# the rules  — real Postgres.    Copy: src/test/java/.../service/admission/CandidateApplicationServiceTest.java
 ./mvnw test
 ```
 

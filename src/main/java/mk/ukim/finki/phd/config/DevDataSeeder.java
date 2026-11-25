@@ -1,21 +1,21 @@
 package mk.ukim.finki.phd.config;
 
-import mk.ukim.finki.phd.model.AppUser;
-import mk.ukim.finki.phd.model.Application;
-import mk.ukim.finki.phd.model.Call;
-import mk.ukim.finki.phd.model.CallStudyProgram;
-import mk.ukim.finki.phd.model.CallStudyProgramRequiredDocument;
-import mk.ukim.finki.phd.model.Candidate;
-import mk.ukim.finki.phd.model.Mentor;
-import mk.ukim.finki.phd.model.Professor;
-import mk.ukim.finki.phd.model.StudyProgram;
-import mk.ukim.finki.phd.repository.AppUserRepository;
-import mk.ukim.finki.phd.repository.ApplicationRepository;
-import mk.ukim.finki.phd.repository.CallRepository;
-import mk.ukim.finki.phd.repository.CallStudyProgramRepository;
-import mk.ukim.finki.phd.repository.CandidateRepository;
-import mk.ukim.finki.phd.repository.MentorRepository;
-import mk.ukim.finki.phd.repository.StudyProgramRepository;
+import mk.ukim.finki.phd.model.common.AppUser;
+import mk.ukim.finki.phd.model.common.Application;
+import mk.ukim.finki.phd.model.common.Call;
+import mk.ukim.finki.phd.model.common.CallStudyProgram;
+import mk.ukim.finki.phd.model.common.CallStudyProgramRequiredDocument;
+import mk.ukim.finki.phd.model.common.Candidate;
+import mk.ukim.finki.phd.model.common.Mentor;
+import mk.ukim.finki.phd.model.common.Professor;
+import mk.ukim.finki.phd.model.common.StudyProgram;
+import mk.ukim.finki.phd.repository.common.AppUserRepository;
+import mk.ukim.finki.phd.repository.common.ApplicationRepository;
+import mk.ukim.finki.phd.repository.common.CallRepository;
+import mk.ukim.finki.phd.repository.common.CallStudyProgramRepository;
+import mk.ukim.finki.phd.repository.common.CandidateRepository;
+import mk.ukim.finki.phd.repository.common.MentorRepository;
+import mk.ukim.finki.phd.repository.common.StudyProgramRepository;
 import org.springframework.boot.CommandLineRunner;
 import org.springframework.context.annotation.Profile;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -50,18 +50,18 @@ public class DevDataSeeder implements CommandLineRunner {
     private final CandidateRepository candidates;
     private final AppUserRepository users;
     private final MentorRepository mentors;
-    private final mk.ukim.finki.phd.repository.CallStudyProgramMentorRepository accreditedMentors;
-    private final mk.ukim.finki.phd.repository.CallStudyProgramRequiredDocumentRepository requiredDocuments;
-    private final mk.ukim.finki.phd.repository.ProfessorRepository professors;
+    private final mk.ukim.finki.phd.repository.common.CallStudyProgramMentorRepository accreditedMentors;
+    private final mk.ukim.finki.phd.repository.common.CallStudyProgramRequiredDocumentRepository requiredDocuments;
+    private final mk.ukim.finki.phd.repository.common.ProfessorRepository professors;
     private final ApplicationRepository applications;
     private final PasswordEncoder encoder;
 
     public DevDataSeeder(StudyProgramRepository studyPrograms, CallRepository calls,
                          CallStudyProgramRepository callStudyPrograms, CandidateRepository candidates,
                          AppUserRepository users, MentorRepository mentors, PasswordEncoder encoder,
-                         mk.ukim.finki.phd.repository.CallStudyProgramRequiredDocumentRepository requiredDocuments,
-                         mk.ukim.finki.phd.repository.CallStudyProgramMentorRepository accreditedMentors,
-                         mk.ukim.finki.phd.repository.ProfessorRepository professors,
+                         mk.ukim.finki.phd.repository.common.CallStudyProgramRequiredDocumentRepository requiredDocuments,
+                         mk.ukim.finki.phd.repository.common.CallStudyProgramMentorRepository accreditedMentors,
+                         mk.ukim.finki.phd.repository.common.ProfessorRepository professors,
                          ApplicationRepository applications) {
         this.professors = professors;
         this.applications = applications;
@@ -257,8 +257,8 @@ public class DevDataSeeder implements CommandLineRunner {
     }
 
     private void accredit(CallStudyProgram csp, Mentor mentor, int slots) {
-        mk.ukim.finki.phd.model.CallStudyProgramMentor cspm =
-                new mk.ukim.finki.phd.model.CallStudyProgramMentor();
+        mk.ukim.finki.phd.model.common.CallStudyProgramMentor cspm =
+                new mk.ukim.finki.phd.model.common.CallStudyProgramMentor();
         cspm.setCallStudyProgramId(csp.getId());
         cspm.setMentorId(mentor.getId());
         cspm.setSlots(slots);

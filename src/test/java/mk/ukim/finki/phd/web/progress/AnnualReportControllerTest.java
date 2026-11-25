@@ -1,8 +1,8 @@
 package mk.ukim.finki.phd.web.progress;
 
 import mk.ukim.finki.phd.config.SecurityConfig;
-import mk.ukim.finki.phd.service.AnnualReportService;
-import mk.ukim.finki.phd.service.CurrentUser;
+import mk.ukim.finki.phd.service.progress.AnnualReportService;
+import mk.ukim.finki.phd.service.common.CurrentUser;
 import org.junit.jupiter.api.Test;
 import org.mockito.InOrder;
 import org.springframework.beans.factory.annotation.Autowired;
