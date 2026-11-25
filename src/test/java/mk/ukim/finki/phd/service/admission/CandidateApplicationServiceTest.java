@@ -55,6 +55,7 @@ class CandidateApplicationServiceTest {
     @Autowired ApplicationRepository applications;
     @Autowired PasswordEncoder encoder;
     @Autowired JdbcTemplate jdbc;
+    @Autowired mk.ukim.finki.phd.web.common.ErrorKeys errorKeys;
 
     private Long cspId;
 
@@ -173,6 +174,24 @@ class CandidateApplicationServiceTest {
         assertThatThrownBy(() -> applications.save(mine))
                 .isInstanceOf(org.springframework.dao.OptimisticLockingFailureException.class);
         assertThat(applications.findById(id).orElseThrow().getResearchInterest()).isEqualTo("their edit");
+    }
+
+    /**
+     * TX.2: the allowed formats are a foreign key (appdoc_format_fk, V5). A refused upload
+     * used to show the candidate the raw PostgreSQL text; it now resolves to a message of its
+     * own, whatever the layers of Spring and Hibernate wrapped around it.
+     */
+    @Test
+    void a_disallowed_document_format_is_answered_with_its_own_message() {
+        Long id = service.createDraft("ana", cspId, null).getId();
+        var text = new org.springframework.mock.web.MockMultipartFile(
+                "file", "cv.txt", "text/plain", "not a pdf".getBytes());
+
+        Throwable refused = org.assertj.core.api.Assertions.catchThrowable(
+                () -> service.uploadDocument(id, "ana", "DIPLOMA", text));
+
+        assertThat(refused).isNotNull();
+        assertThat(errorKeys.of(refused, "candidate.error.upload")).isEqualTo("constraint.appdoc_format_fk");
     }
 
     @Test

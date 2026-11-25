@@ -123,9 +123,9 @@ what still bites:
 
 | ☐ | # | Task | Size | Blocked by | Files |
 |---|---|---|---|---|---|
-| ☐ | **TX.1** | **Take the remaining flash messages through i18n.** 8 hardcoded Macedonian `notice` strings survive in 3 controllers — `CandidateApplicationController` (4), `AdminController` (3), `MentorController` (1); `grep -n 'addFlashAttribute("notice", "' -r src/main/java` finds them. `RegistrationController` already does this correctly with `errorKey` — **copy its pattern** | M | — | `web/**`, `messages*.properties` ⚠️ shared |
-| ☐ | **TX.2** | **Friendly "disallowed document format" message.** The FK rejects it, but the user sees a raw database error | S | — | `web/admission/candidate/` |
-| ☐ | **TX.3** | **Stop surfacing raw `e.getMessage()` to users** — several controllers pass exception text straight to the view. Related to TX.1 and TX.2 | M | TX.1 | `web/**` |
+| ✅ | **TX.1** | **Take the remaining flash messages through i18n.** 8 hardcoded Macedonian `notice` strings survive in 3 controllers — `CandidateApplicationController` (4), `AdminController` (3), `MentorController` (1); `grep -n 'addFlashAttribute("notice", "' -r src/main/java` finds them. `RegistrationController` already does this correctly with `errorKey` — **copy its pattern** | M | — | `web/**`, `messages*.properties` ⚠️ shared |
+| ✅ | **TX.2** | **Friendly "disallowed document format" message.** The FK rejects it, but the user sees a raw database error | S | — | `web/admission/candidate/` |
+| ✅ | **TX.3** | **Stop surfacing raw `e.getMessage()` to users** — several controllers pass exception text straight to the view. Related to TX.1 and TX.2 | M | TX.1 | `web/**` |
 | ☐ | **TX.4** | **Status history timeline** on the candidate's application detail. `application_status_change` already holds every step with actor and timestamp; nothing displays it | S | — | `web/admission/candidate/`, `templates/candidate/` |
 | ☐ | **TX.5** | **`@WebMvcTest` coverage for the new screens.** The конкурс, review, council, appeal, mentor and enrollment screens have tests; `CandidateApplicationController`, `BoardController`, `AdminController` and `OpenCallController` have none | M | — | `src/test/java/.../web/` |
 | ☐ | **TX.6** | **Let `SYSTEM_ADMIN` edit a конкурс, and let a `DRAFT` конкурс's рокови be edited.** The admin tools edit applications but not конкурси; and a конкурс's five deadlines cannot be changed after creation even while it is still `DRAFT` and nobody has applied | M | — | `web/common/call/`, `web/common/admin/`, `templates/call/` |
@@ -140,7 +140,7 @@ what still bites:
 | ✅ | **TX.16** | **`application_code` is `VARCHAR(16)`** while the generated code is `<programme>-YYYY-XXXXXX`: a programme code of 5+ characters makes every submission fail as "transition rejected" | S | — | `db/migration/` |
 | ✅ | **TX.17** | **Deleting an annual report with conferences fails** (latent — nothing deletes reports yet). V26's `guard_conference_report_editable` reads the parent's status during the cascade, finds no row, and raises | S | — | `db/migration/` |
 | ☐ | **TX.7** | **Make the mentor's consent screen readable.** One flat row per candidate with a stage dropdown, and a second table of recorded consents that does not say *whose* they are | M | — | `web/enrollment/mentor/`, `templates/mentor/` |
-| ☐ | **TX.18** | **Art. 20(4)'s five months is hardcoded.** `call_publication_lead_ck` (V1) writes `INTERVAL '5 months'` into the CHECK, while every other legal number (ECTS, GPA, English level) is configured. Either move it to configuration like the rest, or record in `notes/conventions.md` §4 why a universal Правилник number is the exception | S | — | `db/migration/`, `docs/notes/` |
+| ☐ | **TX.18** | **Art. 20(4)'s five months is hardcoded.** `call_published_5_months_ck` (V1) writes `INTERVAL '5 months'` into the CHECK, while every other legal number (ECTS, GPA, English level) is configured. Either move it to configuration like the rest, or record in `notes/conventions.md` §4 why a universal Правилник number is the exception | S | — | `db/migration/`, `docs/notes/` |
 | ☐ | **TX.19** | **The конкурс has no English version.** Art. 20(1): *„Конкурсот треба да биде објавен и на англиски јазик“*. `call` has `name_en`, but `admission_conditions`, `selection_criteria`, `other_elements` and the programme texts are one language only, and `/open-calls` shows them as entered | M | — | `db/migration/`, `web/common/call/`, `templates/call/` |
 | ☐ | **TX.20** | **No рок for deciding a приговор.** Art. 30 puts the deadline *„за одлучување по приговори“* in the конкурс; `call` has the filing рок (`appeal_deadline`) but none for the совет's ruling. `final_list_date` bounds it only implicitly. Decide whether a sixth deadline is needed, or whether `final_list_date` is that deadline and say so | S | — | `db/migration/` |
 | ☐ | **TX.21** | **The mentor's yearly report (Art. 45) is not modelled**, and V26's report is authored and approved by different actors than any article names. **Read `open-regulatory-questions.md` #14 first** | M | #14 | `db/migration/`, `service/`, `web/progress/` |
@@ -161,7 +161,7 @@ what still bites:
     конкурс, candidates rely on them, and V16/V17 enforce two of them. Gate the edit on
     `status = 'DRAFT'`, in the database as well as the screen.
   - `call_deadline_order_ck` (V1) still applies to any edit — the five must stay in order —
-    and so does Art. 20(4) via `call_publication_lead_ck`. Expect the DB to refuse an
+    and so does Art. 20(4) via `call_published_5_months_ck`. Expect the DB to refuse an
     out-of-order set; surface that as a message rather than a raw error (see **TX.3**).
   - Open question this brushes against: **#3 in `open-regulatory-questions.md`** — what
     "верзионирање на конкурсот" means. Editing a *published* конкурс is exactly the case that

@@ -5,7 +5,8 @@
 <nav th:replace="~{fragments :: nav}"></nav>
 <main class="container">
 
-    <p class="error"  th:if="${error}"     th:text="${error}">error</p>
+    <p class="error"  th:if="${errorKey}" th:text="#{${errorKey}}"></p>
+    <p class="notice" th:if="${noticeKey}" th:text="#{${noticeKey}}"></p>
     <p class="notice" th:if="${submitted}" th:text="#{my.application.submittedOk}">Submitted.</p>
 
     <p class="error" th:if="${missingDocuments}">

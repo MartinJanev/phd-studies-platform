@@ -1,5 +1,6 @@
 package mk.ukim.finki.phd.web.common.call;
 
+import mk.ukim.finki.phd.web.common.ErrorKeys;
 import mk.ukim.finki.phd.repository.common.StudyProgramRepository;
 import mk.ukim.finki.phd.model.exceptions.CallNotDeletableException;
 import mk.ukim.finki.phd.service.common.CallService;
@@ -33,11 +34,13 @@ public class CallController {
     private final CallService calls;
     private final MentorService mentors;
     private final StudyProgramRepository studyPrograms;
+    private final ErrorKeys errorKeys;
 
-    public CallController(CallService calls, MentorService mentors, StudyProgramRepository studyPrograms) {
+    public CallController(CallService calls, MentorService mentors, StudyProgramRepository studyPrograms, ErrorKeys errorKeys) {
         this.calls = calls;
         this.mentors = mentors;
         this.studyPrograms = studyPrograms;
+        this.errorKeys = errorKeys;
     }
 
     @GetMapping
@@ -78,12 +81,8 @@ public class CallController {
             // Deadline order, the academic-year format and one-per-year are DB rules. The
             // ordering one is reachable by hand — the picker greys those dates out, but a
             // typed date or a client without JavaScript still gets here — so it earns a real
-            // message rather than the raw constraint text.
-            if (rootMessage(e).contains("call_deadline_order_ck")) {
-                redirect.addFlashAttribute("errorKey", "calls.error.deadlineOrder");
-            } else {
-                redirect.addFlashAttribute("error", rootMessage(e));
-            }
+            // message (constraint.call_deadline_order_ck) rather than the raw constraint text.
+            redirect.addFlashAttribute("errorKey", errorKeys.of(e, "calls.error.create"));
             return "redirect:/calls";
         }
     }
@@ -111,7 +110,7 @@ public class CallController {
             calls.updateArt20Fields(id, organizerUnit, selectionCriteria, otherElements);
             redirect.addFlashAttribute("noticeKey", "calls.detailsSaved");
         } catch (RuntimeException e) {
-            redirect.addFlashAttribute("error", rootMessage(e));
+            redirect.addFlashAttribute("errorKey", errorKeys.of(e, "calls.error.details"));
         }
         return "redirect:/calls/" + id;
     }
@@ -134,7 +133,7 @@ public class CallController {
                     englishLevelMin, studyDurationYears, null, null, null));
             redirect.addFlashAttribute("noticeKey", "calls.programmeAdded");
         } catch (RuntimeException e) {
-            redirect.addFlashAttribute("error", rootMessage(e));
+            redirect.addFlashAttribute("errorKey", errorKeys.of(e, "calls.error.programme"));
         }
         return "redirect:/calls/" + id;
     }
@@ -149,7 +148,7 @@ public class CallController {
         } catch (RuntimeException e) {
             // Art. 20(3)/20(4) refusals arrive from the database already in Macedonian,
             // citing the article — more useful to the coordinator than a generic key.
-            redirect.addFlashAttribute("error", rootMessage(e));
+            redirect.addFlashAttribute("errorKey", errorKeys.of(e, "calls.error.advance"));
         }
         return "redirect:/calls/" + id;
     }
@@ -180,7 +179,7 @@ public class CallController {
             calls.configureRequiredDocuments(cspId, codes, requirements);
             redirect.addFlashAttribute("noticeKey", "calls.documentsSaved");
         } catch (RuntimeException e) {
-            redirect.addFlashAttribute("error", rootMessage(e));
+            redirect.addFlashAttribute("errorKey", errorKeys.of(e, "calls.error.documents"));
         }
         return "redirect:/calls/" + id + "/programmes/" + cspId;
     }
@@ -196,7 +195,7 @@ public class CallController {
             calls.updateProgrammeText(cspId, otherFees, admissionConditions, additionalConditions);
             redirect.addFlashAttribute("noticeKey", "calls.detailsSaved");
         } catch (RuntimeException e) {
-            redirect.addFlashAttribute("error", rootMessage(e));
+            redirect.addFlashAttribute("errorKey", errorKeys.of(e, "calls.error.text"));
         }
         return "redirect:/calls/" + id + "/programmes/" + cspId;
     }
@@ -220,7 +219,7 @@ public class CallController {
             mentors.accredit(cspId, mentorId, slots);
             redirect.addFlashAttribute("noticeKey", "calls.mentorSaved");
         } catch (RuntimeException e) {
-            redirect.addFlashAttribute("error", rootMessage(e));
+            redirect.addFlashAttribute("errorKey", errorKeys.of(e, "calls.error.accredit"));
         }
         return "redirect:/calls/" + id + "/programmes/" + cspId + "/mentors";
     }
@@ -232,7 +231,7 @@ public class CallController {
             mentors.withdrawAccreditation(cspId, mentorId);
             redirect.addFlashAttribute("noticeKey", "calls.mentorWithdrawn");
         } catch (RuntimeException e) {
-            redirect.addFlashAttribute("error", rootMessage(e));
+            redirect.addFlashAttribute("errorKey", errorKeys.of(e, "calls.error.withdraw"));
         }
         return "redirect:/calls/" + id + "/programmes/" + cspId + "/mentors";
     }
@@ -242,9 +241,4 @@ public class CallController {
         return LocalDateTime.of(d, java.time.LocalTime.of(23, 59)).atZone(ZoneId.systemDefault()).toInstant();
     }
 
-    private static String rootMessage(Throwable t) {
-        Throwable root = t;
-        while (root.getCause() != null && root.getCause() != root) root = root.getCause();
-        return root.getMessage() == null ? t.toString() : root.getMessage().strip();
-    }
 }

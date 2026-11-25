@@ -35,7 +35,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * page lets the service's exceptions through.
  */
 @WebMvcTest(CallController.class)
-@Import(SecurityConfig.class)
+@Import({SecurityConfig.class, ErrorKeys.class})
 @WithMockUser(username = "koordinator", roles = "COORDINATOR")
 class GlobalExceptionHandlerTest {
 

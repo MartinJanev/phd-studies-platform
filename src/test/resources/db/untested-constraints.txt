@@ -44,7 +44,6 @@ app_user_mentor_uq
 app_user_role_fk
 app_user_touch_tg
 appdoc_application_fk
-appdoc_format_fk
 appdoc_size_ck
 appdoc_type_fk
 appeal_application_fk

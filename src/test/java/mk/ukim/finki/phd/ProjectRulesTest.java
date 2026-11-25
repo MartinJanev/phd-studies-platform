@@ -53,11 +53,6 @@ class ProjectRulesTest {
     private static final Map<String, Integer> KNOWN_HARDCODED_ROLES = Map.of(
             "service/progress/impl/AnnualReportServiceImpl.java", 3);
 
-    /** Rule 3 — hardcoded flash text. Known offenders, burned down by TX.1. */
-    private static final Map<String, Integer> KNOWN_HARDCODED_FLASH = Map.of(
-            "web/admission/candidate/CandidateApplicationController.java", 4,
-            "web/common/admin/AdminController.java", 3,
-            "web/enrollment/mentor/MentorController.java", 1);
 
     @Test
     void only_the_funnel_and_the_listed_exceptions_call_setStatus() throws IOException {
@@ -74,11 +69,22 @@ class ProjectRulesTest {
         assertRatchet(found, KNOWN_HARDCODED_ROLES, "take the role from CurrentUser");
     }
 
+    /** Rule 3 — a flash message is a key (noticeKey/errorKey), never text. TX.1 burned the list down to zero. */
     @Test
     void no_flash_message_is_hardcoded_text() throws IOException {
-        Map<String, Integer> found = filesContaining(
-                Pattern.compile("addFlashAttribute\\(\"(notice|error)\",\\s*\""));
-        assertRatchet(found, KNOWN_HARDCODED_FLASH, "use a noticeKey/errorKey and the three bundles");
+        assertThat(filesContaining(Pattern.compile("addFlashAttribute\\(\"(notice|error)\",\\s*\"")))
+                .as("use a noticeKey/errorKey and the three bundles").isEmpty();
+    }
+
+    /**
+     * TX.3 — an exception's own text is never shown to a user; it is often a raw PostgreSQL message.
+     * Map it with ErrorKeys, which keeps the text for the log.
+     */
+    @Test
+    void no_exception_text_reaches_the_screen() throws IOException {
+        assertThat(filesContaining(Pattern.compile(
+                "add(Flash)?Attribute\\(\"\\w+\",\\s*(\\w+\\.getMessage\\(\\)|rootMessage\\()")))
+                .as("pass errorKeys.of(e, \"<area>.error.<action>\") instead").isEmpty();
     }
 
     @Test

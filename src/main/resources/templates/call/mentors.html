@@ -5,7 +5,7 @@
 <nav th:replace="~{fragments :: nav}"></nav>
 <main class="container">
     <p class="notice" th:if="${noticeKey}" th:text="#{${noticeKey}}"></p>
-    <p class="error"  th:if="${error}"  th:text="${error}"></p>
+    <p class="error"  th:if="${errorKey}" th:text="#{${errorKey}}"></p>
 
     <h1 th:text="#{calls.mentorsHeading}">Accredited mentors</h1>
     <p class="lead">

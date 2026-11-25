@@ -1,5 +1,6 @@
 package mk.ukim.finki.phd.web.common.call;
 
+import mk.ukim.finki.phd.web.common.ErrorKeys;
 import mk.ukim.finki.phd.config.SecurityConfig;
 import mk.ukim.finki.phd.model.common.Call;
 import mk.ukim.finki.phd.repository.common.StudyProgramRepository;
@@ -38,7 +39,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * shape; these tests pin the wire format so it cannot drift back unnoticed.
  */
 @WebMvcTest(CallController.class)
-@Import(SecurityConfig.class)
+@Import({SecurityConfig.class, ErrorKeys.class})
 class CallControllerTest {
 
     @Autowired MockMvc mvc;
@@ -98,7 +99,7 @@ class CallControllerTest {
                         .param("appealDeadline", "15.09.2030")
                         .param("finalListDate", "10.06.2030")
                         .param("enrollmentDeadline", "15.09.2030"))
-                .andExpect(flash().attribute("errorKey", "calls.error.deadlineOrder"));
+                .andExpect(flash().attribute("errorKey", "constraint.call_deadline_order_ck"));
     }
 
     @Test

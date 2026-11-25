@@ -1,5 +1,6 @@
 package mk.ukim.finki.phd.web.enrollment.mentor;
 
+import mk.ukim.finki.phd.web.common.ErrorKeys;
 import mk.ukim.finki.phd.model.admission.MentorConsent;
 import mk.ukim.finki.phd.service.common.CurrentUser;
 import mk.ukim.finki.phd.service.admission.MentorService;
@@ -21,12 +22,14 @@ public class MentorController {
     private final MentorService mentors;
     private final SubjectEnrolmentService subjects;
     private final CurrentUser currentUser;
+    private final ErrorKeys errorKeys;
 
     public MentorController(MentorService mentors, SubjectEnrolmentService subjects,
-                            CurrentUser currentUser) {
+                            CurrentUser currentUser, ErrorKeys errorKeys) {
         this.mentors = mentors;
         this.subjects = subjects;
         this.currentUser = currentUser;
+        this.errorKeys = errorKeys;
     }
 
     @GetMapping("/candidates")
@@ -70,7 +73,7 @@ public class MentorController {
             model.addAttribute("selection", subjects.selectionFor(id, currentUser.requireUsername()));
             return "mentor/subjects";
         } catch (RuntimeException e) {
-            redirect.addFlashAttribute("error", e.getMessage());
+            redirect.addFlashAttribute("errorKey", errorKeys.of(e, "mentor.error.subjects"));
             return "redirect:/mentor/candidates";
         }
     }
@@ -115,16 +118,17 @@ public class MentorController {
     }
 
     /**
-     * The service raises message keys rather than prose, so the flash carries a key
-     * the template resolves — an exception message must not reach the screen as
-     * hardcoded text.
+     * The service raises message keys rather than prose, so the flash carries a key the
+     * template resolves. A refusal from the database (V25's selection rules) is prose, not a
+     * key, and used to render as ??…??; ErrorKeys passes the service's keys through and
+     * answers anything else with a key of its own.
      */
     private String runOnSubjects(Long id, RedirectAttributes redirect, String okKey, Runnable action) {
         try {
             action.run();
             redirect.addFlashAttribute("noticeKey", okKey);
         } catch (RuntimeException e) {
-            redirect.addFlashAttribute("errorKey", e.getMessage());
+            redirect.addFlashAttribute("errorKey", errorKeys.of(e, "mentor.error.subjectAction"));
         }
         return "redirect:/mentor/candidates/" + id + "/subjects";
     }
@@ -137,9 +141,9 @@ public class MentorController {
                           RedirectAttributes redirect) {
         try {
             mentors.recordConsent(id, currentUser.requireUsername(), stage, granted, note);
-            redirect.addFlashAttribute("notice", "Согласноста е зачувана.");
+            redirect.addFlashAttribute("noticeKey", "mentor.notice.consentSaved");
         } catch (RuntimeException e) {
-            redirect.addFlashAttribute("error", e.getMessage());
+            redirect.addFlashAttribute("errorKey", errorKeys.of(e, "mentor.error.consent"));
         }
         return "redirect:/mentor/candidates";
     }
