@@ -138,6 +138,23 @@ class CandidateApplicationServiceTest {
         assertThat(actor).isEqualTo("ana");
     }
 
+    /**
+     * TX.16: the code is {@code <programme>-YYYY-XXXXXX}, and a programme code may be as long as
+     * {@code study_program.code} allows (32). It used to land in a VARCHAR(16), so any programme
+     * code of five characters or more made every submission fail as "transition rejected".
+     */
+    @Test
+    void a_programme_code_of_the_maximum_length_still_gets_an_application_code() {
+        String longest = "К".repeat(32);
+        jdbc.update("UPDATE study_program SET code = ?", longest);
+        Long id = service.createDraft("ana", cspId, null).getId();
+
+        service.submit(id, "ana");
+
+        assertThat(applications.findById(id).orElseThrow().getApplicationCode())
+                .startsWith(longest + "-2026-").hasSize(32 + "-2026-".length() + 6);
+    }
+
     @Test
     void a_candidate_cannot_open_another_candidates_application() {
         Long id = service.createDraft("ana", cspId, null).getId();

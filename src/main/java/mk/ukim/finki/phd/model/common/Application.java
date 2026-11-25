@@ -46,7 +46,7 @@ public class Application {
     private CallStudyProgram callStudyProgram;
 
     /** Art. 26(3): шифра/код. Null while DRAFT; assigned on submission, then immutable. */
-    @Column(length = 16)
+    @Column(length = 44)
     private String applicationCode;
 
     @Column(nullable = false, length = 32)
