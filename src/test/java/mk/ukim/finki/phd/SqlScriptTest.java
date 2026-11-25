@@ -102,10 +102,14 @@ class SqlScriptTest {
             if (!Pattern.compile("\\b" + Pattern.quote(name) + "\\b").matcher(tests).find()) unnamed.add(name);
         }
 
-        assertThat(unnamed).as("constraints/triggers no test names — write the test, or (for an existing "
-                + "gap only) list it in untested-constraints.txt").isSubsetOf(listed);
-        assertThat(listed).as("names in untested-constraints.txt that a test now names, or that no longer "
-                + "exist — delete these lines").isSubsetOf(unnamed);
+        Set<String> newlyUntested = new TreeSet<>(unnamed);
+        newlyUntested.removeAll(listed);
+        Set<String> staleLines = new TreeSet<>(listed);
+        staleLines.removeAll(unnamed);
+        assertThat(newlyUntested).as("constraints/triggers no test names — write the test, or (for an existing "
+                + "gap only) list it in untested-constraints.txt").isEmpty();
+        assertThat(staleLines).as("names in untested-constraints.txt that a test now names, or that no longer "
+                + "exist — delete these lines").isEmpty();
     }
 
     /** A new database with every migration applied; returns its JDBC URL. */

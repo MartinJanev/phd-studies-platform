@@ -108,4 +108,41 @@ class AnnualReportServiceTest {
         assertThatThrownBy(() -> reports.saveDraft(null, form("second"), "ana"))
                 .hasMessage("annual.error.notEditable");
     }
+
+    /**
+     * TX.17: deleting a report cascades to its conferences, and V26's
+     * conference_report_editable_guard read the parent's status during that cascade — by
+     * then the report is gone, so it found nothing and refused. No report with a conference
+     * could be deleted at all, a DRAFT included. Latent: nothing deletes reports yet.
+     */
+    @Test
+    void deleting_a_report_takes_its_conferences_with_it() {
+        var report = reports.saveDraft(null, form("first"), "ana");
+        addConference(report.getId());
+
+        jdbc.update("DELETE FROM doctoral_annual_report WHERE id = ?", report.getId());
+
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM student_conference_participation",
+                Integer.class)).isZero();
+    }
+
+    /** What the guard is for still holds: a submitted report's conferences are frozen. */
+    @Test
+    void a_conference_of_a_submitted_report_still_cannot_be_removed_on_its_own() {
+        var report = reports.saveDraft(null, form("first"), "ana");
+        addConference(report.getId());
+        reports.submit(report.getId(), "ana");
+
+        assertThatThrownBy(() -> jdbc.update(
+                "DELETE FROM student_conference_participation WHERE annual_report_id = ?", report.getId()))
+                .hasMessageContaining("only be changed while its report is editable");
+    }
+
+    private void addConference(long reportId) {
+        jdbc.update("""
+                INSERT INTO student_conference_participation
+                    (annual_report_id, event_name, event_start, event_end, participation_role)
+                VALUES (?, 'ICT Innovations', DATE '2030-09-20', DATE '2030-09-22', 'PRESENTER')
+                """, reportId);
+    }
 }
