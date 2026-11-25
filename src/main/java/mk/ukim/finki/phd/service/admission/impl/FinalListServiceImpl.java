@@ -128,9 +128,15 @@ public class FinalListServiceImpl implements FinalListService {
 
         // Sort accepted candidates to rank them. We preserve any ranks established in the preliminary list,
         // otherwise fall back to code-based ordering.
-        Optional<AdmissionList> prelimList = admissionListRepository.findByCallStudyProgramIdAndListType(callStudyProgramId, "PRELIMINARY_ADMITTED");
-        List<AdmissionListEntry> prelimEntries = prelimList.isPresent() ?
-                admissionListEntryRepository.findByAdmissionListId(prelimList.get().getId()) : new ArrayList<>();
+        // Both прелиминарни листи (TX.15): the совет ranks once, places 1..slots on the admitted
+        // list and the rest on Art. 26(2)'s посебна листа, so a candidate admitted on appeal from
+        // below the places inherits their place from the second list. The ineligible were never
+        // ranked, so their rank stays NULL.
+        List<AdmissionListEntry> prelimEntries = new ArrayList<>();
+        for (String type : List.of("PRELIMINARY_ADMITTED", "PRELIMINARY_REJECTED")) {
+            admissionListRepository.findByCallStudyProgramIdAndListType(callStudyProgramId, type)
+                    .ifPresent(l -> prelimEntries.addAll(admissionListEntryRepository.findByAdmissionListId(l.getId())));
+        }
 
         List<Application> sortedAccepted = new ArrayList<>(prelimAccepted);
         sortedAccepted.sort((a, b) -> {
