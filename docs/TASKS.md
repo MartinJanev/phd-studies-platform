@@ -231,8 +231,8 @@ what still bites:
 | ✅ | **H.3** | **Fail-fast tests.** (1) Render smoke test: every screen, every demo role, 200 and no `??key??`. (2) The three `messages*.properties` have identical keys. (3) Source guards: no `setStatus(` outside the transition service, no hardcoded `ActorRole` outside the two exceptions, no hardcoded flash text. (4) `SqlScriptTest` runs `src/test/resources/db/V*_tests.sql` in the build (four of the eight had rotted; fixed), and fails when a constraint or trigger is named by no test. (5) `V2_transition_matrix_tests.sql`: all 1274 status × status × role triples against `allowed_transition`. Done: `SmokeCrawlTest`, `ProjectRulesTest`, `SqlScriptTest` | L | — | `src/test/` |
 | ☐ | **H.3b** | **Shrink `untested-constraints.txt`.** 149 constraints and triggers predate the naming rule and no test names them; most are *exercised* by service tests but not named, so a test could pass on the wrong rejection. Work through it a migration at a time — a `V<n>_…_tests.sql` per migration, naming each constraint in its labels, deleting its lines from the list. The meta-test refuses a stale line, so the list cannot drift | M | — | `src/test/resources/db/` |
 | ✅ | **H.4** | **Section the packages.** Layer first, then section: `model/`, `repository/`, `service/`, `web/` each split into `common/`, `admission/`, `enrollment/`, `progress/` (and `activities/` for slice 8). Renames only, no logic. Templates stay where they are. Rewrite `onboarding.md` §2, whose "stay flat" rule this replaces | M | H.3 | `src/main/java/**`, `docs/notes/onboarding.md` |
-| ☐ | **H.5** | **The unblocked defects, each test-first:** TX.16, TX.12, TX.14, TX.17, TX.13, TX.15, then TX.1 → TX.2 → TX.3. One PR per task or small groups. TX.15 reads Art. 26(2)/29 first — if they don't settle it, it is an open question, not a guess | L | H.3 | see each TX row |
-| ☐ | **H.6** | **Close out.** Repeat the H.2 click-through, refresh this file, version 2.3.0 | S | H.5 | `pom.xml`, `docs/` |
+| ✅ | **H.5** | **The unblocked defects, each test-first:** TX.16, TX.12, TX.14, TX.17, TX.13, TX.15, then TX.1 → TX.2 → TX.3. One PR per task or small groups. TX.15 reads Art. 26(2)/29 first — if they don't settle it, it is an open question, not a guess | L | H.3 | see each TX row |
+| ✅ | **H.6** | **Close out.** Repeat the H.2 click-through, refresh this file, version 2.3.0 | S | H.5 | `pom.xml`, `docs/` |
 
 ### Slice 8 — Art. 42: докторски семинари и годишни конференции
 
@@ -362,7 +362,7 @@ error is raw → **TX.2** · почитувани рокови ✅ DB trigger.
 
 | Thing | Where |
 |---|---|
-| Database V1–V27, every rule enforced, each migration citing its article or elaborate table — except V26, which cites nothing (the closest article is Art. 45, and it disagrees: open question #14) and has no constraint tests yet | `src/main/resources/db/migration/` |
+| Database V1–V32, every rule enforced, each migration citing its article or elaborate table — except V26, which cites nothing (the closest article is Art. 45, and it disagrees: open question #14). V28–V32 are the H.5 fixes | `src/main/resources/db/migration/` |
 | Eligibility rules U1–U5 — pure Java, no Spring, no DB | `eligibility/` |
 | Subject-selection rules — pure Java, no Spring, no DB | `subjects/` |
 | `EligibilityService` — runs the rules, records the result | `service/admission/` |
@@ -372,4 +372,4 @@ error is raw → **TX.2** · почитувани рокови ✅ DB trigger.
 | Administration — role switch, force status, edit/delete | `service/common/AdminService`, `web/common/admin/` |
 | Layout, FINKI theme, MK/EN i18n | `templates/fragments.html`, `static/css/app.css` |
 | Demo data — seven accounts, an open конкурс, Ана at `FINAL_ACCEPTED` | `config/DevDataSeeder` |
-| 32 test classes, 295 tests | `src/test/java/` |
+| 37 test classes and 10 SQL scripts, 341 tests, run by CI on every PR. 147 constraints still await a test that names them (**H.3b**) | `src/test/` |
