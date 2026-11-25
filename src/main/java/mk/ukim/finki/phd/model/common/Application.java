@@ -9,6 +9,7 @@ import jakarta.persistence.Id;
 import jakarta.persistence.JoinColumn;
 import jakarta.persistence.ManyToOne;
 import jakarta.persistence.Table;
+import jakarta.persistence.Version;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
@@ -51,6 +52,10 @@ public class Application {
 
     @Column(nullable = false, length = 32)
     private String status;
+
+    /** Optimistic-lock counter (TX.13), as on {@link Call}: a write from a stale copy is refused. */
+    @Version
+    private Integer version;
 
     @Column(columnDefinition = "text")
     private String researchInterest;

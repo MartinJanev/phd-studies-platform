@@ -36,6 +36,7 @@ class AnnualReportServiceTest {
     @Autowired AnnualReportService reports;
     @Autowired EnrollmentService enrollment;
     @Autowired JdbcTemplate jdbc;
+    @Autowired mk.ukim.finki.phd.repository.progress.DoctoralAnnualReportRepository reportRepository;
 
     private Long studentId;
 
@@ -107,6 +108,22 @@ class AnnualReportServiceTest {
 
         assertThatThrownBy(() -> reports.saveDraft(null, form("second"), "ana"))
                 .hasMessage("annual.error.notEditable");
+    }
+
+    /** TX.13: the mentor's feedback and the student's draft save must not overwrite each other. */
+    @Test
+    void two_edits_of_a_report_from_the_same_stale_copy_cannot_both_be_saved() {
+        Long id = reports.saveDraft(null, form("first"), "ana").getId();
+        var mine = reportRepository.findById(id).orElseThrow();
+        var theirs = reportRepository.findById(id).orElseThrow();
+
+        theirs.setResearchProgress("their edit");
+        reportRepository.save(theirs);
+        mine.setResearchProgress("my edit, made from the state before theirs");
+
+        assertThatThrownBy(() -> reportRepository.save(mine))
+                .isInstanceOf(org.springframework.dao.OptimisticLockingFailureException.class);
+        assertThat(reportRepository.findById(id).orElseThrow().getResearchProgress()).isEqualTo("their edit");
     }
 
     /**

@@ -75,6 +75,17 @@ class GlobalExceptionHandlerTest {
                 .andExpect(content().string(not(containsString(SECRET))));
     }
 
+    /** TX.13: a stale edit lost the race to someone else's — a conflict, not a server error. */
+    @Test
+    void a_stale_edit_is_a_409() throws Exception {
+        given(calls.call(1L)).willThrow(new org.springframework.orm.ObjectOptimisticLockingFailureException(SECRET, null));
+
+        mvc.perform(get("/calls/1"))
+                .andExpect(status().isConflict())
+                .andExpect(view().name("error"))
+                .andExpect(content().string(not(containsString(SECRET))));
+    }
+
     @Test
     void a_refused_transition_is_a_409() throws Exception {
         given(calls.call(1L)).willThrow(new TransitionNotAllowedException(SECRET, null));

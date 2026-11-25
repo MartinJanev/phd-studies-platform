@@ -155,6 +155,26 @@ class CandidateApplicationServiceTest {
                 .startsWith(longest + "-2026-").hasSize(32 + "-2026-".length() + 6);
     }
 
+    /**
+     * TX.13: Hibernate writes every column on UPDATE, so without a version two edits made from
+     * the same starting state silently overwrite each other — the second save wins and the
+     * first edit is lost. With @Version the second, stale save is refused instead.
+     */
+    @Test
+    void two_edits_from_the_same_stale_copy_cannot_both_be_saved() {
+        Long id = service.createDraft("ana", cspId, null).getId();
+        Application mine = applications.findById(id).orElseThrow();
+        Application theirs = applications.findById(id).orElseThrow();
+
+        theirs.setResearchInterest("their edit");
+        applications.save(theirs);
+        mine.setResearchInterest("my edit, made from the state before theirs");
+
+        assertThatThrownBy(() -> applications.save(mine))
+                .isInstanceOf(org.springframework.dao.OptimisticLockingFailureException.class);
+        assertThat(applications.findById(id).orElseThrow().getResearchInterest()).isEqualTo("their edit");
+    }
+
     @Test
     void a_candidate_cannot_open_another_candidates_application() {
         Long id = service.createDraft("ana", cspId, null).getId();

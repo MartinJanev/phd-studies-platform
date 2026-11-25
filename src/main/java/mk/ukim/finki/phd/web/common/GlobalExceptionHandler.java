@@ -4,6 +4,7 @@ import mk.ukim.finki.phd.model.exceptions.TransitionNotAllowedException;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.dao.DataIntegrityViolationException;
+import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.validation.BindException;
 import org.springframework.web.bind.MissingServletRequestParameterException;
@@ -35,7 +36,7 @@ public class GlobalExceptionHandler {
     }
 
     @ExceptionHandler({IllegalStateException.class, TransitionNotAllowedException.class,
-            DataIntegrityViolationException.class})
+            DataIntegrityViolationException.class, OptimisticLockingFailureException.class})
     public ModelAndView refused(Exception e) {
         return page(HttpStatus.CONFLICT, e);
     }
