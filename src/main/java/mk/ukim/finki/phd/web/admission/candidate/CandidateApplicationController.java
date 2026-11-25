@@ -1,5 +1,6 @@
 package mk.ukim.finki.phd.web.admission.candidate;
 
+import mk.ukim.finki.phd.web.common.ErrorKeys;
 import mk.ukim.finki.phd.service.common.CallService;
 import mk.ukim.finki.phd.repository.common.DocumentTypeRepository;
 import mk.ukim.finki.phd.service.admission.CandidateApplicationService;
@@ -43,15 +44,17 @@ public class CandidateApplicationController {
     private final CallService calls;
     private final DocumentTypeRepository documentTypes;
     private final CurrentUser currentUser;
+    private final ErrorKeys errorKeys;
 
     public CandidateApplicationController(CandidateApplicationService service,
                                           CallService calls,
                                           DocumentTypeRepository documentTypes,
-                                          CurrentUser currentUser) {
+                                          CurrentUser currentUser, ErrorKeys errorKeys) {
         this.service = service;
         this.calls = calls;
         this.documentTypes = documentTypes;
         this.currentUser = currentUser;
+        this.errorKeys = errorKeys;
     }
 
     @GetMapping("/applications")
@@ -97,9 +100,9 @@ public class CandidateApplicationController {
                                 RedirectAttributes redirect) {
         try {
             service.proposeMentor(id, currentUser.requireUsername(), mentorId);
-            redirect.addFlashAttribute("notice", "Менторот е зачуван.");
+            redirect.addFlashAttribute("noticeKey", "candidate.notice.mentorSaved");
         } catch (RuntimeException e) {
-            redirect.addFlashAttribute("error", rootMessage(e));
+            redirect.addFlashAttribute("errorKey", errorKeys.of(e, "candidate.error.mentor"));
         }
         return "redirect:/my/applications/" + id + "#mentor";
     }
@@ -108,10 +111,10 @@ public class CandidateApplicationController {
     public String deleteDraft(@PathVariable Long id, RedirectAttributes redirect) {
         try {
             service.deleteDraft(id, currentUser.requireUsername());
-            redirect.addFlashAttribute("notice", "Нацртот е избришан.");
+            redirect.addFlashAttribute("noticeKey", "candidate.notice.draftDeleted");
             return "redirect:/my/applications";
         } catch (RuntimeException e) {
-            redirect.addFlashAttribute("error", rootMessage(e));
+            redirect.addFlashAttribute("errorKey", errorKeys.of(e, "candidate.error.deleteDraft"));
             return "redirect:/my/applications/" + id;
         }
     }
@@ -123,10 +126,10 @@ public class CandidateApplicationController {
                          RedirectAttributes redirect) {
         try {
             service.uploadDocument(id, currentUser.requireUsername(), documentTypeCode, file);
-            redirect.addFlashAttribute("notice", "Документот е прикачен.");
+            redirect.addFlashAttribute("noticeKey", "candidate.notice.documentUploaded");
         } catch (RuntimeException e) {
             // A disallowed format is refused by the database (FK to allowed_document_format).
-            redirect.addFlashAttribute("error", rootMessage(e));
+            redirect.addFlashAttribute("errorKey", errorKeys.of(e, "candidate.error.upload"));
         }
         return "redirect:/my/applications/" + id + "#documents";
     }
@@ -136,9 +139,9 @@ public class CandidateApplicationController {
                                  RedirectAttributes redirect) {
         try {
             service.deleteDocument(docId, currentUser.requireUsername());
-            redirect.addFlashAttribute("notice", "Документот е избришан.");
+            redirect.addFlashAttribute("noticeKey", "candidate.notice.documentDeleted");
         } catch (RuntimeException e) {
-            redirect.addFlashAttribute("error", rootMessage(e));
+            redirect.addFlashAttribute("errorKey", errorKeys.of(e, "candidate.error.deleteDocument"));
         }
         return "redirect:/my/applications/" + id + "#documents";
     }
@@ -153,11 +156,6 @@ public class CandidateApplicationController {
                 .body(new InputStreamResource(doc.content()));
     }
 
-    private static String rootMessage(Throwable t) {
-        Throwable root = t;
-        while (root.getCause() != null && root.getCause() != root) root = root.getCause();
-        return root.getMessage() == null ? t.toString() : root.getMessage().strip();
-    }
 
     @PostMapping("/applications/{id}/prior-education")
     public String addPriorEducation(@PathVariable Long id,
@@ -174,7 +172,7 @@ public class CandidateApplicationController {
                     programName, ects, gpa, taughtInEnglish, completedOn);
         } catch (RuntimeException e) {
             // e.g. the same cycle declared twice, or a GPA outside 5–10 — the DB rejects it.
-            redirect.addFlashAttribute("error", e.getMessage());
+            redirect.addFlashAttribute("errorKey", errorKeys.of(e, "candidate.error.priorEducation"));
         }
         return "redirect:/my/applications/" + id + "#prior-education";
     }
@@ -194,7 +192,7 @@ public class CandidateApplicationController {
             service.updatePriorEducation(id, currentUser.requireUsername(), peId, kind, institution,
                     programName, ects, gpa, taughtInEnglish, completedOn);
         } catch (RuntimeException e) {
-            redirect.addFlashAttribute("error", e.getMessage());
+            redirect.addFlashAttribute("errorKey", errorKeys.of(e, "candidate.error.priorEducation"));
         }
         return "redirect:/my/applications/" + id + "#prior-education-list";
     }
@@ -205,7 +203,7 @@ public class CandidateApplicationController {
         try {
             service.deletePriorEducation(id, currentUser.requireUsername(), peId);
         } catch (RuntimeException e) {
-            redirect.addFlashAttribute("error", e.getMessage());
+            redirect.addFlashAttribute("errorKey", errorKeys.of(e, "candidate.error.deletePriorEducation"));
         }
         return "redirect:/my/applications/" + id + "#prior-education-list";
     }
@@ -221,7 +219,7 @@ public class CandidateApplicationController {
             redirect.addFlashAttribute("missingDocuments", e.getMissingDocumentTypeCodes());
         } catch (TransitionNotAllowedException | IllegalStateException e) {
             // Past the deadline, missing mandatory documents, or not a draft any more.
-            redirect.addFlashAttribute("error", e.getMessage());
+            redirect.addFlashAttribute("errorKey", errorKeys.of(e, "candidate.error.submit"));
         }
         return "redirect:/my/applications/" + id;
     }

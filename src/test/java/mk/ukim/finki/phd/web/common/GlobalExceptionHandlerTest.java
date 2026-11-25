@@ -35,7 +35,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * page lets the service's exceptions through.
  */
 @WebMvcTest(CallController.class)
-@Import(SecurityConfig.class)
+@Import({SecurityConfig.class, ErrorKeys.class})
 @WithMockUser(username = "koordinator", roles = "COORDINATOR")
 class GlobalExceptionHandlerTest {
 
@@ -68,6 +68,17 @@ class GlobalExceptionHandlerTest {
     @Test
     void a_state_the_action_does_not_fit_is_a_409() throws Exception {
         given(calls.call(1L)).willThrow(new IllegalStateException(SECRET));
+
+        mvc.perform(get("/calls/1"))
+                .andExpect(status().isConflict())
+                .andExpect(view().name("error"))
+                .andExpect(content().string(not(containsString(SECRET))));
+    }
+
+    /** TX.13: a stale edit lost the race to someone else's — a conflict, not a server error. */
+    @Test
+    void a_stale_edit_is_a_409() throws Exception {
+        given(calls.call(1L)).willThrow(new org.springframework.orm.ObjectOptimisticLockingFailureException(SECRET, null));
 
         mvc.perform(get("/calls/1"))
                 .andExpect(status().isConflict())

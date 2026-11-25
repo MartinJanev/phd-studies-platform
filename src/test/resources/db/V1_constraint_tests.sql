@@ -262,7 +262,12 @@ GROUP BY a.application_code, csp.ects_min, csp.gpa_min;
 
 \echo ''
 \echo '-- Now weaken ONE cycle to 7.90: збирно still passes, посебно must fail --'
+-- Application 1 is SUBMITTED, so since V29 its prior studies are frozen; this demonstration
+-- edits one through the explicit admin override, the only path V29 leaves open.
+BEGIN;
+SET LOCAL app.admin_override = 'true';
 UPDATE prior_education SET gpa = 7.90 WHERE application_id = 1 AND kind = 'FIRST_CYCLE';
+COMMIT;
 SELECT
     SUM(pe.ects) >= csp.ects_min AS u1_ects_ok_still,
     MIN(pe.gpa)                  AS gpa_worst_cycle,

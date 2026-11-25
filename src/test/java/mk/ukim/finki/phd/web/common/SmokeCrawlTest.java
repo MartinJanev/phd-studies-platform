@@ -1,5 +1,6 @@
 package mk.ukim.finki.phd.web.common;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -106,6 +107,24 @@ class SmokeCrawlTest {
 
         assertThat(seen).as("the crawl reached at least the home page").isNotEmpty();
         assertThat(failures).as(username + " crawled " + seen.size() + " screens").isEmpty();
+    }
+
+    /**
+     * The crawl follows links, so it never renders a flash message. This one has a parameter —
+     * the new status, localised — and its expression is only evaluated when the notice shows.
+     */
+    @Test
+    void the_admin_status_notice_names_the_status_in_the_user_s_language() throws Exception {
+        MockHttpSession session = (MockHttpSession) mvc
+                .perform(formLogin().user("admin").password("lozinka"))
+                .andReturn().getRequest().getSession();
+
+        String body = mvc.perform(get("/admin/applications").session(session)
+                        .flashAttr("noticeKey", "admin.notice.statusChanged")
+                        .flashAttr("noticeStatus", "ELIGIBLE"))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        assertThat(body).contains("Статусот е сменет на „Ги исполнува условите“.").doesNotContain("??");
     }
 
     private static String firstMissingKey(String body) {

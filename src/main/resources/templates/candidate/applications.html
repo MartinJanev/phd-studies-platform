@@ -5,8 +5,7 @@
 <nav th:replace="~{fragments :: nav}"></nav>
 <main class="container">
     <p class="error" th:if="${errorKey}" th:text="#{${errorKey}}"></p>
-    <p class="error" th:if="${error}" th:text="${error}"></p>
-    <p class="notice" th:if="${notice}" th:text="${notice}"></p>
+    <p class="notice" th:if="${noticeKey}" th:text="#{${noticeKey}}"></p>
     <h1 th:text="#{my.applications.heading}">My applications</h1>
 
     <p th:if="${applications.isEmpty()}" th:text="#{my.applications.empty}">You have no applications yet.</p>

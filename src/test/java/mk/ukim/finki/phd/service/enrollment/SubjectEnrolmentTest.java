@@ -59,6 +59,7 @@ class SubjectEnrolmentTest {
 
     @Autowired SubjectEnrolmentService subjects;
     @Autowired JdbcTemplate jdbc;
+    @Autowired javax.sql.DataSource dataSource;
 
     @BeforeEach
     void seed() {
@@ -300,6 +301,48 @@ class SubjectEnrolmentTest {
 
             assertThatThrownBy(() -> subjects.addCourse(ACCEPTED, KNI_E, (short) 1, MENTOR))
                     .hasMessageContaining("rule-broken");
+        }
+
+        /**
+         * TX.14: two picks racing for the last place under the per-teacher bound. Each
+         * transaction counts before the other commits, so without a lock both saw two of
+         * teacher 1's subjects and both committed — three in all. V30 serialises picks per
+         * candidate, so the second waits for the first and then counts it.
+         */
+        @Test
+        void two_concurrent_picks_cannot_both_slip_under_the_per_teacher_limit() throws Exception {
+            subjects.addCourse(ACCEPTED, KNI_A, (short) 1, MENTOR);   // teacher 1, committed
+            String insert = """
+                    INSERT INTO student_course_enrolment
+                        (application_id, course_id, semester, academic_year, selected_by)
+                    VALUES (?,?,1,'2026/2027','biljana')
+                    """;
+
+            try (java.sql.Connection first = dataSource.getConnection();
+                 java.sql.Connection second = dataSource.getConnection()) {
+                first.setAutoCommit(false);
+                second.setAutoCommit(false);
+                try (var ps = first.prepareStatement(insert)) {
+                    ps.setLong(1, ACCEPTED); ps.setLong(2, KNI_D); ps.executeUpdate();
+                }
+                var secondPick = java.util.concurrent.CompletableFuture.runAsync(() -> {
+                    try (var ps = second.prepareStatement(insert)) {
+                        ps.setLong(1, ACCEPTED); ps.setLong(2, KNI_E); ps.executeUpdate();
+                        second.commit();
+                    } catch (java.sql.SQLException e) {
+                        throw new java.util.concurrent.CompletionException(e);
+                    }
+                });
+                Thread.sleep(500);   // let the second pick reach the database while the first is open
+                first.commit();
+
+                assertThatThrownBy(() -> secondPick.get(10, java.util.concurrent.TimeUnit.SECONDS))
+                        .hasMessageContaining("најмногу 2 изборни предмети");
+                second.rollback();
+            }
+            assertThat(jdbc.queryForObject(
+                    "SELECT count(*) FROM student_course_enrolment WHERE application_id = ?",
+                    Integer.class, ACCEPTED)).isEqualTo(2);
         }
 
         @Test

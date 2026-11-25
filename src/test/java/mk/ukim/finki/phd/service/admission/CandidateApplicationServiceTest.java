@@ -55,6 +55,7 @@ class CandidateApplicationServiceTest {
     @Autowired ApplicationRepository applications;
     @Autowired PasswordEncoder encoder;
     @Autowired JdbcTemplate jdbc;
+    @Autowired mk.ukim.finki.phd.web.common.ErrorKeys errorKeys;
 
     private Long cspId;
 
@@ -136,6 +137,61 @@ class CandidateApplicationServiceTest {
                 "SELECT actor_user FROM application_status_change WHERE application_id = ?",
                 String.class, id);
         assertThat(actor).isEqualTo("ana");
+    }
+
+    /**
+     * TX.16: the code is {@code <programme>-YYYY-XXXXXX}, and a programme code may be as long as
+     * {@code study_program.code} allows (32). It used to land in a VARCHAR(16), so any programme
+     * code of five characters or more made every submission fail as "transition rejected".
+     */
+    @Test
+    void a_programme_code_of_the_maximum_length_still_gets_an_application_code() {
+        String longest = "К".repeat(32);
+        jdbc.update("UPDATE study_program SET code = ?", longest);
+        Long id = service.createDraft("ana", cspId, null).getId();
+
+        service.submit(id, "ana");
+
+        assertThat(applications.findById(id).orElseThrow().getApplicationCode())
+                .startsWith(longest + "-2026-").hasSize(32 + "-2026-".length() + 6);
+    }
+
+    /**
+     * TX.13: Hibernate writes every column on UPDATE, so without a version two edits made from
+     * the same starting state silently overwrite each other — the second save wins and the
+     * first edit is lost. With @Version the second, stale save is refused instead.
+     */
+    @Test
+    void two_edits_from_the_same_stale_copy_cannot_both_be_saved() {
+        Long id = service.createDraft("ana", cspId, null).getId();
+        Application mine = applications.findById(id).orElseThrow();
+        Application theirs = applications.findById(id).orElseThrow();
+
+        theirs.setResearchInterest("their edit");
+        applications.save(theirs);
+        mine.setResearchInterest("my edit, made from the state before theirs");
+
+        assertThatThrownBy(() -> applications.save(mine))
+                .isInstanceOf(org.springframework.dao.OptimisticLockingFailureException.class);
+        assertThat(applications.findById(id).orElseThrow().getResearchInterest()).isEqualTo("their edit");
+    }
+
+    /**
+     * TX.2: the allowed formats are a foreign key (appdoc_format_fk, V5). A refused upload
+     * used to show the candidate the raw PostgreSQL text; it now resolves to a message of its
+     * own, whatever the layers of Spring and Hibernate wrapped around it.
+     */
+    @Test
+    void a_disallowed_document_format_is_answered_with_its_own_message() {
+        Long id = service.createDraft("ana", cspId, null).getId();
+        var text = new org.springframework.mock.web.MockMultipartFile(
+                "file", "cv.txt", "text/plain", "not a pdf".getBytes());
+
+        Throwable refused = org.assertj.core.api.Assertions.catchThrowable(
+                () -> service.uploadDocument(id, "ana", "DIPLOMA", text));
+
+        assertThat(refused).isNotNull();
+        assertThat(errorKeys.of(refused, "candidate.error.upload")).isEqualTo("constraint.appdoc_format_fk");
     }
 
     @Test

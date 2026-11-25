@@ -44,7 +44,6 @@ app_user_mentor_uq
 app_user_role_fk
 app_user_touch_tg
 appdoc_application_fk
-appdoc_format_fk
 appdoc_size_ck
 appdoc_type_fk
 appeal_application_fk
@@ -91,7 +90,6 @@ candidate_identity_doc_uq
 candidate_touch_tg
 conference_participation_dates_ck
 conference_participation_role_ck
-conference_report_editable_guard
 course_catalogue_ck
 course_ects_ck
 course_name_ck

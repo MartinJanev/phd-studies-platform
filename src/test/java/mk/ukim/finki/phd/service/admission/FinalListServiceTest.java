@@ -25,6 +25,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.tuple;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 @SpringBootTest
@@ -119,6 +120,34 @@ class FinalListServiceTest {
         // NULL until Slice 3 builds a прелиминарна листа whose ranks can be inherited —
         // see rank_is_left_null_when_there_is_no_preliminary_list_to_inherit_it_from.
         assertThat(entries.get(0).getRank()).isNull();
+    }
+
+    /**
+     * TX.15: the совет ranks once, across both прелиминарни листи — places 1..slots on the
+     * admitted list, the rest on Art. 26(2)'s посебна листа. A candidate admitted on appeal
+     * from below the places already has a place in that ranking, and the конечна листа must
+     * inherit it; it used to read only the admitted list and leave them unranked. An
+     * ineligible candidate was never ranked, so NULL is right for them — never invented.
+     */
+    @Test
+    void a_candidate_admitted_on_appeal_keeps_their_place_from_the_preliminary_ranking() {
+        jdbc.execute("""
+            INSERT INTO admission_list (id, call_study_program_id, list_type, published, created_at)
+            VALUES (10, 1, 'PRELIMINARY_ADMITTED', FALSE, now()), (11, 1, 'PRELIMINARY_REJECTED', FALSE, now());
+            INSERT INTO admission_list_entry (admission_list_id, application_id, rank)
+            VALUES (10, 1, 1), (11, 2, 2), (11, 3, NULL);
+            -- Candidate 2's appeal is upheld: a mentor with an initial consent, then admitted.
+            UPDATE application SET proposed_mentor_id = 1 WHERE id = 2;
+            INSERT INTO mentor_consent (application_id, mentor_id, stage, granted) VALUES (2, 1, 'INITIAL', TRUE);
+            """);
+        transitionService.transition(2L, mk.ukim.finki.phd.model.enumerations.ApplicationStatus.PRELIMINARY_ACCEPTED,
+                ActorRole.SYSTEM_ADMIN, "admin");
+
+        AdmissionList list = service.confirmFinalList(callStudyProgramId, ActorRole.DOCTORAL_BOARD, "strucen");
+
+        assertThat(admissionListEntryRepository.findByAdmissionListId(list.getId()))
+                .extracting(e -> e.getApplication().getId(), AdmissionListEntry::getRank)
+                .containsExactlyInAnyOrder(tuple(1L, 1), tuple(2L, 2));
     }
 
     @Test

@@ -1,5 +1,6 @@
 package mk.ukim.finki.phd.web.enrollment.mentor;
 
+import mk.ukim.finki.phd.web.common.ErrorKeys;
 import mk.ukim.finki.phd.config.SecurityConfig;
 import mk.ukim.finki.phd.model.common.Application;
 import mk.ukim.finki.phd.model.common.Call;
@@ -32,7 +33,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /** The mentor's consent screen. Its stage select must remember what was last recorded. */
 @WebMvcTest(MentorController.class)
-@Import(SecurityConfig.class)
+@Import({SecurityConfig.class, ErrorKeys.class})
 class MentorControllerTest {
 
     @Autowired MockMvc mvc;

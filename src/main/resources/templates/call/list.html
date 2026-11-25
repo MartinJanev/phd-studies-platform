@@ -7,7 +7,6 @@
     <h1 th:text="#{calls.heading}">Calls</h1>
     <p class="notice" th:if="${noticeKey}" th:text="#{${noticeKey}}"></p>
     <p class="error" th:if="${errorKey}" th:text="#{${errorKey}}"></p>
-    <p class="error" th:if="${error}" th:text="${error}"></p>
 
     <p th:if="${calls.isEmpty()}" th:text="#{calls.empty}">No calls yet.</p>
     <table th:unless="${calls.isEmpty()}">
