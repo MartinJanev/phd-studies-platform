@@ -234,33 +234,126 @@ what still bites:
 | ✅ | **H.5** | **The unblocked defects, each test-first:** TX.16, TX.12, TX.14, TX.17, TX.13, TX.15, then TX.1 → TX.2 → TX.3. One PR per task or small groups. TX.15 reads Art. 26(2)/29 first — if they don't settle it, it is an open question, not a guess | L | H.3 | see each TX row |
 | ✅ | **H.6** | **Close out.** Repeat the H.2 click-through, refresh this file, version 2.3.0 | S | H.5 | `pom.xml`, `docs/` |
 
+### Regulatory compliance (RC): audit against the Правилник, 2026-11-29
+
+> **Read [`notes/regulations-audit.md`](notes/regulations-audit.md) first.** It has the article, the code location, the effect and the fix for every row below. **P0 rows are things the system does today that the Правилник forbids, so fix them before new features.** ⚖️ means the professor's spec and the Правилник disagree. The fix follows the Правилник, but tell the professor in the PR. Every fix that touches a rule gets a new migration (never edit an applied one) plus a constraint test. Branch as `fix/RC.<n>-…`.
+
+| ☐ | # | Task | Prio | Size | Blocked by | Files |
+|---|---|---|---|---|---|---|
+| ☐ | **RC.1** | ⚖️ **Take the Совет's powers back from the координатор.** V12 gave `COORDINATOR` every `SP_COUNCIL` edge (ranking, preliminary outcomes, appeal decisions), and `/council/**` admits it. Art. 11, 23(1), 27(2), 28(2)–(3): these are acts of the Совет, and the Правилник has no координатор. Delete the rows, keep "prepare an assessment" | P0 | M | — | `db/migration/`, `config/SecurityConfig`, `web/admission/council/` |
+| ☐ | **RC.2** | **The dean's signature is affixed by the служба.** `SignatoryRole.forActor` maps `ADMIN_OFFICE`/`SYSTEM_ADMIN` → `DEAN`, but Art. 32(2) requires the декан. Add a dean actor, or record "entered by" separately with an uploaded signed scan | P0 | M | — | `model/enumerations/SignatoryRole`, `service/enrollment/impl/EnrollmentServiceImpl`, `db/migration/` |
+| ☐ | **RC.3** | **The шифра is shown next to the name to the служба, mentors and the enrollment screens.** Art. 26(3): it is known only to the candidate and the Совет. Remove it from `review/detail`, `mentor/candidates`, `enrollment/*`, `admin/applications`, and add tests asserting it is absent | P0 | S | — | `templates/**` |
+| ☐ | **RC.4** | **The per-teacher limit counts generic courses.** Art. 38(3) excludes them. Fix `SelectionRules` and replace V25's function in a new migration. Re-check rule 1's scope against the elaborate | P0 | S | — | `subjects/`, `db/migration/` |
+| ☐ | **RC.5** | **Enforce the Art. 34 structure and the Art. 74(1) cap.** Етика + Методологија + 1 generic + 5 advanced = 42 ECTS, checked at signing. At most 30 ECTS per semester, refused on add (Java + trigger). Numbers from configuration | P0 | M | RC.4 | `service/enrollment/impl/SubjectEnrolmentServiceImpl`, `subjects/`, `db/migration/` |
+| ☐ | **RC.6** | **A прелиминарна листа can be formed before the submission deadline.** Art. 26(1): "по завршувањето на Конкурсот". A later, in-time submission then lands on no list. Refuse while `now() <= submission_deadline` (service + trigger) | P0 | S | — | `service/admission/impl/AdmissionListServiceImpl`, `db/migration/` |
+| ☐ | **RC.7** | ⚖️ **The annual report: wrong author and recipient.** Art. 47(1): the mentor reports to the Совет at least yearly. V26 has the student write and the coordinator approve. Confirm the flow, then rebuild V26's hardcoded guard in V2 style | P1 | M | professor | `db/migration/`, `service/progress/impl/AnnualReportServiceImpl`, `web/progress/` |
+| ☐ | **RC.8** | **The 7.50 exception is granted without its own conditions.** Art. 21: only if the Совет's extra conditions are met. Add `gpa_exception_conditions` (required when a floor is set) and an explicit council decision behind `MET_WITH_EXCEPTION` | P1 | M | — | `eligibility/`, `db/migration/`, `web/admission/council/` |
+| ☐ | **RC.9** | **No deadline for deciding appeals.** Art. 30 names one. Add `call.appeal_decision_deadline` with the order check, and flag overdue appeals in the inbox | P1 | S | — | `db/migration/`, `web/common/call/`, `web/admission/appeals/` |
+| ☐ | **RC.10** | **A mentor's consent can be withdrawn after it took effect.** Freeze INITIAL from `PRELIMINARY_ACCEPTED` and FINAL from `ENROLLED` (Art. 31). Decide whether the signed document (`document_ref`) is required | P1 | S | — | `db/migration/`, `service/admission/impl/MentorServiceImpl` |
+| ☐ | **RC.11** | **The student types their own матичен број.** Art. 89: the unit's служба keeps the матична книга. Move the assignment to `ADMIN_OFFICE`; the student only confirms enrollment | P1 | S | — | `service/enrollment/impl/EnrollmentServiceImpl`, `web/enrollment/enrollment/` |
+| ☐ | **RC.12** | **The mentor list can change any time and is never confirmed by the Стручен совет.** Art. 46(2): additions only within the application period. Art. 8: board confirmation. Refuse withdrawing a mentor a submitted application proposes | P1 | M | — | `service/admission/impl/MentorServiceImpl`, `db/migration/`, `web/common/call/` |
+| ☐ | **RC.13** | **Subjects can be swapped freely after enrollment.** Art. 37(3)–(4): a request plus a Совет decision. After `ENROLLED`, withdrawing a signature goes through a recorded, council-approved change | P1 | M | — | `service/enrollment/impl/SubjectEnrolmentServiceImpl`, `db/migration/` |
+| ☐ | **RC.14** | **One full mentor blocks the whole прелиминарна листа.** The build rolls back on V3's refusal. Proposal: reject that candidate with `NO_MENTOR_CAPACITY` and move the line (Art. 20(3)). Confirm the reading | P1 | M | professor | `service/admission/impl/AdmissionListServiceImpl` |
+| ☐ | **RC.15** | **The student status lifecycle is missing.** Art. 76 (6 years + up to 2), 77–78 мирување (clock stops), 79 прекин, 86 престанок (mentor place freed). Design together with A42.0d, TX.8 and open question #5 | P2 | L | design | `model/`, `db/migration/`, `service/` |
+| ☐ | **RC.16** | **Mentor appointment, change and comentor are missing.** Art. 11, 47(2)–(5) (comentor at most 3 students), 48 (change procedure). Today the mentor is `proposed_mentor_id` forever | P2 | L | design | `model/`, `db/migration/`, `web/admission/council/` |
+| ☐ | **RC.17** | **Earned credits and grades are missing.** Needed for Art. 50 (60 ECTS before the topic), 62 (154 ECTS before the thesis) and 74(2) (re-enrol failed subjects). Every later gate depends on it | P2 | L | design | `model/`, `db/migration/` |
+| ☐ | **RC.18** | **Mentor eligibility is not checked.** Art. 45: ред./вонр. професор accredited by the Одбор. Art. 13(3): the раководител is an accredited mentor | P2 | S | — | `model/common/Professor`, `service/admission/impl/MentorServiceImpl` |
+| ☐ | **RC.19** | **The конкурс has no English version beyond its title** (Art. 20(1)) | P2 | M | — | `db/migration/`, `web/common/call/`, `templates/` |
+| ☐ | **RC.20** | **Mentor capacity is counted per programme, not per mentor.** Decide whether places are per person per конкурс (Art. 20(3)), and if so count across programmes in V3's logic | P2 | S | professor | `db/migration/` |
+| ☐ | **RC.21** | **The admin override can reopen final decisions without a reason** (Art. 28(3), 29(3)). Require a reason, or an explicit `app.admin_override`, for moves out of final statuses | P2 | S | — | `db/migration/`, `service/common/impl/AdminServiceImpl` |
+
+**⚠️ Notes**
+- **RC.1 contradicts V12 on purpose.** V12 permitted both roles until real use showed who does the work. The Правилник answers that question without waiting for usage data. Tell the professor, and record the outcome under #4 in `open-regulatory-questions.md`.
+- **RC.15–RC.17 are modules, not fixes.** Don't start them before the design is agreed. They change `doctoral_student`, which A42.0d and slice 8 also touch.
+- **RC.3 is the quickest legal fix.** It is templates only, but it touches several screens other people own; announce it in the group chat.
+
 ### Slice 8 — Art. 42: докторски семинари и годишни конференции
 
 > **Not started.** Two seminars (semesters III, V; 3 ECTS each) and three annual conferences
-> (II, IV, VI; 4 ECTS each), 18 ECTS in all. **Read first:** Art. 42 in `regulations.pdf`, and
-> `docs/sources/seminars-conferences.md`, which has the docx and the three `.drawio` diagrams as
-> text. Open questions **#9–#13** in `open-regulatory-questions.md` are this slice's, and the new
-> glossary terms (`ActivityDefinition`, `ActivityEvent`, `ActivitySubmission`, `Commission`) are
-> in the glossary in [`notes/conventions.md`](notes/conventions.md).
+> (II, IV, VI; 4 ECTS each), 18 ECTS in all.
 >
-> **Two rules that shape every task below.** (1) The status machine copies **V2**: edges are rows,
-> and the guard reads the same `app.actor_*` settings as `ApplicationTransitionServiceImpl`. Do not
-> copy V26's hardcoded trigger. (2) V26's `student_conference_participation` covers *external*
-> conferences. It is a different concept, so do **not** extend it.
+> **Read first:**
+> - Art. 42 in `regulations.pdf`.
+> - [`notes/seminars-conferences-summary.md`](notes/seminars-conferences-summary.md): what to build, and why.
+> - [`notes/seminars-conferences-tasks.md`](notes/seminars-conferences-tasks.md): the ground rules, the decisions to confirm, and the e-mail proposal behind the rows below.
 >
-> Branch as `feature/A42.<n>-…`. A42.4 and A42.5 can run in parallel once A42.3 is merged.
+> Open questions **#9–#13** in `open-regulatory-questions.md` belong to this slice. The slice's
+> glossary terms are in [`notes/conventions.md`](notes/conventions.md) §2.
+>
+> **Two rules that shape every task.** (1) Status machines copy **V2**: edges are rows, and the
+> guard reads `app.actor_*`. Do not copy V26's hardcoded trigger. (2) V26's
+> `student_conference_participation` covers *external* conferences. Do **not** extend it.
+>
+> **Order.** The rows are in the order to build them; `Step` is that order. Fix **RC.1–RC.6 first**. RC.1
+> in particular changes who may approve a commission (A42.3c), and only A42.0a / A42.0b can usefully
+> run before it. Rows with the same step number can run in parallel. **Conferences (steps 15–18)
+> come before the seminar review loop (steps 19–23):** КОНФ-1 has no prerequisite, so students meet it
+> first (semester II), and once commissions exist it runs end to end without the review loop.
+>
+> **Branch** as `feature/A42.<n>-…`. **Migrations** take the next free number when the task starts (V33 at v2.3.0), so they follow build order; each cites its article, docx
+> section or diagram. **With every task**, not as a separate step: strings go in all three
+> `messages*` bundles (no hardcoded flash messages, see TX.1), every DB rule gets a constraint test,
+> and every new controller gets a `@WebMvcTest`.
 
-| ☐ | # | Task | Size | Blocked by | Files |
-|---|---|---|---|---|---|
-| ☐ | **A42.1** | **Definitions and events.** `activity_definition` holds the Art. 42 rows per programme (kind, semester, ECTS, `min_pages`, `notice_days_min`, prerequisite), seeded rather than hardcoded. `activity_event` has the lifecycle DRAFT → OPEN → CLOSED → SCHEDULED → PUBLISHED → HELD → ARCHIVED, and a trigger refuses PUBLISHED later than `notice_days_min` before `held_on` (Art. 42(4), seven days). Includes the coordinator's `/activities/**` and a public `/conferences` agenda | M | — | `db/migration/` (next free V), `web/activities/` |
-| ☐ | **A42.2** | **The student's пријава (O9-ПДС / O11-ГК).** `activity_submission` with a V2-style status lookup, `activity_allowed_transition` keyed on kind (with `windowed`, `requires_reason` and `member_only`), an audit table, and a guard trigger. The guard checks the page minimum (Art. 42(2): над 5 / над 10) and the prerequisite chain (КОНФ-2 needs СЕМ-1, КОНФ-3 needs СЕМ-2). Uploads go through `DocumentStorage`. The coordinator can return a submission or accept it, and gets a printable O12 list (diagram A.1) | M | A42.1 | `db/migration/` (next free V), `web/activities/`, `/my/activities` |
-| ☐ | **A42.3** | **Commissions.** `commission` (one per submission) and `commission_member` (FK `app_user`). A trigger requires exactly 3 members. For a conference the composition is strict per Art. 42(4): a `DOCTORAL_BOARD` member, a `COORDINATOR` and the student's mentor. Proposal is by the mentor or the совет, and approval by the совет (open question #9, both readings encoded). `member_only` edges are checked against membership | M | A42.2 | `db/migration/` (next free V), `config/DevDataSeeder` |
-| ☐ | **A42.4** | **Seminar review loop** (diagram A.3). Per-member comments, then the student corrects and resubmits. REVIEWED needs all 3 signatures on the latest version, and signatures reset on a new upload. REVIEWED → PASSED is the coordinator's validation, a faculty practice rather than Art. 42 (docx §5.1) | M | A42.3 | `db/migration/` (next free V), `/commission/**` |
-| ☐ | **A42.5** | **Holding a conference and the записник** (diagram A.2). Per candidate, in agenda order, the outcome is PASSED or NOT_PASSED, and needs all 3 signatures. Includes a printable записник. The view `doctoral_student_activity_ects` puts the earned ECTS into the досие | M | A42.3 | `db/migration/` (next free V), `/commission/**` |
+| ☐ | Step | # | Task | Size | Blocked by | Files |
+|---|---|---|---|---|---|---|
+| ☐ | 1 | **A42.0a** | **Glossary terms.** `ActivityDefinition`, `ActivityEvent`, `ActivitySubmission`, `Commission`, `CommissionMember`, `ActivityKind` (SEMINAR / CONFERENCE), записник → `minutes`, рецензија → `review`, O9-ПДС / O10-СТ / O11-ГК / O12, each with its Macedonian source term. H.1 already put most of these in `conventions.md` §2; the form codes are what is left | S | — | project glossary |
+| ☐ | 1 | **A42.0b** | **File the new open questions** (summary §9) in `open-regulatory-questions.md`: seminar записник vs. рецензија, where the seminar presentation happens, late submissions after the deadline, and the scope of the docx §2.3 simplification | S | — | `docs/notes/` |
+| ☐ | 2 | **A42.1a** | **`activity_definition` and its seed.** Programme, kind, ordinal, semester, ECTS, `min_pages` (NULL for conferences), `notice_days_min`, `presentation_minutes`, `prerequisite_definition_id`. Five rows per programme: КОНФ-1 (II, 4), СЕМ-1 (III, 3, > 5 pages), КОНФ-2 (IV, 4, needs СЕМ-1), СЕМ-2 (V, 3, > 10 pages), КОНФ-3 (VI, 4, needs СЕМ-2). Entity + repository | M | RC.1–RC.6 | `db/migration/`, `model/` |
+| ☐ | 3 | **A42.1b** | **`activity_event` and its lifecycle.** Definition, academic year, submission deadline, `held_on`, venue, school representative (FK `app_user`, `DOCTORAL_BOARD`), status. **DRAFT → OPEN → CLOSED → SCHEDULED → PUBLISHED → HELD → ARCHIVED** as transition rows, plus a status history. A seminar event may skip SCHEDULED / PUBLISHED (no publication deadline is prescribed for it) | M | A42.1a | `db/migration/`, `model/` |
+| ☐ | 4 | **A42.1c** | **The 7-day notice trigger** (Art. 42(4)). Refuse `→ PUBLISHED` when `held_on - now() < notice_days_min`, and refuse a later `held_on` change that would break it | S | A42.1b | `db/migration/` |
+| ☐ | 4 | **A42.0c** | **Demo data.** An enrolled doctoral student and two extra professors (for 3-member commissions) in `DevDataSeeder`; reuse `mentor`, `koordinator`, `sovet`, `strucen` | S | A42.1a | `config/DevDataSeeder` |
+| ☐ | 5 | **A42.1d** | **Coordinator screens `/activities/**`.** Definitions (read-only); create an event and edit it while DRAFT; step the lifecycle (open with a deadline, close, record the school's date and representative, publish, mark held, archive) | M | A42.1b | `web/activities/`, `templates/` |
+| ☐ | 6 | **A42.2a** | **`activity_submission` schema.** Student, event, title, status, agenda position, `prerequisite_submission_id`. V2-style status lookup and `activity_allowed_transition` keyed on kind (`windowed`, `requires_reason`, `member_only`), plus an audit table. Proposed statuses (confirm first): **seminar** DRAFT → SUBMITTED ⇄ RETURNED → ACCEPTED → UNDER_REVIEW ⇄ CHANGES_REQUESTED → REVIEWED → PASSED; **conference** DRAFT → SUBMITTED ⇄ RETURNED → ACCEPTED → PASSED / NOT_PASSED; WITHDRAWN from any non-final state | M | A42.1b | `db/migration/`, `model/` |
+| ☐ | 7 | **A42.2b** | **The submission guard.** Only while the event is OPEN; page count above `min_pages` (Art. 42(2)); prerequisite: КОНФ-2 / КОНФ-3 need a REVIEWED-or-PASSED submission of the prerequisite seminar by the **same student**, and the presented paper links to it (D6, D11); reason when `requires_reason`. The semester check is added later by A42.0d | M | A42.2a | `db/migration/` |
+| ☐ | 7 | **A42.2c** | **Versioned uploads** through `DocumentStorage`: each resubmission is a new version, and older ones are kept. New document types: O9-ПДС, O11-ГК, seminar paper, conference paper, presentation | M | A42.2a | `service/`, `db/migration/` |
+| ☐ | 8 | **A42.2e** | **Coordinator intake (diagram A.1).** Per-event inbox: check the documents, **return with a reason** or **accept**; order accepted conference submissions into the agenda | M | A42.2b | `web/activities/` |
+| ☐ | 8 | **A42.2d** | **Student screen `/my/activities`.** The five obligations with state and ECTS; fill and submit O9-ПДС / O11-ГК; for КОНФ-2/3 the reviewed seminar paper is preselected; see return reasons, correct, resubmit; withdraw | M | A42.2b, A42.2c | `web/candidate/`, `templates/` |
+| ☐ | 9 | **A42.2f** | **Printable O12**: after CLOSED, the list of registered students in print CSS, for the школа за докторски студии | S | A42.2e | `templates/` |
+| ☐ | 9 | **A42.1e** | **Announcement banner** (diagram A.1 note). While an event is OPEN, each enrolled student with that obligation, and their mentor, sees it with the deadline. Stands in for e-mail until A42.8 is agreed | S | A42.1d, A42.2a | `templates/fragments.html` |
+| ☐ | 9 | **A42.1f** | **Public agenda `/conferences`.** PUBLISHED and HELD events: date, venue, participants in order, paper titles. No login | S | A42.2e | `web/`, `config/SecurityConfig` |
+| ☐ | 10 | **A42.3a** | **`commission` and `commission_member`.** One per seminar submission, and one per conference **per candidate**, since the mentor differs (confirm). Members are FKs to `app_user`; proposal and approval status with actor and time | M | A42.2a | `db/migration/`, `model/` |
+| ☐ | 11 | **A42.3d** | **`member_only` edges** are checked against commission membership in the guard, not only the role | S | A42.3a | `db/migration/` |
+| ☐ | 11 | **A42.3b** | **Composition triggers.** Exactly 3 members. **Seminar:** includes the student's mentor (the other two are "as a rule", so warn, don't refuse). **Conference** (strict, Art. 42(4)): one `DOCTORAL_BOARD` member, the раководител / кораководител (`COORDINATOR` stands in, #4), and the student's mentor | M | A42.3a | `db/migration/` |
+| ☐ | 12 | **A42.3c** | **Proposal and approval (#9).** `MENTOR` or `SP_COUNCIL` proposes a seminar commission. **Only `SP_COUNCIL` approves** (Art. 42(2): *„определена од советот“*; not `COORDINATOR`, see RC.1). Rows in the transition table. Approval moves the submission ACCEPTED → UNDER_REVIEW | M | A42.3b, RC.1 | `db/migration/` |
+| ☐ | 13 | **A42.3e** | **Commission screens.** Mentor or Совет proposes, the Совет approves; for conferences the coordinator assembles the commission once the school names its representative | M | A42.3c | `web/`, `templates/` |
+| ☐ | 14 | **A42.5a** | **Conference outcome and signatures.** Per candidate on a HELD event: PASSED (ОСВОЕНИ ЕКТС) or NOT_PASSED (НЕОСВОЕНИ ЕКТС), needing all 3 signatures. A partial `UNIQUE` allows one PASSED per student per definition and any number of NOT_PASSED attempts (#11) | M | A42.3e | `db/migration/` |
+| ☐ | 15 | **A42.5b** | **Conference session screen (diagram A.2).** Walk the agenda (call the candidate → presentation → discussion → evaluation), record the outcome, members sign; repeat until the agenda is done, then the event can go → HELD | M | A42.5a, A42.1d | `web/commission/`, `templates/` |
+| ☐ | 16 | **A42.5c** | **Printable записник** with ОСВОЕНИ / НЕОСВОЕНИ ЕКТС and the 3 signatures, filed to the досие | S | A42.5b | `templates/` |
+| ☐ | 16 | **A42.5d** | **Retake.** A NOT_PASSED student may submit to a later event of the same definition; the guard allows it and the student screen offers it | S | A42.5a, A42.2b | `db/migration/`, `web/candidate/` |
+| ☐ | 17 | **A42.4a** | **Seminar review comments and signatures.** Per-member comments tied to a **submission version**, per-member signatures on the review; a new upload resets every signature; REVIEWED needs **all 3 signatures on the latest version** | M | A42.3e | `db/migration/` |
+| ☐ | 18 | **A42.4b** | **Commission screen (seminar).** Read the latest version, comment, request changes (→ CHANGES_REQUESTED), sign | M | A42.4a | `web/commission/`, `templates/` |
+| ☐ | 18 | **A42.4c** | **Student correction loop (diagram A.3).** See each member's comments, upload a corrected version, resubmit (→ UNDER_REVIEW). No terminal "failed" state (#11) | S | A42.4a, A42.2d | `web/candidate/` |
+| ☐ | 19 | **A42.4d** | **Coordinator validation REVIEWED → PASSED.** Faculty practice (docx §5.1), not Art. 42; say so in the migration header | S | A42.4a | `db/migration/`, `web/activities/` |
+| ☐ | 20 | **A42.4e** | **Printable рецензија / seminar записник** with the 3 signatures and the validation. One document or two is open (A42.0b) | S | A42.4d | `templates/` |
+| ☐ | 21 | **A42.6a** | **`doctoral_student_activity_ects` view**: earned ECTS per activity (PASSED only) and the total out of 18. The first piece of RC.17 | S | A42.4d, A42.5a | `db/migration/` |
+| ☐ | 22 | **A42.6b** | **Досие display.** On the student file and `/my/activities`: each activity with date, commission, links to the рецензија / записник, ECTS. `ADMIN_OFFICE` sees the same | S | A42.6a | `web/`, `templates/` |
+| ☐ | 23 | **A42.0d** | **Store the student's current semester (I–VI)**: not stored anywhere today (`doctoral_student` has only `enrolled_at`). `current_semester` (1–6) and `current_study_year` (1–3), a change-history table, an action to advance it; then the A42.2b guard also checks `activity_definition.semester` (proposal: `>=`, so retakes work). Until then, order is enforced only by the prerequisite chain. **Design it with RC.15** (мирување Art. 77 and extensions Art. 76 change how the semester moves); the questions to settle are in the notes file | M | RC.15 design | `db/migration/`, `model/`, `service/` |
+| ☐ | 24 | **A42.7c** | **Admin hamburger menu** (`docs/sugestion.txt`): корисници / содржина / поставки, with `/activities/**` under it. Optional | S | A42.1d | `templates/fragments.html` |
+| ☐ | 25 | **A42.7d** | **Docs.** Add slice 8 to "What is built", the "before you change" pitfalls, and an end-to-end click-through in `STEP-BY-STEP.md` | S | all above | `docs/` |
 
-**Out of scope for slice 8:** the индекс signature (#10), e-mail (no mail stack exists yet; the
-A.1 announcement is a banner instead), PDF generation (the pages use print CSS), the student's
-semester (#13), and the joint seminars with other universities in Art. 42(3).
+#### E-mail notifications (⚠️ to discuss with the team first)
+
+> **Not agreed.** A proposal: a database outbox written in the caller's transaction, a scheduled
+> dispatcher, a `Mailer` with logging and SMTP implementations, and recipients always addressed through
+> `app_user.email`. **Nothing below starts until the team has settled questions E1–E6** in
+> [`notes/seminars-conferences-tasks.md`](notes/seminars-conferences-tasks.md): whether to build it now,
+> the single contact address, accounts without e-mail, duplicate accounts, which events send mail, and
+> FINKI's SMTP relay. Until then the banner (A42.1e) stands in.
+
+| ☐ | Step | # | Task | Size | Blocked by | Files |
+|---|---|---|---|---|---|---|
+| ☐ | 26 | **A42.8a** | **Mail infrastructure.** `spring-boot-starter-mail`, `phd.mail.*` / `spring.mail.*`, `Mailer` with `LoggingMailer` and `SmtpMailer`, Mailpit for dev | S | E1, E6 | `pom.xml`, `config/`, `service/` |
+| ☐ | 26 | **A42.8b** | **`notification_outbox` migration.** `recipient_user_id` (FK `app_user`), address at send time, template, JSON params, locale, status PENDING / SENT / FAILED / NO_ADDRESS, attempts, `last_error`, timestamps, source link | S | E1, E2 | `db/migration/` |
+| ☐ | 27 | **A42.8c** | **`NotificationService.enqueue(...)`.** Outbox row plus in-app notice in the caller's transaction; recipients resolved through `app_user`; duplicates removed by `lower(email)` | M | A42.8b, E3, E4 | `service/` |
+| ☐ | 28 | **A42.8d** | **Dispatcher.** `@EnableScheduling`, batches with `SKIP LOCKED`, retry with backoff, FAILED after N attempts; tests with `LoggingMailer` | M | A42.8a, A42.8b | `service/impl/` |
+| ☐ | 29 | **A42.8e** | **Templates and wiring.** `templates/mail/*.html`, subjects in all three bundles; triggers agreed in E5, starting with event OPEN (A42.1e) and submission returned (A42.2e) | M | A42.8c, E5 | `templates/mail/`, `messages*.properties` |
+| ☐ | 30 | **A42.8f** | **Coordinator view** of the outbox per event (sent / failed / no account), flagging mentors without an account | S | A42.8d | `web/activities/` |
+
+**Out of scope for slice 8:** the индекс signature (#10; additive later, one status after PASSED),
+PDF generation (the pages use print CSS), joint seminars with other universities (Art. 42(3)), the
+year-1 preparatory activities, and the thesis defence (Art. 43). E-mail is not out of scope any
+more, but it waits on the team decision above.
 
 ---
 
