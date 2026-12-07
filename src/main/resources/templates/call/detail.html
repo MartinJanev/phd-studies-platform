@@ -30,6 +30,77 @@
     </form>
     <p class="hint" th:unless="${nextStatus}" th:text="#{calls.archivedHint}">This конкурс is archived.</p>
 
+    <!-- TX.6. The рокови are shown at every status and editable at one: DRAFT. From
+         publication they are part of the public act (Art. 20(5), Art. 30) and V33 refuses
+         the change — so past DRAFT the page says so and offers no form. -->
+    <h2 id="schedule" th:text="#{calls.scheduleHeading}">Deadlines</h2>
+    <table>
+        <tbody>
+        <tr>
+            <th th:text="#{calls.submissionDeadline}">Submission deadline</th>
+            <td th:text="${#temporals.format(call.submissionDeadline, 'dd.MM.yyyy')}">01.01.2030</td>
+        </tr>
+        <tr>
+            <th th:text="#{calls.preliminaryListDate}">Preliminary list</th>
+            <td th:text="${#temporals.format(call.preliminaryListDate, 'dd.MM.yyyy')}">01.01.2030</td>
+        </tr>
+        <tr>
+            <th th:text="#{calls.appealDeadline}">Appeal deadline</th>
+            <td th:text="${#temporals.format(call.appealDeadline, 'dd.MM.yyyy')}">01.01.2030</td>
+        </tr>
+        <tr>
+            <th th:text="#{calls.finalListDate}">Final list</th>
+            <td th:text="${#temporals.format(call.finalListDate, 'dd.MM.yyyy')}">01.01.2030</td>
+        </tr>
+        <tr>
+            <th th:text="#{calls.enrollmentDeadline}">Enrollment deadline</th>
+            <td th:text="${#temporals.format(call.enrollmentDeadline, 'dd.MM.yyyy')}">01.01.2030</td>
+        </tr>
+        <tr>
+            <th th:text="#{calls.teachingStarts}">Teaching starts</th>
+            <td th:text="${#temporals.format(call.teachingStartsOn, 'dd.MM.yyyy')}">01.10.2030</td>
+        </tr>
+        </tbody>
+    </table>
+
+    <form th:if="${editable}" method="post" th:action="@{/calls/{id}/schedule(id=${call.id})}">
+        <label for="submissionDeadline" th:text="#{calls.submissionDeadline}">Submission deadline</label>
+        <input id="submissionDeadline" name="submissionDeadline" required
+               th:value="${#temporals.format(call.submissionDeadline, 'dd.MM.yyyy')}"
+               type="text" class="datefield" data-datepicker autocomplete="off" inputmode="numeric" th:placeholder="#{date.placeholder}" th:data-months="#{date.months}" th:data-weekdays="#{date.weekdays}" th:data-today-label="#{date.today}" th:data-clear-label="#{date.clear}" th:data-out-of-range-label="#{date.outOfRange}" data-chain="submissionDeadline|preliminaryListDate|appealDeadline|finalListDate|enrollmentDeadline|teachingStartsOn">
+
+        <label for="preliminaryListDate" th:text="#{calls.preliminaryListDate}">Preliminary list</label>
+        <input id="preliminaryListDate" name="preliminaryListDate" required
+               th:value="${#temporals.format(call.preliminaryListDate, 'dd.MM.yyyy')}"
+               type="text" class="datefield" data-datepicker autocomplete="off" inputmode="numeric" th:placeholder="#{date.placeholder}" th:data-months="#{date.months}" th:data-weekdays="#{date.weekdays}" th:data-today-label="#{date.today}" th:data-clear-label="#{date.clear}" th:data-out-of-range-label="#{date.outOfRange}" data-chain="submissionDeadline|preliminaryListDate|appealDeadline|finalListDate|enrollmentDeadline|teachingStartsOn">
+
+        <label for="appealDeadline" th:text="#{calls.appealDeadline}">Appeal deadline</label>
+        <input id="appealDeadline" name="appealDeadline" required
+               th:value="${#temporals.format(call.appealDeadline, 'dd.MM.yyyy')}"
+               type="text" class="datefield" data-datepicker autocomplete="off" inputmode="numeric" th:placeholder="#{date.placeholder}" th:data-months="#{date.months}" th:data-weekdays="#{date.weekdays}" th:data-today-label="#{date.today}" th:data-clear-label="#{date.clear}" th:data-out-of-range-label="#{date.outOfRange}" data-chain="submissionDeadline|preliminaryListDate|appealDeadline|finalListDate|enrollmentDeadline|teachingStartsOn">
+
+        <label for="finalListDate" th:text="#{calls.finalListDate}">Final list</label>
+        <input id="finalListDate" name="finalListDate" required
+               th:value="${#temporals.format(call.finalListDate, 'dd.MM.yyyy')}"
+               type="text" class="datefield" data-datepicker autocomplete="off" inputmode="numeric" th:placeholder="#{date.placeholder}" th:data-months="#{date.months}" th:data-weekdays="#{date.weekdays}" th:data-today-label="#{date.today}" th:data-clear-label="#{date.clear}" th:data-out-of-range-label="#{date.outOfRange}" data-chain="submissionDeadline|preliminaryListDate|appealDeadline|finalListDate|enrollmentDeadline|teachingStartsOn">
+
+        <label for="enrollmentDeadline" th:text="#{calls.enrollmentDeadline}">Enrollment deadline</label>
+        <input id="enrollmentDeadline" name="enrollmentDeadline" required
+               th:value="${#temporals.format(call.enrollmentDeadline, 'dd.MM.yyyy')}"
+               type="text" class="datefield" data-datepicker autocomplete="off" inputmode="numeric" th:placeholder="#{date.placeholder}" th:data-months="#{date.months}" th:data-weekdays="#{date.weekdays}" th:data-today-label="#{date.today}" th:data-clear-label="#{date.clear}" th:data-out-of-range-label="#{date.outOfRange}" data-chain="submissionDeadline|preliminaryListDate|appealDeadline|finalListDate|enrollmentDeadline|teachingStartsOn">
+
+        <label for="teachingStartsOn" th:text="#{calls.teachingStarts}">Teaching starts</label>
+        <input id="teachingStartsOn" name="teachingStartsOn" required
+               th:value="${#temporals.format(call.teachingStartsOn, 'dd.MM.yyyy')}"
+               type="text" class="datefield" data-datepicker autocomplete="off" inputmode="numeric" th:placeholder="#{date.placeholder}" th:data-months="#{date.months}" th:data-weekdays="#{date.weekdays}" th:data-today-label="#{date.today}" th:data-clear-label="#{date.clear}" th:data-out-of-range-label="#{date.outOfRange}" data-chain="submissionDeadline|preliminaryListDate|appealDeadline|finalListDate|enrollmentDeadline|teachingStartsOn">
+
+        <p class="hint" th:text="#{calls.rules}">Deadlines must be in order.</p>
+        <button class="btn" type="submit" th:text="#{calls.saveSchedule}">Save deadlines</button>
+    </form>
+    <p class="hint" th:unless="${editable}" th:text="#{calls.scheduleFrozen}">
+        The deadlines of a published call no longer change.
+    </p>
+
     <h2 th:text="#{calls.detailsHeading}">Конкурс details</h2>
     <table>
         <tbody>

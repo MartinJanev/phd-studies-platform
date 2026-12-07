@@ -62,6 +62,23 @@ appeal later — worth getting right before building.
 **Encoded:** a `version` integer on `call` for optimistic locking (Hibernate
 `@Version`) — concurrent-edit safety only.
 
+**Also encoded since TX.6 (V33) — two assumptions, on opposite sides of the question:**
+
+- *The рокови of a published конкурс never change.* `call_deadlines_draft_only_tg` refuses
+  it for every writer, `SYSTEM_ADMIN` included, with no override. Editable only while
+  `DRAFT`.
+- *The text of a published конкурс may be corrected by `SYSTEM_ADMIN`*, at `/admin/calls`:
+  назив (both languages), организатор/единица, критериуми за селекција, други елементи.
+  Each changed field writes a `call_correction` row holding the superseded text, the actor
+  and the конкурс's status at the time, so the wording a candidate applied under stays
+  recoverable. The coordinator's own screen remains `DRAFT`-only.
+
+  This is the part that guesses. It treats a correction as a typo fix, not an amendment —
+  but nothing stops an administrator rewriting the критериуми за селекција of a конкурс
+  candidates have already applied to, and the system cannot tell the two apart. If the
+  answer below is "yes, the published version binds", this should become `DRAFT`-only too
+  (one `if` in `AdminServiceImpl.correctCall`), or the критериуми should be excluded.
+
 **Why unclear:** the spec says *"Системот треба да поддржи верзионирање на конкурсот со
 следните статуси: draft, published, active, closed, archived"*, which reads as though
 the statuses *are* the versioning. But the project conventions list the lifecycle and versioning as

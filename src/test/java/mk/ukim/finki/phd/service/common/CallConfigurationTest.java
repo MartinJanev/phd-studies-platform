@@ -374,19 +374,17 @@ class CallConfigurationTest {
         Long id = draftCall();
         calls.updateArt20Fields(id, "ФИНКИ, УКИМ", "Критериуми.", null);
         mentors.accredit(addProgramme(id, INF, null), MENTOR, 3);
+        // The рок is put in the past while the конкурс is still a draft. This fixture used to
+        // rewrite the deadlines of a PUBLISHED конкурс to simulate time passing — the very
+        // thing V33 now refuses (TX.6), so it goes the one way that remains legal.
+        Instant now = Instant.now();
+        calls.updateSchedule(id, LocalDate.now().plusMonths(8),
+                now.minusSeconds(2 * 86_400), now.minusSeconds(86_400), now.plusSeconds(86_400),
+                now.plusSeconds(2 * 86_400), now.plusSeconds(3 * 86_400));
         calls.advance(id, "PUBLISHED");
-        assertThat(calls.openProgrammes()).hasSize(1);
 
-        // Art. 30: past the рок за пријавување it is no longer open, whatever its status.
-        jdbc.update("""
-                UPDATE call
-                   SET submission_deadline   = now() - INTERVAL '2 days',
-                       preliminary_list_date = now() - INTERVAL '1 day',
-                       appeal_deadline       = now() + INTERVAL '1 day',
-                       final_list_date       = now() + INTERVAL '2 days',
-                       enrollment_deadline   = now() + INTERVAL '3 days'
-                 WHERE id = ?
-                """, id);
+        // Art. 30: past the рок за пријавување it is not open, whatever its status.
+        assertThat(status(id)).isEqualTo("PUBLISHED");
         assertThat(calls.openProgrammes()).isEmpty();
     }
 
@@ -399,5 +397,119 @@ class CallConfigurationTest {
 
         assertThatThrownBy(() -> calls.advance(id, "PUBLISHED"))
                 .hasMessageContaining("call_published_5_months_ck");
+    }
+
+    // -----------------------------------------------------------------
+    // TX.6 — the рокови: editable while DRAFT, frozen at publication (V33)
+    // -----------------------------------------------------------------
+
+    private static final Instant APRIL = Instant.parse("2032-04-30T21:59:00Z");
+
+    private void reschedule(Long id, Instant submission) {
+        calls.updateSchedule(id, LocalDate.of(2032, 10, 1), submission,
+                submission.plusSeconds(15 * 86_400), submission.plusSeconds(25 * 86_400),
+                submission.plusSeconds(40 * 86_400), submission.plusSeconds(130 * 86_400));
+    }
+
+    @Test
+    void theDeadlinesOfADraftCanBeChanged() {
+        Long id = draftCall();
+
+        reschedule(id, APRIL);
+
+        var call = calls.call(id);
+        assertThat(call.getSubmissionDeadline()).isEqualTo(APRIL);
+        assertThat(call.getPreliminaryListDate()).isEqualTo(APRIL.plusSeconds(15 * 86_400));
+        assertThat(call.getAppealDeadline()).isEqualTo(APRIL.plusSeconds(25 * 86_400));
+        assertThat(call.getFinalListDate()).isEqualTo(APRIL.plusSeconds(40 * 86_400));
+        assertThat(call.getEnrollmentDeadline()).isEqualTo(APRIL.plusSeconds(130 * 86_400));
+        assertThat(call.getTeachingStartsOn()).isEqualTo(LocalDate.of(2032, 10, 1));
+        // nothing else about the конкурс moved
+        assertThat(status(id)).isEqualTo("DRAFT");
+        assertThat(call.getName()).isEqualTo("Конкурс 2030/2031");
+    }
+
+    /** Art. 30: an edit is held to the same order as a new конкурс. */
+    @Test
+    void anEditedScheduleMustStillBeInOrder() {
+        Long id = draftCall();
+        Instant before = calls.call(id).getSubmissionDeadline();
+
+        // приговор before the прелиминарна листа it would be filed against
+        assertThatThrownBy(() -> calls.updateSchedule(id, LocalDate.of(2032, 10, 1), APRIL,
+                APRIL.plusSeconds(25 * 86_400), APRIL.plusSeconds(15 * 86_400),
+                APRIL.plusSeconds(40 * 86_400), APRIL.plusSeconds(130 * 86_400)))
+                .hasMessageContaining("call_deadline_order_ck");
+
+        assertThat(calls.call(id).getSubmissionDeadline()).isEqualTo(before);
+    }
+
+    @Test
+    void theDeadlinesCannotBeChangedOncePublished() {
+        Long id = publishableCall();
+        calls.advance(id, "PUBLISHED");
+        Instant before = calls.call(id).getSubmissionDeadline();
+
+        // thrown as a message key, so the screen can say why without translating anything
+        assertThatThrownBy(() -> reschedule(id, APRIL))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("calls.error.scheduleNotDraft");
+
+        assertThat(calls.call(id).getSubmissionDeadline()).isEqualTo(before);
+    }
+
+    /**
+     * {@code call_deadlines_draft_only_tg} (V33). The service check above is a courtesy; the
+     * rule belongs to the database, so it must hold for a caller that goes straight to SQL —
+     * for each of the five рокови, and at every status after DRAFT.
+     */
+    @Test
+    void theDatabaseFreezesEveryDeadlineOfAPublishedCallEvenWithoutTheService() {
+        Long id = publishableCall();
+        calls.advance(id, "PUBLISHED");
+
+        for (String column : List.of("submission_deadline", "preliminary_list_date", "appeal_deadline",
+                "final_list_date", "enrollment_deadline")) {
+            // one second later keeps call_deadline_order_ck satisfied, so only V33 can refuse
+            assertThatThrownBy(() -> jdbc.update(
+                    "UPDATE call SET " + column + " = " + column + " + INTERVAL '1 second' WHERE id = ?", id))
+                    .as(column)
+                    .hasMessageContaining("cannot be changed once it has been published");
+        }
+
+        calls.advance(id, "ACTIVE");
+        assertThatThrownBy(() -> jdbc.update(
+                "UPDATE call SET submission_deadline = submission_deadline + INTERVAL '1 day' WHERE id = ?", id))
+                .hasMessageContaining("status ACTIVE");
+    }
+
+    /**
+     * The freeze compares values, it does not fire on the column being named: Hibernate names
+     * every column in every UPDATE, so a column-scoped trigger would have refused the
+     * lifecycle itself (the mistake V27 repaired elsewhere).
+     */
+    @Test
+    void aPublishedCallCanStillBeWrittenWhenItsDeadlinesDoNotMove() {
+        Long id = publishableCall();
+        calls.advance(id, "PUBLISHED");
+
+        // the same value, named explicitly — exactly what a Hibernate UPDATE does
+        assertThat(jdbc.update("UPDATE call SET submission_deadline = submission_deadline, name = 'Конкурс' WHERE id = ?", id))
+                .isEqualTo(1);
+        calls.advance(id, "ACTIVE");
+        calls.advance(id, "CLOSED");
+        assertThat(status(id)).isEqualTo("CLOSED");
+    }
+
+    /** It is judged by the status the конкурс had, so an edit and the publication can share a statement. */
+    @Test
+    void aDraftsDeadlinesMayMoveInTheSameStatementThatPublishesIt() {
+        Long id = publishableCall();
+
+        assertThat(jdbc.update("""
+                UPDATE call SET status = 'PUBLISHED', published_on = CURRENT_DATE,
+                                enrollment_deadline = enrollment_deadline + INTERVAL '1 day'
+                 WHERE id = ?""", id)).isEqualTo(1);
+        assertThat(status(id)).isEqualTo("PUBLISHED");
     }
 }

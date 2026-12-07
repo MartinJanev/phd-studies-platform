@@ -115,6 +115,32 @@ public class CallController {
         return "redirect:/calls/" + id;
     }
 
+    /**
+     * The рокови, while the конкурс is still a draft (TX.6). Same wire format and the same
+     * end-of-day reading as {@link #create}; V33 refuses the change once it is published.
+     */
+    @PostMapping("/{id}/schedule")
+    public String updateSchedule(@PathVariable Long id,
+                                 @RequestParam @DateTimeFormat(pattern = "dd.MM.yyyy") LocalDate teachingStartsOn,
+                                 @RequestParam @DateTimeFormat(pattern = "dd.MM.yyyy") LocalDate submissionDeadline,
+                                 @RequestParam @DateTimeFormat(pattern = "dd.MM.yyyy") LocalDate preliminaryListDate,
+                                 @RequestParam @DateTimeFormat(pattern = "dd.MM.yyyy") LocalDate appealDeadline,
+                                 @RequestParam @DateTimeFormat(pattern = "dd.MM.yyyy") LocalDate finalListDate,
+                                 @RequestParam @DateTimeFormat(pattern = "dd.MM.yyyy") LocalDate enrollmentDeadline,
+                                 RedirectAttributes redirect) {
+        try {
+            calls.updateSchedule(id, teachingStartsOn, endOfDay(submissionDeadline),
+                    endOfDay(preliminaryListDate), endOfDay(appealDeadline), endOfDay(finalListDate),
+                    endOfDay(enrollmentDeadline));
+            redirect.addFlashAttribute("noticeKey", "calls.scheduleSaved");
+        } catch (RuntimeException e) {
+            // Out of order arrives as constraint.call_deadline_order_ck, a конкурс that is no
+            // longer a draft as calls.error.scheduleNotDraft — both already say why.
+            redirect.addFlashAttribute("errorKey", errorKeys.of(e, "calls.error.schedule"));
+        }
+        return "redirect:/calls/" + id + "#schedule";
+    }
+
     @PostMapping("/{id}/programmes")
     public String addProgramme(@PathVariable Long id,
                                @RequestParam Long studyProgramId,

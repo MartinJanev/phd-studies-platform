@@ -58,6 +58,35 @@ public class AdminController {
         return "redirect:/admin/applications";
     }
 
+    // ---- конкурси (TX.6) ---------------------------------------------------
+
+    @GetMapping("/calls")
+    public String calls(Model model) {
+        model.addAttribute("calls", admin.allCalls());
+        model.addAttribute("corrections", admin.callCorrections());
+        return "admin/calls";
+    }
+
+    /** Correct a конкурс's text, at any status. Recorded per field, as the logged-in account. */
+    @PostMapping("/calls/{id}")
+    public String correctCall(@PathVariable Long id,
+                              @RequestParam String name,
+                              @RequestParam(required = false) String nameEn,
+                              @RequestParam String organizerUnit,
+                              @RequestParam(required = false) String selectionCriteria,
+                              @RequestParam(required = false) String otherElements,
+                              RedirectAttributes redirect) {
+        try {
+            admin.correctCall(id, new AdminService.CallText(name, nameEn, organizerUnit,
+                    selectionCriteria, otherElements), currentUser.requireUsername());
+            redirect.addFlashAttribute("noticeKey", "admin.calls.notice.saved");
+        } catch (RuntimeException e) {
+            // e.g. V15: a published конкурс cannot be left without критериуми за селекција.
+            redirect.addFlashAttribute("errorKey", errorKeys.of(e, "admin.calls.error.save"));
+        }
+        return "redirect:/admin/calls";
+    }
+
     @PostMapping("/applications/{id}/delete")
     public String delete(@PathVariable Long id, RedirectAttributes redirect) {
         try {

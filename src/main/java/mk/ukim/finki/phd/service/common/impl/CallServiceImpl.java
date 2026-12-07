@@ -137,6 +137,27 @@ public class CallServiceImpl implements CallService {
 
     @Override
     @Transactional
+    public void updateSchedule(Long callId, LocalDate teachingStartsOn, Instant submissionDeadline,
+                               Instant preliminaryListDate, Instant appealDeadline, Instant finalListDate,
+                               Instant enrollmentDeadline) {
+        Call c = call(callId);
+        // V33 refuses this at the database as well. Checking here is what lets the screen say
+        // why, in words, instead of surfacing a trigger's exception.
+        if (!"DRAFT".equals(c.getStatus())) {
+            throw new IllegalStateException("calls.error.scheduleNotDraft");
+        }
+        c.setTeachingStartsOn(teachingStartsOn);
+        c.setSubmissionDeadline(submissionDeadline);
+        c.setPreliminaryListDate(preliminaryListDate);
+        c.setAppealDeadline(appealDeadline);
+        c.setFinalListDate(finalListDate);
+        c.setEnrollmentDeadline(enrollmentDeadline);
+        // The order of the five is call_deadline_order_ck's to judge (V1), as on creation.
+        calls.saveAndFlush(c);
+    }
+
+    @Override
+    @Transactional
     public void addProgramme(Long callId, Long studyProgramId, ProgrammeConfig config) {
         CallStudyProgram csp = new CallStudyProgram();
         csp.setCall(requireDraft(callId));

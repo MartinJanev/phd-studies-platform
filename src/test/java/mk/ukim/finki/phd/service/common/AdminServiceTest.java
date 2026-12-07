@@ -152,4 +152,140 @@ class AdminServiceTest {
         assertThat(jdbc.queryForObject("SELECT status FROM application WHERE id = ?", String.class, SUBMITTED))
                 .isEqualTo("SUBMITTED");
     }
+
+    // ---- TX.6: correcting a конкурс ------------------------------------------
+    // The seeded конкурс 1 is PUBLISHED — the case the coordinator's own screen refuses.
+
+    private static final long CALL = 1L;
+
+    private static AdminService.CallText seededText() {
+        return new AdminService.CallText("Call", "Call", "FINKI", "Selection criteria", null);
+    }
+
+    private java.util.List<java.util.Map<String, Object>> corrections() {
+        return jdbc.queryForList("""
+                SELECT field, old_value, new_value, call_status, actor_user
+                  FROM call_correction WHERE call_id = ? ORDER BY id""", CALL);
+    }
+
+    @Test
+    void a_published_call_can_be_corrected_and_each_changed_field_is_recorded() {
+        admin.correctCall(CALL, new AdminService.CallText("Конкурс 2030/2031", "Call", "FINKI",
+                "Просек 60%, интерес 40%.", null), "admin");
+
+        assertThat(jdbc.queryForMap("SELECT name, name_en, organizer_unit, selection_criteria FROM call WHERE id = ?", CALL))
+                .containsEntry("name", "Конкурс 2030/2031")
+                .containsEntry("name_en", "Call")
+                .containsEntry("organizer_unit", "FINKI")
+                .containsEntry("selection_criteria", "Просек 60%, интерес 40%.");
+
+        // two fields changed, so two rows: the superseded text is kept, and the override names
+        // who made it and that the конкурс was already published at the time
+        assertThat(corrections()).hasSize(2);
+        assertThat(corrections().get(0))
+                .containsEntry("field", "name")
+                .containsEntry("old_value", "Call")
+                .containsEntry("new_value", "Конкурс 2030/2031")
+                .containsEntry("call_status", "PUBLISHED")
+                .containsEntry("actor_user", "admin");
+        assertThat(corrections().get(1))
+                .containsEntry("field", "selectionCriteria")
+                .containsEntry("old_value", "Selection criteria")
+                .containsEntry("new_value", "Просек 60%, интерес 40%.");
+    }
+
+    @Test
+    void saving_without_changing_anything_records_nothing() {
+        admin.correctCall(CALL, seededText(), "admin");
+
+        assertThat(corrections()).isEmpty();
+    }
+
+    @Test
+    void an_optional_field_can_be_filled_in_and_cleared_again() {
+        admin.correctCall(CALL, new AdminService.CallText("Call", "Call", "FINKI", "Selection criteria",
+                "  Пријавите се поднесуваат електронски.  "), "admin");
+        admin.correctCall(CALL, seededText(), "admin");
+
+        assertThat(corrections()).hasSize(2);
+        assertThat(corrections().get(0)).containsEntry("field", "otherElements")
+                .containsEntry("old_value", null)
+                .containsEntry("new_value", "Пријавите се поднесуваат електронски.");
+        assertThat(corrections().get(1)).containsEntry("old_value", "Пријавите се поднесуваат електронски.")
+                .containsEntry("new_value", null);
+    }
+
+    @Test
+    void a_blank_english_name_falls_back_to_the_name_as_it_does_on_creation() {
+        admin.correctCall(CALL, new AdminService.CallText("Конкурс", " ", "FINKI", "Selection criteria", null), "admin");
+
+        assertThat(jdbc.queryForObject("SELECT name_en FROM call WHERE id = ?", String.class, CALL))
+                .isEqualTo("Конкурс");
+    }
+
+    /** V15: the criteria candidates are ranked against are required from publication onward. */
+    @Test
+    void a_published_call_cannot_be_left_without_selection_criteria_and_nothing_is_recorded() {
+        assertThatThrownBy(() -> admin.correctCall(CALL,
+                new AdminService.CallText("Renamed", "Renamed", "FINKI", "  ", null), "admin"))
+                .hasMessageContaining("call_selection_criteria_required_ck");
+
+        // the whole correction rolled back: neither the rename nor its audit row survived
+        assertThat(jdbc.queryForObject("SELECT name FROM call WHERE id = ?", String.class, CALL)).isEqualTo("Call");
+        assertThat(corrections()).isEmpty();
+    }
+
+    @Test
+    void a_blank_name_or_organizer_is_refused_with_a_message_key() {
+        assertThatThrownBy(() -> admin.correctCall(CALL,
+                new AdminService.CallText("   ", "Call", "FINKI", "Selection criteria", null), "admin"))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessage("admin.calls.error.required");
+        assertThatThrownBy(() -> admin.correctCall(CALL,
+                new AdminService.CallText("Call", "Call", "", "Selection criteria", null), "admin"))
+                .hasMessage("admin.calls.error.required");
+
+        assertThat(corrections()).isEmpty();
+    }
+
+    /** A correction is text only: the рокови, the year and the status are not its to move. */
+    @Test
+    void correcting_a_call_leaves_its_deadlines_year_and_status_alone() {
+        String before = jdbc.queryForObject("""
+                SELECT concat_ws('|', academic_year, status, published_on, teaching_starts_on, submission_deadline,
+                                 preliminary_list_date, appeal_deadline, final_list_date, enrollment_deadline)
+                  FROM call WHERE id = ?""", String.class, CALL);
+
+        admin.correctCall(CALL, new AdminService.CallText("Конкурс", "Call", "ФИНКИ", "Критериуми.", "Друго."), "admin");
+
+        assertThat(jdbc.queryForObject("""
+                SELECT concat_ws('|', academic_year, status, published_on, teaching_starts_on, submission_deadline,
+                                 preliminary_list_date, appeal_deadline, final_list_date, enrollment_deadline)
+                  FROM call WHERE id = ?""", String.class, CALL)).isEqualTo(before);
+    }
+
+    @Test
+    void the_recorded_corrections_are_listed_newest_first_with_their_call() {
+        admin.correctCall(CALL, new AdminService.CallText("First", "Call", "FINKI", "Selection criteria", null), "admin");
+        admin.correctCall(CALL, new AdminService.CallText("Second", "Call", "FINKI", "Selection criteria", null), "admin");
+
+        var listed = admin.callCorrections();
+
+        assertThat(listed).extracting(c -> c.getNewValue()).containsExactly("Second", "First");
+        // readable outside a transaction, which is how the template reads it (open-in-view is off)
+        assertThat(listed.get(0).getCall().getAcademicYear()).isEqualTo("2030/2031");
+        assertThat(listed.get(0).getCallStatus()).isEqualTo("PUBLISHED");
+    }
+
+    @Test
+    void the_audit_table_refuses_a_row_that_changes_nothing_or_names_no_call() {
+        assertThatThrownBy(() -> jdbc.update("""
+                INSERT INTO call_correction (call_id, field, old_value, new_value, call_status, actor_user)
+                VALUES (1, 'name', 'same', 'same', 'PUBLISHED', 'admin')"""))
+                .hasMessageContaining("call_correction_changed_ck");
+        assertThatThrownBy(() -> jdbc.update("""
+                INSERT INTO call_correction (call_id, field, old_value, new_value, call_status, actor_user)
+                VALUES (999, 'name', 'old', 'new', 'PUBLISHED', 'admin')"""))
+                .hasMessageContaining("call_correction_call_fk");
+    }
 }

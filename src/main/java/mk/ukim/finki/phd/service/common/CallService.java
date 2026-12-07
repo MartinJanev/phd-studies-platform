@@ -73,6 +73,22 @@ public interface CallService {
     void updateArt20Fields(Long callId, String organizerUnit, String selectionCriteria,
                            String otherElements);
 
+    /**
+     * Change when teaching starts and the five рокови of Art. 30, while the конкурс is DRAFT.
+     *
+     * <p>DRAFT only, and unlike {@link #updateArt20Fields} that is a database rule as well
+     * (V33): from publication the рокови are part of the public act — Art. 20(5) requires
+     * them to be in it, candidates order their affairs by them, and V16/V17 hold candidates
+     * to two of them. A refusal for that reason is thrown as
+     * {@code calls.error.scheduleNotDraft}, a key the screen can show as it is.
+     *
+     * <p>The order of the five ({@code call_deadline_order_ck}) and Art. 20(4)'s five months
+     * ({@code call_published_5_months_ck}) are still the database's to judge, as on creation.
+     */
+    void updateSchedule(Long callId, LocalDate teachingStartsOn, Instant submissionDeadline,
+                        Instant preliminaryListDate, Instant appealDeadline, Instant finalListDate,
+                        Instant enrollmentDeadline);
+
     /** Add a study programme to a конкурс (Art. 20(5), Art. 23(2)). */
     void addProgramme(Long callId, Long studyProgramId, ProgrammeConfig config);
 

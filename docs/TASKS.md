@@ -128,7 +128,7 @@ what still bites:
 | ✅ | **TX.3** | **Stop surfacing raw `e.getMessage()` to users** — several controllers pass exception text straight to the view. Related to TX.1 and TX.2 | M | TX.1 | `web/**` |
 | ✅ | **TX.4** | **Status history timeline** on the candidate's application detail. `application_status_change` already holds every step with actor and timestamp; nothing displays it | S | — | `web/admission/candidate/`, `templates/candidate/` |
 | ✅ | **TX.5** | **`@WebMvcTest` coverage for the new screens.** The конкурс, review, council, appeal, mentor and enrollment screens have tests; `CandidateApplicationController`, `BoardController`, `AdminController` and `OpenCallController` have none | M | — | `src/test/java/.../web/` |
-| ☐ | **TX.6** | **Let `SYSTEM_ADMIN` edit a конкурс, and let a `DRAFT` конкурс's рокови be edited.** The admin tools edit applications but not конкурси; and a конкурс's five deadlines cannot be changed after creation even while it is still `DRAFT` and nobody has applied | M | — | `web/common/call/`, `web/common/admin/`, `templates/call/` |
+| ✅ | **TX.6** | **Let `SYSTEM_ADMIN` edit a конкурс, and let a `DRAFT` конкурс's рокови be edited.** The admin tools edit applications but not конкурси; and a конкурс's five deadlines cannot be changed after creation even while it is still `DRAFT` and nobody has applied | M | — | `web/common/call/`, `web/common/admin/`, `templates/call/` |
 | ☐ | **TX.8** | **A студентско досие outlives its enrollment.** `SYSTEM_ADMIN` can move an application out of `ENROLLED` and `doctoral_student` stays — V6 guard 3 checks the status only at INSERT. Leaves a матичен број on an application that is not enrolled. **Read `open-regulatory-questions.md` #5 first: what the досие should do is genuinely unanswered** | M | — | `db/migration/`, `service/*/impl/` |
 | ☐ | **TX.9** | **Nothing scopes a `COORDINATOR` to a programme.** Any координатор may affix the Art. 32(2) `HEAD` signature to *any* договор in the system, and the same gap applies to the academic-review screens under `/council/**`. **Not a quick fix: no coordinator↔programme link exists** in the model or the schema, so this is modelling work before it is authorization work | **L** | — | `model/`, `db/migration/`, `service/*/impl/` |
 | ☐ | **TX.10** | **`application.status` can drift apart from the records that describe it.** `eligibility_outcome` and `doctoral_student` are both written beside a status change and then never re-checked, so an out-of-band edit desyncs them: an application can be missing from *both* `/council/queue` and `/council/decided`, or appear in both at once. Same family as **TX.8** — read that and `open-regulatory-questions.md` #5 together | M | — | `db/migration/`, `service/*/impl/` |
@@ -183,7 +183,18 @@ what still bites:
     clears the dependent record when the status rewinds, or one that refuses the rewind — and
     which of those is correct is the same unanswered question as
     `open-regulatory-questions.md` #5.
-- **TX.11 and TX.6 overlap; do them together.** TX.6 wants a `DRAFT` конкурс's рокови
+- **TX.6 is done, and it took one decision worth knowing about.** The рокови are editable
+  while `DRAFT` and frozen from publication for everyone, `SYSTEM_ADMIN` included (V33's
+  `call_deadlines_draft_only_tg`, no override hatch). The administrator's correction at
+  `/admin/calls` is **text only** — назив in both languages, организатор/единица, критериуми
+  за селекција, други елементи — and it does work on a published конкурс, because that is
+  the typo the coordinator's `DRAFT`-only screen cannot fix. Every field it changes is
+  recorded in `call_correction` with the superseded text and the actor. That is an
+  assumption, not settled law: it is written up under **#3** in
+  `open-regulatory-questions.md`, and narrowing it to `DRAFT` is one `if` in
+  `AdminServiceImpl.correctCall`.
+- **TX.11 and TX.6 overlap; do them together.** (TX.6 went first — see above. What TX.11
+  still needs is unchanged: `call_correction` records text, not lifecycle steps.) TX.6 wants a `DRAFT` конкурс's рокови
   editable, TX.11 wants a lifecycle step reversible. Both are "undo something about a
   конкурс", both stop at the same line — whether the конкурс has been published — and both
   need the same thing that does not exist yet: a **status history for `call`**. `application`
@@ -392,7 +403,7 @@ audit, as distinct from "what do I build next" above. Legend: ✅ done · 🟡 p
 | **критериуми за селекција** | ✅ `call.selection_criteria` (V15); required at publication |
 | висина на школарина **и другите давачки** | ✅ `tuition_amount` + `other_fees` (V15) |
 | услов/доказ за англиски | ✅ (`english_level_min`) |
-| рокови (сите пет) | ✅ ordered and enforced · not editable even while DRAFT → **TX.6** |
+| рокови (сите пет) | ✅ ordered and enforced · editable while `DRAFT`, frozen from publication (V33, **TX.6**) |
 | **други елементи** | ✅ `call.other_elements` (V15) |
 | објава и на англиски јазик (Art. 20(1)) | 🟡 `name_en` only → **TX.19** |
 | рок за одлучување по приговори (Art. 30) | 🟡 implicit in `final_list_date` → **TX.20** |
@@ -455,7 +466,7 @@ error is raw → **TX.2** · почитувани рокови ✅ DB trigger.
 
 | Thing | Where |
 |---|---|
-| Database V1–V32, every rule enforced, each migration citing its article or elaborate table — except V26, which cites nothing (the closest article is Art. 45, and it disagrees: open question #14). V28–V32 are the H.5 fixes | `src/main/resources/db/migration/` |
+| Database V1–V33, every rule enforced, each migration citing its article or elaborate table — except V26, which cites nothing (the closest article is Art. 45, and it disagrees: open question #14). V28–V32 are the H.5 fixes | `src/main/resources/db/migration/` |
 | Eligibility rules U1–U5 — pure Java, no Spring, no DB | `eligibility/` |
 | Subject-selection rules — pure Java, no Spring, no DB | `subjects/` |
 | `EligibilityService` — runs the rules, records the result | `service/admission/` |
@@ -465,4 +476,4 @@ error is raw → **TX.2** · почитувани рокови ✅ DB trigger.
 | Administration — role switch, force status, edit/delete | `service/common/AdminService`, `web/common/admin/` |
 | Layout, FINKI theme, MK/EN i18n | `templates/fragments.html`, `static/css/app.css` |
 | Demo data — seven accounts, an open конкурс, Ана at `FINAL_ACCEPTED` | `config/DevDataSeeder` |
-| 41 test classes and 10 SQL scripts, 422 tests, run by CI on every PR. 147 constraints still await a test that names them (**H.3b**) | `src/test/` |
+| 41 test classes and 10 SQL scripts, 451 tests, run by CI on every PR. 147 constraints still await a test that names them (**H.3b**) | `src/test/` |

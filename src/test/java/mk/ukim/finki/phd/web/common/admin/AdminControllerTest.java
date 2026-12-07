@@ -2,6 +2,8 @@ package mk.ukim.finki.phd.web.common.admin;
 
 import mk.ukim.finki.phd.config.SecurityConfig;
 import mk.ukim.finki.phd.model.common.Application;
+import mk.ukim.finki.phd.model.common.Call;
+import mk.ukim.finki.phd.model.common.CallCorrection;
 import mk.ukim.finki.phd.model.common.CallStudyProgram;
 import mk.ukim.finki.phd.model.common.Candidate;
 import mk.ukim.finki.phd.model.common.StudyProgram;
@@ -202,6 +204,143 @@ class AdminControllerTest {
                 .andExpect(content().string(containsString("Статусот не може да се смени")));
         mvc.perform(get("/admin/applications").flashAttr("errorKey", "admin.error.delete"))
                 .andExpect(content().string(containsString("Пријавата не може да се избрише.")));
+    }
+
+    // ---- TX.6: correcting a конкурс ------------------------------------------
+
+    @Test
+    void the_applications_screen_links_to_the_calls_screen() throws Exception {
+        given(admin.allApplications()).willReturn(List.of());
+
+        mvc.perform(get("/admin/applications"))
+                .andExpect(content().string(containsString("href=\"/admin/calls\"")));
+    }
+
+    @Test
+    void lists_every_call_whatever_its_status_with_its_text_ready_to_correct() throws Exception {
+        given(admin.allCalls()).willReturn(List.of(call(1L, "2030/2031", "PUBLISHED"), call(2L, "2031/2032", "DRAFT")));
+        given(admin.callCorrections()).willReturn(List.of());
+
+        String html = mvc.perform(get("/admin/calls"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("admin/calls"))
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(html).contains("<td>2030/2031</td>", "<td>Објавен</td>", "<td>2031/2032</td>", "<td>Нацрт</td>");
+        assertThat(html).contains("action=\"/admin/calls/1\"", "action=\"/admin/calls/2\"");
+        // the dialog comes back filled in with what the конкурс says now
+        assertThat(html).contains("value=\"Конкурс 2030/2031\"", "value=\"Call 2030/2031\"",
+                "value=\"ФИНКИ, УКИМ\"", ">Просек 60%, интерес 40%.</textarea>");
+        assertThat(html).contains("Сè уште нема корекции.");
+        // text only: the рокови, the year and the status are not this screen's to change
+        assertThat(html).doesNotContain("name=\"submissionDeadline\"", "name=\"academicYear\"", "name=\"status\"");
+    }
+
+    /** V15: a published конкурс must state its criteria, so the form asks before the database refuses. */
+    @Test
+    void the_selection_criteria_are_required_in_the_form_only_once_the_call_is_published() throws Exception {
+        given(admin.allCalls()).willReturn(List.of(call(1L, "2030/2031", "PUBLISHED"), call(2L, "2031/2032", "DRAFT")));
+        given(admin.callCorrections()).willReturn(List.of());
+
+        String html = mvc.perform(get("/admin/calls")).andReturn().getResponse().getContentAsString();
+
+        assertThat(html).containsPattern("<textarea id=\"s1\" name=\"selectionCriteria\" rows=\"3\"\\s+required=\"required\">");
+        assertThat(html).containsPattern("<textarea id=\"s2\" name=\"selectionCriteria\" rows=\"3\">");
+    }
+
+    @Test
+    void shows_what_each_correction_replaced_and_who_made_it() throws Exception {
+        Call published = call(1L, "2030/2031", "PUBLISHED");
+        given(admin.allCalls()).willReturn(List.of(published));
+        given(admin.callCorrections()).willReturn(List.of(
+                new CallCorrection(published, "name", "Конкурз", "Конкурс 2030/2031", "admin"),
+                new CallCorrection(published, "otherElements", null, "Пријавите се електронски.", "admin")));
+
+        mvc.perform(get("/admin/calls"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.stringContainsInOrder(
+                        "Запишани корекции",
+                        "2030/2031", "(Објавен)", "<td>Назив</td>", "Конкурз", "Конкурс 2030/2031", "<td>admin</td>",
+                        "<td>Други елементи</td>", "—", "Пријавите се електронски.")));
+    }
+
+    @Test
+    void correcting_a_call_records_the_admin_as_the_one_who_did_it() throws Exception {
+        mvc.perform(post("/admin/calls/1").with(csrf())
+                        .param("name", "Конкурс 2030/2031")
+                        .param("nameEn", "Call 2030/2031")
+                        .param("organizerUnit", "ФИНКИ, УКИМ")
+                        .param("selectionCriteria", "Просек 60%, интерес 40%.")
+                        .param("otherElements", ""))
+                .andExpect(redirectedUrl("/admin/calls"))
+                .andExpect(flash().attribute("noticeKey", "admin.calls.notice.saved"));
+
+        // the actor is the logged-in account, never a form field
+        then(admin).should().correctCall(1L, new AdminService.CallText("Конкурс 2030/2031", "Call 2030/2031",
+                "ФИНКИ, УКИМ", "Просек 60%, интерес 40%.", ""), "admin");
+    }
+
+    @Test
+    void a_correction_the_database_refuses_says_which_rule_refused_it() throws Exception {
+        willThrow(new org.springframework.dao.DataIntegrityViolationException(
+                "ERROR: new row for relation \"call\" violates check constraint \"call_selection_criteria_required_ck\""))
+                .given(admin).correctCall(anyLong(), any(), any());
+
+        mvc.perform(post("/admin/calls/1").with(csrf())
+                        .param("name", "Конкурс").param("organizerUnit", "ФИНКИ"))
+                .andExpect(redirectedUrl("/admin/calls"))
+                .andExpect(flash().attribute("errorKey", "constraint.call_selection_criteria_required_ck"));
+    }
+
+    @Test
+    void a_blank_name_and_an_unexpected_failure_each_get_a_message() throws Exception {
+        willThrow(new IllegalArgumentException("admin.calls.error.required"))
+                .given(admin).correctCall(anyLong(), any(), any());
+        mvc.perform(post("/admin/calls/1").with(csrf()).param("name", " ").param("organizerUnit", "ФИНКИ"))
+                .andExpect(flash().attribute("errorKey", "admin.calls.error.required"));
+
+        willThrow(new IllegalStateException("ERROR: something the database said"))
+                .given(admin).correctCall(anyLong(), any(), any());
+        mvc.perform(post("/admin/calls/1").with(csrf()).param("name", "Конкурс").param("organizerUnit", "ФИНКИ"))
+                .andExpect(flash().attribute("errorKey", "admin.calls.error.save"));
+    }
+
+    @Test
+    void every_message_the_calls_screen_can_flash_renders() throws Exception {
+        given(admin.allCalls()).willReturn(List.of());
+        given(admin.callCorrections()).willReturn(List.of());
+
+        mvc.perform(get("/admin/calls").flashAttr("noticeKey", "admin.calls.notice.saved"))
+                .andExpect(content().string(containsString("Корекцијата е зачувана.")));
+        mvc.perform(get("/admin/calls").flashAttr("errorKey", "admin.calls.error.save"))
+                .andExpect(content().string(containsString("Корекцијата не може да се зачува.")));
+        mvc.perform(get("/admin/calls").flashAttr("errorKey", "admin.calls.error.required"))
+                .andExpect(content().string(containsString("Називот и организаторот се задолжителни.")));
+        mvc.perform(get("/admin/calls").flashAttr("errorKey", "constraint.call_selection_criteria_required_ck"))
+                .andExpect(content().string(containsString("Објавен конкурс мора да има критериуми за селекција")));
+    }
+
+    @Test
+    @WithMockUser(username = "koordinator", roles = "COORDINATOR")
+    void the_coordinator_cannot_correct_a_call_through_the_admin_screen() throws Exception {
+        // their own screen is /calls, which is DRAFT-only on purpose (open question #3)
+        mvc.perform(get("/admin/calls")).andExpect(status().isForbidden());
+        mvc.perform(post("/admin/calls/1").with(csrf()).param("name", "x").param("organizerUnit", "y"))
+                .andExpect(status().isForbidden());
+
+        then(admin).shouldHaveNoInteractions();
+    }
+
+    private static Call call(Long id, String year, String status) {
+        Call c = new Call();
+        c.setId(id);
+        c.setAcademicYear(year);
+        c.setName("Конкурс " + year);
+        c.setNameEn("Call " + year);
+        c.setStatus(status);
+        c.setOrganizerUnit("ФИНКИ, УКИМ");
+        c.setSelectionCriteria("Просек 60%, интерес 40%.");
+        return c;
     }
 
     // ---- the outer gate -------------------------------------------------------

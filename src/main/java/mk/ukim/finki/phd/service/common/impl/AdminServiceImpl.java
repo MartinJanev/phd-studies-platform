@@ -1,6 +1,10 @@
 package mk.ukim.finki.phd.service.common.impl;
 
 import mk.ukim.finki.phd.model.common.Application;
+import mk.ukim.finki.phd.model.common.Call;
+import mk.ukim.finki.phd.model.common.CallCorrection;
+import mk.ukim.finki.phd.repository.common.CallCorrectionRepository;
+import mk.ukim.finki.phd.repository.common.CallRepository;
 import mk.ukim.finki.phd.repository.common.ApplicationRepository;
 import mk.ukim.finki.phd.service.common.AdminService;
 import mk.ukim.finki.phd.service.common.ApplicationTransitionService;
@@ -10,6 +14,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import java.util.Objects;
+import java.util.function.Consumer;
 
 @Service
 public class AdminServiceImpl implements AdminService {
@@ -18,14 +24,19 @@ public class AdminServiceImpl implements AdminService {
     private final ApplicationTransitionService transitions;
     private final mk.ukim.finki.phd.repository.admission.ApplicationDocumentRepository documents;
     private final mk.ukim.finki.phd.service.common.DocumentStorage storage;
+    private final CallRepository calls;
+    private final CallCorrectionRepository callCorrections;
 
     public AdminServiceImpl(ApplicationRepository applications, ApplicationTransitionService transitions,
                             mk.ukim.finki.phd.repository.admission.ApplicationDocumentRepository documents,
-                            mk.ukim.finki.phd.service.common.DocumentStorage storage) {
+                            mk.ukim.finki.phd.service.common.DocumentStorage storage,
+                            CallRepository calls, CallCorrectionRepository callCorrections) {
         this.applications = applications;
         this.transitions = transitions;
         this.documents = documents;
         this.storage = storage;
+        this.calls = calls;
+        this.callCorrections = callCorrections;
     }
 
     @Override
@@ -77,6 +88,61 @@ public class AdminServiceImpl implements AdminService {
 
         transitions.transition(applicationId, toStatus, ActorRole.SYSTEM_ADMIN, actorUser, null,
                 note == null || note.isBlank() ? "administrative override" : note);
+    }
+
+    // ---- конкурси (TX.6) ---------------------------------------------------
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<Call> allCalls() {
+        return calls.findAll();
+    }
+
+    @Override
+    @Transactional
+    public void correctCall(Long callId, CallText text, String actorUser) {
+        Call c = calls.findById(callId)
+                .orElseThrow(() -> new IllegalArgumentException("no конкурс " + callId));
+
+        String name = blankToNull(text.name());
+        String organizerUnit = blankToNull(text.organizerUnit());
+        if (name == null || organizerUnit == null) {
+            // Both are NOT NULL, but the database would accept a string of spaces.
+            throw new IllegalArgumentException("admin.calls.error.required");
+        }
+        String nameEn = blankToNull(text.nameEn());
+
+        correct(c, "name", c.getName(), name, c::setName, actorUser);
+        correct(c, "nameEn", c.getNameEn(), nameEn == null ? name : nameEn, c::setNameEn, actorUser);
+        correct(c, "organizerUnit", c.getOrganizerUnit(), organizerUnit, c::setOrganizerUnit, actorUser);
+        correct(c, "selectionCriteria", c.getSelectionCriteria(), blankToNull(text.selectionCriteria()),
+                c::setSelectionCriteria, actorUser);
+        correct(c, "otherElements", c.getOtherElements(), blankToNull(text.otherElements()),
+                c::setOtherElements, actorUser);
+
+        // Flushed here so a refusal — V15 will not let a published конкурс lose its критериуми
+        // — is thrown inside this call, and the correction rows roll back with it.
+        calls.saveAndFlush(c);
+    }
+
+    /** Set one field and record it, but only if it actually changes. */
+    private void correct(Call c, String field, String oldValue, String newValue,
+                         Consumer<String> setter, String actorUser) {
+        if (Objects.equals(oldValue, newValue)) {
+            return;
+        }
+        setter.accept(newValue);
+        callCorrections.save(new CallCorrection(c, field, oldValue, newValue, actorUser));
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<CallCorrection> callCorrections() {
+        return callCorrections.findAllForDisplay();
+    }
+
+    private static String blankToNull(String s) {
+        return s == null || s.isBlank() ? null : s.strip();
     }
 
     /** Same shape as the candidate service's code: programme, year, random suffix. */
