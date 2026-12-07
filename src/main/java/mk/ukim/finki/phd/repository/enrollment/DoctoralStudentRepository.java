@@ -11,6 +11,10 @@ public interface DoctoralStudentRepository extends JpaRepository<DoctoralStudent
 
     Optional<DoctoralStudent> findByApplicationId(Long applicationId);
 
+    /** Application id and матичен број of every досие — the admin list marks those rows. */
+    @Query("SELECT d.application.id, d.matriculationNumber FROM DoctoralStudent d")
+    List<Object[]> findApplicationIdsAndMatriculationNumbers();
+
     @Query("""
            SELECT d FROM DoctoralStudent d
            JOIN FETCH d.application a

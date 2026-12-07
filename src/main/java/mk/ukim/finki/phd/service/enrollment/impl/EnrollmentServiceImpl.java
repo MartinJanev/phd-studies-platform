@@ -146,11 +146,10 @@ public class EnrollmentServiceImpl implements EnrollmentService {
         }
         Application application = applications.findById(applicationId)
                 .orElseThrow(() -> new IllegalArgumentException("no application " + applicationId));
-        // Keyed on the досие, not only on the current status. An enrollment can be reversed
-        // by the SYSTEM_ADMIN override while doctoral_student survives it (V6 guard 3 checks
-        // only at INSERT), and in that state a status test alone would let the signatures
-        // behind a matriculated student be edited. V18 is the authority for the status case;
-        // this covers both.
+        // Keyed on the досие as well as the status. Since V34 an application cannot leave
+        // ENROLLED while it has one, so the two agree through every path the app has; the
+        // second test costs nothing and still holds if a row is edited out of band.
+        // V18 is the authority for the status case.
         if (ApplicationStatus.ENROLLED.name().equals(application.getStatus())
                 || students.findByApplicationId(applicationId).isPresent()) {
             throw new EnrollmentAlreadyConfirmedException();

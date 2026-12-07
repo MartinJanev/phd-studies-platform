@@ -37,13 +37,14 @@ SET LOCAL app.admin_override = 'true';
 SET LOCAL app.actor_role = 'SYSTEM_ADMIN';
 SET LOCAL app.actor_user = 'demo-reset';
 SET LOCAL app.transition_note = 'demo reset';
+-- The досие goes first: an application cannot leave ENROLLED while it has one (V34).
+DELETE FROM doctoral_student;
 UPDATE application SET status = 'FINAL_ACCEPTED' WHERE status = 'ENROLLED';
 
 DELETE FROM admission_list_entry;
 DELETE FROM admission_list;
 DELETE FROM study_contract_signature;
 DELETE FROM study_contract;
-DELETE FROM doctoral_student;
 DELETE FROM appeal_document;
 DELETE FROM appeal;
 DELETE FROM application_condition_result;

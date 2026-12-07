@@ -6,6 +6,7 @@ import mk.ukim.finki.phd.model.common.CallCorrection;
 import mk.ukim.finki.phd.model.enumerations.ApplicationStatus;
 
 import java.util.List;
+import java.util.Map;
 
 /**
  * Administration and demo tooling: see every application, correct one, delete one, or
@@ -58,6 +59,34 @@ public interface AdminService {
     record CallText(String name, String nameEn, String organizerUnit, String selectionCriteria,
                     String otherElements) {}
 
-    /** Force any status, including backwards — e.g. reset to DRAFT to re-run a demo. */
+    /**
+     * Force any status, including backwards — e.g. to re-run a demo.
+     *
+     * <p>One move it refuses: taking an application out of {@code ENROLLED} while it has a
+     * студентско досие (V34). That is {@link #undoEnrollment}, which is explicit about what
+     * it destroys.
+     */
     void forceStatus(Long applicationId, ApplicationStatus toStatus, String actorUser, String note);
+
+    // ---- запишување (TX.8) -------------------------------------------------
+
+    /** Application id → матичен број, for every application that has a студентско досие. */
+    Map<Long, String> matriculationNumbers();
+
+    /**
+     * Undo an enrollment that should not have happened: remove the студентско досие and move
+     * the application back to {@code FINAL_ACCEPTED}, together or not at all.
+     *
+     * <p>This is the only code path that removes a досие, and {@code /admin/**} is
+     * {@code SYSTEM_ADMIN}-only. The договор and its three signatures are kept, so the
+     * candidate can be enrolled again while the рок за запишување is still open.
+     *
+     * <p>The матичен број does not survive as a row, so it is written — with the reason,
+     * which is required — into the audit note of the transition, as {@code actorUser}.
+     *
+     * <p>Refused when the student already has годишни извештаи: they hang off the досие and
+     * would be deleted with it, and a student who has reported on a year of study was not
+     * enrolled by mistake. Leaving the studies is a status of the student (RC.15), not this.
+     */
+    void undoEnrollment(Long applicationId, String actorUser, String reason);
 }

@@ -1,5 +1,6 @@
 package mk.ukim.finki.phd.service.enrollment;
 
+import mk.ukim.finki.phd.service.common.AdminService;
 import mk.ukim.finki.phd.service.common.ApplicationTransitionService;
 
 import mk.ukim.finki.phd.model.enrollment.StudyContract;
@@ -41,6 +42,7 @@ class EnrollmentServiceTest {
     }
 
     @Autowired EnrollmentService service;
+    @Autowired AdminService admin;
     @Autowired ApplicationTransitionService transitions;
     @Autowired JdbcTemplate jdbc;
 
@@ -235,27 +237,127 @@ class EnrollmentServiceTest {
         assertThat(signatureCount(1L)).isEqualTo(3);
     }
 
-    @Test
-    void a_reversed_enrollment_that_left_its_dossier_behind_still_blocks_withdrawal() {
-        // Found by clicking: SYSTEM_ADMIN rolled an application back out of ENROLLED, and
-        // doctoral_student survived it — V6 guard 3 checks only at INSERT. A status-only test
-        // would then let the signatures behind a matriculated student be edited.
+    // ---- TX.8: an enrollment is undone explicitly, or not at all --------------
+
+    private void enrollAna(String matriculationNumber) {
         service.generateContract(1L, "ana", null);
         service.sign(1L, ActorRole.CANDIDATE, "ana");
         service.sign(1L, ActorRole.COORDINATOR, "coordinator");
         service.sign(1L, ActorRole.ADMIN_OFFICE, "dean-office");
-        service.enroll(1L, "ana", "M-2030-999");
+        service.enroll(1L, "ana", matriculationNumber);
+    }
 
-        transitions.transition(1L, ApplicationStatus.FINAL_ACCEPTED, ActorRole.SYSTEM_ADMIN, "admin");
-        assertThat(jdbc.queryForObject("SELECT status FROM application WHERE id = 1", String.class))
-                .isEqualTo("FINAL_ACCEPTED");
-        assertThat(jdbc.queryForObject(
-                "SELECT count(*) FROM doctoral_student WHERE application_id = 1", Integer.class))
-                .isEqualTo(1);   // the orphan the override leaves behind — see TASKS.md TX.8
+    private String status(long applicationId) {
+        return jdbc.queryForObject("SELECT status FROM application WHERE id = ?", String.class, applicationId);
+    }
 
-        assertThatThrownBy(() -> service.withdrawSignature(1L, ActorRole.COORDINATOR, "coordinator"))
-                .isInstanceOf(EnrollmentAlreadyConfirmedException.class);
+    private int dossiers(long applicationId) {
+        return jdbc.queryForObject(
+                "SELECT count(*) FROM doctoral_student WHERE application_id = ?", Integer.class, applicationId);
+    }
+
+    /**
+     * V34 {@code application_enrollment_reversal_tg}. Found by clicking: SYSTEM_ADMIN rolled an
+     * application back out of ENROLLED and doctoral_student survived it, because V6 guard 3
+     * checks only at INSERT. The move itself is now refused, to any status.
+     */
+    @Test
+    void an_enrolled_application_with_a_dossier_cannot_be_moved_out_of_enrolled() {
+        enrollAna("M-2030-999");
+
+        for (ApplicationStatus to : List.of(ApplicationStatus.FINAL_ACCEPTED, ApplicationStatus.SUBMITTED,
+                ApplicationStatus.FINAL_REJECTED)) {
+            assertThatThrownBy(() -> transitions.transition(1L, to, ActorRole.SYSTEM_ADMIN, "admin"))
+                    .isInstanceOf(TransitionNotAllowedException.class)
+                    .hasMessageContaining("M-2030-999");
+        }
+        // The admin screen's path says which way out there is, as a message key.
+        assertThatThrownBy(() -> admin.forceStatus(1L, ApplicationStatus.FINAL_ACCEPTED, "admin", null))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("admin.error.enrolledHasDossier");
+
+        assertThat(status(1L)).isEqualTo("ENROLLED");
+        assertThat(dossiers(1L)).isEqualTo(1);
+    }
+
+    @Test
+    void writes_that_do_not_move_the_status_of_an_enrolled_application_are_untouched() {
+        enrollAna("M-2030-999");
+
+        // Hibernate names every column on UPDATE, status included.
+        admin.editApplication(1L, "Corrected research interest");
+        assertThat(jdbc.update("UPDATE application SET status = 'ENROLLED' WHERE id = 1")).isEqualTo(1);
+
+        assertThat(jdbc.queryForObject("SELECT research_interest FROM application WHERE id = 1", String.class))
+                .isEqualTo("Corrected research interest");
+    }
+
+    @Test
+    void undoing_an_enrollment_removes_the_dossier_and_returns_the_status_and_records_both() {
+        enrollAna("M-2030-999");
+
+        admin.undoEnrollment(1L, "admin", "  enrolled the wrong candidate  ");
+
+        assertThat(status(1L)).isEqualTo("FINAL_ACCEPTED");
+        assertThat(dossiers(1L)).isZero();
+        // The матичен број is gone as a row, so the audit trail is where it survives.
+        var audit = jdbc.queryForMap("""
+                SELECT from_status, to_status, actor_role, actor_user, note
+                  FROM application_status_change
+                 WHERE application_id = 1 ORDER BY id DESC LIMIT 1
+                """);
+        assertThat(audit.get("from_status")).isEqualTo("ENROLLED");
+        assertThat(audit.get("to_status")).isEqualTo("FINAL_ACCEPTED");
+        assertThat(audit.get("actor_role")).isEqualTo("SYSTEM_ADMIN");
+        assertThat(audit.get("actor_user")).isEqualTo("admin");
+        assertThat((String) audit.get("note")).contains("M-2030-999").endsWith("enrolled the wrong candidate");
+        // The договор and its signatures are kept.
         assertThat(signatureCount(1L)).isEqualTo(3);
+    }
+
+    @Test
+    void after_an_undo_the_candidate_can_be_enrolled_again() {
+        enrollAna("M-2030-999");
+        admin.undoEnrollment(1L, "admin", "wrong matriculation number");
+
+        var student = service.enroll(1L, "ana", "M-2030-100");
+
+        assertThat(student.getMatriculationNumber()).isEqualTo("M-2030-100");
+        assertThat(status(1L)).isEqualTo("ENROLLED");
+        assertThat(admin.matriculationNumbers()).containsEntry(1L, "M-2030-100");
+    }
+
+    @Test
+    void an_undo_needs_a_reason_and_an_enrollment_to_undo() {
+        // Not enrolled yet: nothing to undo.
+        assertThatThrownBy(() -> admin.undoEnrollment(1L, "admin", "mistake"))
+                .isInstanceOf(IllegalStateException.class).hasMessage("admin.undo.error.notEnrolled");
+
+        enrollAna("M-2030-999");
+        assertThatThrownBy(() -> admin.undoEnrollment(1L, "admin", "   "))
+                .isInstanceOf(IllegalArgumentException.class).hasMessage("admin.undo.error.reason");
+        assertThatThrownBy(() -> admin.undoEnrollment(1L, "admin", null))
+                .isInstanceOf(IllegalArgumentException.class).hasMessage("admin.undo.error.reason");
+
+        assertThat(status(1L)).isEqualTo("ENROLLED");
+        assertThat(dossiers(1L)).isEqualTo(1);
+    }
+
+    @Test
+    void an_enrollment_with_annual_reports_cannot_be_undone() {
+        enrollAna("M-2030-999");
+        // V26 cascades the reports from the досие: an undo would delete them silently.
+        jdbc.update("""
+                INSERT INTO doctoral_annual_report (doctoral_student_id, academic_year)
+                SELECT id, '2030/2031' FROM doctoral_student WHERE application_id = 1
+                """);
+
+        assertThatThrownBy(() -> admin.undoEnrollment(1L, "admin", "mistake"))
+                .isInstanceOf(IllegalStateException.class).hasMessage("admin.undo.error.hasReports");
+
+        assertThat(status(1L)).isEqualTo("ENROLLED");
+        assertThat(dossiers(1L)).isEqualTo(1);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM doctoral_annual_report", Integer.class)).isEqualTo(1);
     }
 
     @Test

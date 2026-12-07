@@ -32,6 +32,7 @@ public class AdminController {
     public String applications(Model model) {
         model.addAttribute("applications", admin.allApplications());
         model.addAttribute("statuses", ApplicationStatus.values());
+        model.addAttribute("matriculation", admin.matriculationNumbers());
         return "admin/applications";
     }
 
@@ -54,6 +55,19 @@ public class AdminController {
         } catch (RuntimeException e) {
             // Other guards (mentor capacity, documents, deadlines) still apply to admin.
             redirect.addFlashAttribute("errorKey", errorKeys.of(e, "admin.error.status"));
+        }
+        return "redirect:/admin/applications";
+    }
+
+    /** Undo a mistaken enrollment (TX.8): the досие goes and the status returns, together. */
+    @PostMapping("/applications/{id}/undo-enrollment")
+    public String undoEnrollment(@PathVariable Long id, @RequestParam String reason,
+                                 RedirectAttributes redirect) {
+        try {
+            admin.undoEnrollment(id, currentUser.requireUsername(), reason);
+            redirect.addFlashAttribute("noticeKey", "admin.undo.notice.done");
+        } catch (RuntimeException e) {
+            redirect.addFlashAttribute("errorKey", errorKeys.of(e, "admin.undo.error.failed"));
         }
         return "redirect:/admin/applications";
     }

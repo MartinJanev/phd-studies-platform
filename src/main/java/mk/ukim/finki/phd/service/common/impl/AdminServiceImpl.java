@@ -13,7 +13,12 @@ import mk.ukim.finki.phd.model.enumerations.ApplicationStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import mk.ukim.finki.phd.model.enrollment.DoctoralStudent;
+import mk.ukim.finki.phd.repository.enrollment.DoctoralStudentRepository;
+import mk.ukim.finki.phd.repository.progress.DoctoralAnnualReportRepository;
 import java.util.Objects;
 import java.util.function.Consumer;
 
@@ -26,11 +31,17 @@ public class AdminServiceImpl implements AdminService {
     private final mk.ukim.finki.phd.service.common.DocumentStorage storage;
     private final CallRepository calls;
     private final CallCorrectionRepository callCorrections;
+    private final DoctoralStudentRepository students;
+    private final DoctoralAnnualReportRepository annualReports;
 
     public AdminServiceImpl(ApplicationRepository applications, ApplicationTransitionService transitions,
                             mk.ukim.finki.phd.repository.admission.ApplicationDocumentRepository documents,
                             mk.ukim.finki.phd.service.common.DocumentStorage storage,
-                            CallRepository calls, CallCorrectionRepository callCorrections) {
+                            CallRepository calls, CallCorrectionRepository callCorrections,
+                            DoctoralStudentRepository students,
+                            DoctoralAnnualReportRepository annualReports) {
+        this.students = students;
+        this.annualReports = annualReports;
         this.applications = applications;
         this.transitions = transitions;
         this.documents = documents;
@@ -79,6 +90,13 @@ public class AdminServiceImpl implements AdminService {
         Application a = applications.findById(applicationId)
                 .orElseThrow(() -> new IllegalArgumentException("no application " + applicationId));
 
+        // V34 refuses this at the database; said here first so the screen can name the way
+        // out instead of "a database rule refused it".
+        if (ApplicationStatus.ENROLLED.name().equals(a.getStatus()) && toStatus != ApplicationStatus.ENROLLED
+                && students.findByApplicationId(applicationId).isPresent()) {
+            throw new IllegalStateException("admin.error.enrolledHasDossier");
+        }
+
         // V1 requires the "shape" to match the status: anything past DRAFT has a шифра and a
         // submission instant, so a DRAFT forced forward is given both.
         if (a.getApplicationCode() == null) {
@@ -88,6 +106,47 @@ public class AdminServiceImpl implements AdminService {
 
         transitions.transition(applicationId, toStatus, ActorRole.SYSTEM_ADMIN, actorUser, null,
                 note == null || note.isBlank() ? "administrative override" : note);
+    }
+
+    // ---- запишување (TX.8) -------------------------------------------------
+
+    @Override
+    @Transactional(readOnly = true)
+    public Map<Long, String> matriculationNumbers() {
+        Map<Long, String> byApplication = new HashMap<>();
+        students.findApplicationIdsAndMatriculationNumbers()
+                .forEach(row -> byApplication.put((Long) row[0], (String) row[1]));
+        return byApplication;
+    }
+
+    @Override
+    @Transactional
+    public void undoEnrollment(Long applicationId, String actorUser, String reason) {
+        if (reason == null || reason.isBlank()) {
+            throw new IllegalArgumentException("admin.undo.error.reason");
+        }
+        Application a = applications.findById(applicationId)
+                .orElseThrow(() -> new IllegalArgumentException("no application " + applicationId));
+        DoctoralStudent student = students.findByApplicationId(applicationId).orElse(null);
+        if (student == null || !ApplicationStatus.ENROLLED.name().equals(a.getStatus())) {
+            throw new IllegalStateException("admin.undo.error.notEnrolled");
+        }
+        // doctoral_annual_report is ON DELETE CASCADE from the досие (V26): without this the
+        // student's reports would be deleted as a side effect.
+        if (annualReports.existsByStudentId(student.getId())) {
+            throw new IllegalStateException("admin.undo.error.hasReports");
+        }
+
+        String matriculation = student.getMatriculationNumber();
+        // The досие first: V34 refuses the status move while it exists. Flushed so that it is
+        // gone before the UPDATE the transition issues, in this same transaction.
+        students.delete(student);
+        students.flush();
+
+        transitions.transition(applicationId, ApplicationStatus.FINAL_ACCEPTED, ActorRole.SYSTEM_ADMIN,
+                actorUser, null,
+                "enrollment undone; досие removed (матичен број %s); reason: %s"
+                        .formatted(matriculation, reason.strip()));
     }
 
     // ---- конкурси (TX.6) ---------------------------------------------------

@@ -129,7 +129,7 @@ what still bites:
 | ✅ | **TX.4** | **Status history timeline** on the candidate's application detail. `application_status_change` already holds every step with actor and timestamp; nothing displays it | S | — | `web/admission/candidate/`, `templates/candidate/` |
 | ✅ | **TX.5** | **`@WebMvcTest` coverage for the new screens.** The конкурс, review, council, appeal, mentor and enrollment screens have tests; `CandidateApplicationController`, `BoardController`, `AdminController` and `OpenCallController` have none | M | — | `src/test/java/.../web/` |
 | ✅ | **TX.6** | **Let `SYSTEM_ADMIN` edit a конкурс, and let a `DRAFT` конкурс's рокови be edited.** The admin tools edit applications but not конкурси; and a конкурс's five deadlines cannot be changed after creation even while it is still `DRAFT` and nobody has applied | M | — | `web/common/call/`, `web/common/admin/`, `templates/call/` |
-| ☐ | **TX.8** | **A студентско досие outlives its enrollment.** `SYSTEM_ADMIN` can move an application out of `ENROLLED` and `doctoral_student` stays — V6 guard 3 checks the status only at INSERT. Leaves a матичен број on an application that is not enrolled. **Read `open-regulatory-questions.md` #5 first: what the досие should do is genuinely unanswered** | M | — | `db/migration/`, `service/*/impl/` |
+| ✅ | **TX.8** | **A студентско досие outlives its enrollment.** `SYSTEM_ADMIN` can move an application out of `ENROLLED` and `doctoral_student` stays — V6 guard 3 checks the status only at INSERT. Leaves a матичен број on an application that is not enrolled. **Done (V34), reading A of `open-regulatory-questions.md` #5:** the move out of `ENROLLED` is refused while a досие exists; `SYSTEM_ADMIN` undoes a mistaken enrollment explicitly at `/admin/applications`. A student who *leaves* is RC.15, not this | M | — | `db/migration/`, `service/*/impl/` |
 | ☐ | **TX.9** | **Nothing scopes a `COORDINATOR` to a programme.** Any координатор may affix the Art. 32(2) `HEAD` signature to *any* договор in the system, and the same gap applies to the academic-review screens under `/council/**`. **Not a quick fix: no coordinator↔programme link exists** in the model or the schema, so this is modelling work before it is authorization work | **L** | — | `model/`, `db/migration/`, `service/*/impl/` |
 | ☐ | **TX.10** | **`application.status` can drift apart from the records that describe it.** `eligibility_outcome` and `doctoral_student` are both written beside a status change and then never re-checked, so an out-of-band edit desyncs them: an application can be missing from *both* `/council/queue` and `/council/decided`, or appear in both at once. Same family as **TX.8** — read that and `open-regulatory-questions.md` #5 together | M | — | `db/migration/`, `service/*/impl/` |
 | ☐ | **TX.11** | **A конкурс's lifecycle cannot be stepped back, at all.** V15 permits four forward steps and carries no `app.admin_override` hatch, so undoing an accidental archive needs `ALTER TABLE ... DISABLE TRIGGER`. Hit for real on 2026-09-03. **Read `open-regulatory-questions.md` #7 first** — whether reversal is allowed, and how far, is unanswered; `call` also has no status history to audit one with | M | — | `db/migration/`, `service/*/impl/`, `web/common/call/` |
@@ -169,8 +169,9 @@ what still bites:
 - **TX.10 — the pattern, now seen three times.** Every one of these is the same shape: a guard
   checks a condition *at the moment of writing* and nothing re-checks it afterwards, so a
   later out-of-band change leaves two records disagreeing.
-  - `doctoral_student` survives its application leaving `ENROLLED` (**TX.8**; V6 guard 3 checks
-    only at INSERT).
+  - `doctoral_student` survived its application leaving `ENROLLED` (**TX.8**, closed by V34).
+    The reverse is still open: the override can force a status to `ENROLLED` without opening
+    a досие.
   - `application.eligibility_outcome` survives its application leaving `ELIGIBLE`/`INELIGIBLE`,
     and can equally be cleared while the status stays — found by exactly that, when the two
     council screens key on different columns (`status` for the queue,
@@ -459,14 +460,14 @@ error is raw → **TX.2** · почитувани рокови ✅ DB trigger.
 | Appeals — submit | ✅ candidate files тип, образложение and прилози; рок enforced by V16 |
 | Appeals — decide, finality | ✅ council inbox + decide screen; ruled once, irreversibly (Art. 28(3)) |
 | Final list by the Стручен совет | ✅ confirm and publish; refused while candidatures are unresolved (V19) |
-| Enrollment, contract, three signatures, dossier | ✅ `/enrollment/**`; рок enforced by V17 · досие outlives a reversed enrollment → **TX.8** |
+| Enrollment, contract, three signatures, dossier | ✅ `/enrollment/**`; рок enforced by V17 · an enrollment is reversed only by the explicit, audited undo (V34, **TX.8**) |
 | Following one's own application status | ✅ shown on list and detail, with the full status history as a timeline on the detail (**TX.4**) |
 
 ### Foundations — done, do not rebuild
 
 | Thing | Where |
 |---|---|
-| Database V1–V33, every rule enforced, each migration citing its article or elaborate table — except V26, which cites nothing (the closest article is Art. 45, and it disagrees: open question #14). V28–V32 are the H.5 fixes | `src/main/resources/db/migration/` |
+| Database V1–V34, every rule enforced, each migration citing its article or elaborate table — except V26, which cites nothing (the closest article is Art. 45, and it disagrees: open question #14). V28–V32 are the H.5 fixes | `src/main/resources/db/migration/` |
 | Eligibility rules U1–U5 — pure Java, no Spring, no DB | `eligibility/` |
 | Subject-selection rules — pure Java, no Spring, no DB | `subjects/` |
 | `EligibilityService` — runs the rules, records the result | `service/admission/` |
@@ -476,4 +477,4 @@ error is raw → **TX.2** · почитувани рокови ✅ DB trigger.
 | Administration — role switch, force status, edit/delete | `service/common/AdminService`, `web/common/admin/` |
 | Layout, FINKI theme, MK/EN i18n | `templates/fragments.html`, `static/css/app.css` |
 | Demo data — seven accounts, an open конкурс, Ана at `FINAL_ACCEPTED` | `config/DevDataSeeder` |
-| 41 test classes and 10 SQL scripts, 451 tests, run by CI on every PR. 147 constraints still await a test that names them (**H.3b**) | `src/test/` |
+| 41 test classes and 10 SQL scripts, 460 tests, run by CI on every PR. 147 constraints still await a test that names them (**H.3b**) | `src/test/` |

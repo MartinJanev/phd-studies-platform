@@ -116,8 +116,25 @@ distinct roles (a coordinator who runs admissions vs. a head who signs contracts
 
 ## 5. What happens to the студентско досие when an enrollment is reversed?
 
-**Status: open. Encoded reading: nothing — and that is currently a data-integrity hole,
-not a decision.**
+**Status: decided by the project owner on 2026-12-07 — reading A, with an explicit undo.
+Not confirmed against the Правилник; the professor may still overrule it.**
+
+**What is encoded (V34, TX.8).** An application cannot leave `ENROLLED` while it has a
+досие (`application_enrollment_reversal_tg`, no override). A mistaken enrollment is undone
+by one action, `AdminService.undoEnrollment`, on `/admin/applications` and so
+`SYSTEM_ADMIN`-only: it removes the досие and returns the application to `FINAL_ACCEPTED`
+in one transaction, requires a reason, and writes the removed матичен број and the reason
+into the audit note of that transition. The договор and its signatures are kept. It is
+refused once the student has годишни извештаи, which would otherwise be deleted with the
+досие.
+
+**What this deliberately is not.** A student who really enrolled and later leaves has not
+been un-enrolled. Their application stays `ENROLLED`; what changes is their status as a
+student — мирување (Art. 77–78), прекин (Art. 79), престанок (Art. 86) — on
+`doctoral_student.academic_status`, with nothing deleted. That is **RC.15**, and it is why
+reading C below was not chosen *here*: it answers that question, not this one.
+
+The original analysis is kept below.
 
 Found by clicking, 2026-09-01. `SYSTEM_ADMIN` moved an application `ENROLLED →
 FINAL_ACCEPTED` through the administrative override (V10, fully audited). The
@@ -152,7 +169,7 @@ correction the администрација may legitimately need. That is why n
 **What is guarded meanwhile.** `EnrollmentServiceImpl.withdrawSignature` treats *either* an
 `ENROLLED` status *or* an existing досие as "enrollment confirmed", so the Art. 32(2)
 signatures behind a matriculated student cannot be edited even in this inconsistent state.
-That is a containment, not an answer. Filed as **TX.8** in `TASKS.md`.
+That was a containment until V34; it stays as a second check. Filed as **TX.8** in `TASKS.md`.
 
 ---
 

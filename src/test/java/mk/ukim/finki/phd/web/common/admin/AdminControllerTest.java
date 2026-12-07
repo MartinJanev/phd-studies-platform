@@ -22,6 +22,7 @@ import org.springframework.security.test.context.support.WithMockUser;
 import org.springframework.test.web.servlet.MockMvc;
 
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
@@ -204,6 +205,70 @@ class AdminControllerTest {
                 .andExpect(content().string(containsString("Статусот не може да се смени")));
         mvc.perform(get("/admin/applications").flashAttr("errorKey", "admin.error.delete"))
                 .andExpect(content().string(containsString("Пријавата не може да се избрише.")));
+    }
+
+    // ---- TX.8: undoing an enrollment ------------------------------------------
+
+    @Test
+    void only_an_enrolled_application_with_a_dossier_offers_the_undo() throws Exception {
+        given(admin.allApplications()).willReturn(List.of(
+                application(1L, "INF-2026-AAAAAA", "ENROLLED"),
+                application(2L, "INF-2026-BBBBBB", "ENROLLED"),      // forced there, no досие
+                application(3L, "INF-2026-CCCCCC", "FINAL_ACCEPTED")));
+        given(admin.matriculationNumbers()).willReturn(Map.of(1L, "M-2030-777"));
+
+        String html = mvc.perform(get("/admin/applications")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(html).contains("матичен број M-2030-777")
+                .contains("id=\"undo-1\"").contains("action=\"/admin/applications/1/undo-enrollment\"")
+                .doesNotContain("id=\"undo-2\"").doesNotContain("id=\"undo-3\"");
+        assertThat(html).containsPattern("name=\"reason\"[^>]*required");
+    }
+
+    @Test
+    void undoing_an_enrollment_records_the_admin_and_the_reason() throws Exception {
+        mvc.perform(post("/admin/applications/1/undo-enrollment").with(csrf()).param("reason", "wrong candidate"))
+                .andExpect(redirectedUrl("/admin/applications"))
+                .andExpect(flash().attribute("noticeKey", "admin.undo.notice.done"));
+
+        then(admin).should().undoEnrollment(1L, "admin", "wrong candidate");
+    }
+
+    @Test
+    void every_way_an_undo_can_fail_gets_its_own_message() throws Exception {
+        given(admin.allApplications()).willReturn(List.of());
+        for (String key : List.of("admin.undo.error.reason", "admin.undo.error.notEnrolled",
+                "admin.undo.error.hasReports")) {
+            willThrow(new IllegalStateException(key)).given(admin).undoEnrollment(any(), any(), any());
+            mvc.perform(post("/admin/applications/1/undo-enrollment").with(csrf()).param("reason", "x"))
+                    .andExpect(flash().attribute("errorKey", key));
+        }
+        // Anything else — the database's own text never reaches the screen.
+        willThrow(new RuntimeException("ERROR: something internal")).given(admin).undoEnrollment(any(), any(), any());
+        mvc.perform(post("/admin/applications/1/undo-enrollment").with(csrf()).param("reason", "x"))
+                .andExpect(flash().attribute("errorKey", "admin.undo.error.failed"));
+
+        for (var e : Map.of(
+                "admin.undo.notice.done", "Запишувањето е поништено.",
+                "admin.undo.error.failed", "Запишувањето не може да се поништи.",
+                "admin.undo.error.reason", "Причината е задолжителна.",
+                "admin.undo.error.notEnrolled", "Пријавата не е запишана",
+                "admin.undo.error.hasReports", "годишни извештаи",
+                "admin.error.enrolledHasDossier", "Поништи запишување").entrySet()) {
+            String attr = e.getKey().contains("notice") ? "noticeKey" : "errorKey";
+            mvc.perform(get("/admin/applications").flashAttr(attr, e.getKey()))
+                    .andExpect(content().string(containsString(e.getValue())));
+        }
+    }
+
+    @Test
+    @WithMockUser(username = "koordinator", roles = "COORDINATOR")
+    void the_coordinator_cannot_undo_an_enrollment() throws Exception {
+        mvc.perform(post("/admin/applications/1/undo-enrollment").with(csrf()).param("reason", "x"))
+                .andExpect(status().isForbidden());
+
+        then(admin).shouldHaveNoInteractions();
     }
 
     // ---- TX.6: correcting a конкурс ------------------------------------------
