@@ -3,6 +3,7 @@ package mk.ukim.finki.phd.web.progress;
 import mk.ukim.finki.phd.model.progress.DoctoralAnnualReport;
 import mk.ukim.finki.phd.service.progress.AnnualReportService;
 import mk.ukim.finki.phd.service.common.CurrentUser;
+import mk.ukim.finki.phd.service.progress.StudentStatusService;
 import mk.ukim.finki.phd.model.enumerations.ActorRole;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -23,8 +24,11 @@ public class AnnualReportController {
 
     private final AnnualReportService annualReports;
     private final CurrentUser currentUser;
+    private final StudentStatusService studentStatuses;
 
-    public AnnualReportController(AnnualReportService annualReports, CurrentUser currentUser) {
+    public AnnualReportController(AnnualReportService annualReports, CurrentUser currentUser,
+                                  StudentStatusService studentStatuses) {
+        this.studentStatuses = studentStatuses;
         this.annualReports = annualReports;
         this.currentUser = currentUser;
     }
@@ -33,6 +37,7 @@ public class AnnualReportController {
     public String studentReports(Model model) {
         String username = currentUser.requireUsername();
         model.addAttribute("students", annualReports.studentsForCandidate(username));
+        model.addAttribute("studentStatus", studentStatuses.forCandidate(username));
         model.addAttribute("reports", annualReports.reportsForCandidate(username));
         model.addAttribute("reportForm", new AnnualReportForm());
         return "annual/student";

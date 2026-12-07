@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="mk">
+<head th:replace="~{fragments :: head}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container">
+    <h1 th:text="#{students.heading}">Doctoral students</h1>
+    <p class="lead" th:text="#{students.intro}">Status of every enrolled doctoral student.</p>
+
+    <p th:if="${students.isEmpty()}" th:text="#{students.empty}">No students yet.</p>
+
+    <table th:unless="${students.isEmpty()}">
+        <thead>
+        <tr>
+            <th th:text="#{students.matriculation}">Matriculation no.</th>
+            <th th:text="#{students.student}">Student</th>
+            <th th:text="#{students.programme}">Programme</th>
+            <th th:text="#{students.status}">Status</th>
+            <th th:text="#{students.deadline}">Deadline</th>
+            <th></th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="o : ${students}">
+            <td th:text="${o.student.matriculationNumber}">M-1</td>
+            <td th:text="|${o.student.application.candidate.firstName} ${o.student.application.candidate.lastName}|">Ана</td>
+            <td th:text="${o.student.application.callStudyProgram.studyProgram.code}">INF</td>
+            <td th:text="#{'studentStatus.' + ${o.student.academicStatus}}">Studying</td>
+            <td th:replace="~{students/detail :: deadline(${o})}">01.10.2032</td>
+            <td><a th:href="@{/students/{id}(id=${o.student.id})}" th:text="#{students.open}">Open</a></td>
+        </tr>
+        </tbody>
+    </table>
+</main>
+</body>
+</html>

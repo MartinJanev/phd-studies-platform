@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="mk">
+<head th:replace="~{fragments :: head}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container" th:with="o=${detail.overview}, s=${detail.overview.student}">
+    <p class="backlink"><a th:href="@{/students}" th:text="#{students.back}">All students</a></p>
+    <h1 th:text="|${s.application.candidate.firstName} ${s.application.candidate.lastName}|">Ана Стојанова</h1>
+
+    <p class="notice" th:if="${noticeKey}" th:text="#{${noticeKey}}"></p>
+    <p class="error"  th:if="${errorKey}" th:text="#{${errorKey}}"></p>
+
+    <table>
+        <tbody>
+        <tr><th th:text="#{students.matriculation}">Matriculation no.</th><td th:text="${s.matriculationNumber}">M-1</td></tr>
+        <tr><th th:text="#{students.programme}">Programme</th><td th:text="${s.application.callStudyProgram.studyProgram.name}">Informatics</td></tr>
+        <tr><th th:text="#{students.status}">Status</th>
+            <td>
+                <strong th:text="#{'studentStatus.' + ${s.academicStatus}}">Studying</strong>
+                <span th:if="${s.endedReason}" th:text="'— ' + #{'endReason.' + ${s.endedReason}}">reason</span>
+            </td></tr>
+        <tr><th th:text="#{students.deadline}">Deadline</th>
+            <td th:fragment="deadline(o)">
+                <span th:text="${#temporals.format(o.deadline, 'dd.MM.yyyy')}">01.10.2032</span>
+                <span class="hint" th:if="${o.clockStopped}" th:text="#{students.clockStopped}">clock stopped</span>
+                <span class="error" th:if="${o.deadlinePassed and o.student.academicStatus != 'ENDED'}"
+                      th:text="#{students.deadlinePassed}">passed</span>
+            </td></tr>
+        </tbody>
+    </table>
+    <p class="hint" th:text="#{students.deadlineNote}">6 years from the start of teaching, plus extensions and time on hold.</p>
+
+    <!-- ---- what can be recorded now ------------------------------------------- -->
+    <section th:if="${s.academicStatus == 'ENROLLED_DOCTORAL'}">
+        <h2 th:text="#{students.hold.heading}">Grant a hold</h2>
+        <p class="hint" th:text="#{students.hold.hint}">Art. 77</p>
+        <form method="post" th:action="@{/students/{id}/hold(id=${s.id})}">
+            <label for="ground" th:text="#{students.hold.ground}">Ground</label>
+            <select id="ground" name="ground" required>
+                <option th:each="g : ${grounds}" th:value="${g}" th:text="#{'holdGround.' + ${g}}">ground</option>
+            </select>
+            <label for="holdDecision" th:text="#{students.decision}">Council decision</label>
+            <input id="holdDecision" name="decisionRef" maxlength="255" required>
+            <label for="startedOn" th:text="#{students.hold.from}">From</label>
+            <input id="startedOn" name="startedOn" type="date" th:value="${today}" th:max="${today}" required>
+            <button class="btn" type="submit" th:text="#{students.hold.submit}">Put on hold</button>
+        </form>
+
+        <h2 th:text="#{students.interrupt.heading}">Record an interruption</h2>
+        <p class="hint" th:text="#{students.interrupt.hint}">Art. 79</p>
+        <form method="post" th:action="@{/students/{id}/interrupt(id=${s.id})}">
+            <label for="interruptNote" th:text="#{students.note}">Note</label>
+            <input id="interruptNote" name="note">
+            <button class="btn" type="submit" th:text="#{students.interrupt.submit}">Record interruption</button>
+        </form>
+    </section>
+
+    <section th:if="${s.academicStatus == 'ON_HOLD' or s.academicStatus == 'INTERRUPTED'}">
+        <h2 th:text="#{students.resume.heading}">Resume studies</h2>
+        <p class="hint" th:text="${s.academicStatus == 'ON_HOLD'} ? #{students.resume.hintHold} : #{students.resume.hintInterrupted}">Art. 78(3)</p>
+        <form method="post" th:action="@{/students/{id}/resume(id=${s.id})}">
+            <th:block th:if="${s.academicStatus == 'ON_HOLD'}">
+                <label for="on" th:text="#{students.resume.on}">Hold ended on</label>
+                <input id="on" name="on" type="date" th:value="${today}" th:max="${today}" required>
+            </th:block>
+            <label for="resumeNote" th:text="#{students.note}">Note</label>
+            <input id="resumeNote" name="note">
+            <button class="btn" type="submit" th:text="#{students.resume.submit}">Resume</button>
+        </form>
+    </section>
+
+    <section th:if="${s.academicStatus != 'ENDED'}">
+        <h2 th:text="#{students.extend.heading}">Extend the deadline</h2>
+        <p class="hint" th:text="#{students.extend.hint(${o.extensionMonths})}">Art. 76(3)</p>
+        <form method="post" th:action="@{/students/{id}/extend(id=${s.id})}">
+            <label for="months" th:text="#{students.extend.months}">Months</label>
+            <input id="months" name="months" type="number" min="1" th:max="${24 - o.extensionMonths}" required>
+            <label for="extendDecision" th:text="#{students.decision}">Council decision</label>
+            <input id="extendDecision" name="decisionRef" maxlength="255" required>
+            <button class="btn" type="submit" th:text="#{students.extend.submit}">Extend</button>
+        </form>
+
+        <h2 th:text="#{students.end.heading}">End the status</h2>
+        <p class="hint" th:text="#{students.end.hint}">Art. 86. Cannot be undone.</p>
+        <form method="post" th:action="@{/students/{id}/end(id=${s.id})}"
+              th:attr="onsubmit=|return confirm('#{students.end.confirm}')|">
+            <label for="reason" th:text="#{students.end.reason}">Reason</label>
+            <select id="reason" name="reason" required>
+                <option th:each="r : ${endReasons}" th:value="${r}" th:text="#{'endReason.' + ${r}}">reason</option>
+            </select>
+            <label for="endNote" th:text="#{students.note}">Note</label>
+            <input id="endNote" name="note">
+            <button class="btn danger" type="submit" th:text="#{students.end.submit}">End status</button>
+        </form>
+    </section>
+
+    <p class="hint" th:if="${s.academicStatus == 'ENDED'}" th:text="#{students.endedNote}">Ended; may apply again.</p>
+
+    <!-- ---- the record ----------------------------------------------------------- -->
+    <section th:unless="${detail.holds.isEmpty()}">
+        <h2 th:text="#{students.holds.heading}">Periods on hold</h2>
+        <table>
+            <thead><tr>
+                <th th:text="#{students.hold.from}">From</th>
+                <th th:text="#{students.hold.to}">To</th>
+                <th th:text="#{students.hold.ground}">Ground</th>
+                <th th:text="#{students.decision}">Decision</th>
+            </tr></thead>
+            <tbody>
+            <tr th:each="h : ${detail.holds}">
+                <td th:text="${#temporals.format(h.startedOn, 'dd.MM.yyyy')}">01.02.2027</td>
+                <td th:text="${h.endedOn} ? ${#temporals.format(h.endedOn, 'dd.MM.yyyy')} : #{students.hold.running}">—</td>
+                <td th:text="#{'holdGround.' + ${h.ground}}">Illness</td>
+                <td th:text="${h.decisionRef}">02-123/4</td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+
+    <section th:unless="${detail.extensions.isEmpty()}">
+        <h2 th:text="#{students.extensions.heading}">Extensions</h2>
+        <table>
+            <thead><tr>
+                <th th:text="#{students.when}">When</th>
+                <th th:text="#{students.extend.months}">Months</th>
+                <th th:text="#{students.decision}">Decision</th>
+                <th th:text="#{students.by}">By</th>
+            </tr></thead>
+            <tbody>
+            <tr th:each="e : ${detail.extensions}">
+                <td th:text="${#temporals.format(e.grantedAt, 'dd.MM.yyyy')}">01.02.2031</td>
+                <td th:text="${e.months}">12</td>
+                <td th:text="${e.decisionRef}">02-123/4</td>
+                <td th:text="${e.grantedBy}">sovet</td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+
+    <section th:unless="${detail.history.isEmpty()}">
+        <h2 th:text="#{students.history.heading}">Status history</h2>
+        <ol class="timeline">
+            <li th:each="c, it : ${detail.history}" th:classappend="${it.last} ? 'current'">
+                <strong>
+                    <span th:text="#{'studentStatus.' + ${c.toStatus}}">On hold</span>
+                    <span th:if="${c.endedReason}" th:text="'— ' + #{'endReason.' + ${c.endedReason}}">reason</span>
+                </strong>
+                <span class="meta">
+                    <span th:text="${#temporals.format(c.changedAt, 'dd.MM.yyyy HH:mm')}">10.01.2027 12:00</span>
+                    · <span th:text="${c.actorUser}">sovet</span>
+                    (<span th:text="#{'role.' + ${c.actorRole}}">Council</span>)
+                </span>
+                <span class="reason prewrap" th:if="${c.note}" th:text="${c.note}">note</span>
+            </li>
+        </ol>
+    </section>
+</main>
+</body>
+</html>

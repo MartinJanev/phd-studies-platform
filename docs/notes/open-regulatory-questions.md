@@ -377,6 +377,48 @@ in V26.
 
 ---
 
+## 15. The doctoral student's status: what RC.15 had to assume
+
+**Status: open. Encoded: V35, built on a reading of Art. 76–79 and 86 on 2026-12-07.**
+
+What the articles settle, and is encoded as such: мирување stops the Art. 76 clock (77(4))
+and прекин does not; a student may return from both (78(3), 79(3)); a status that has ended
+does not come back — the person „може повторно да конкурира“ (76(4)), with earlier exams
+recognisable by the совет (76(5)); the рок may be extended by at most 2 years, before it
+runs out (76(3)).
+
+What had to be assumed:
+
+1. **Art. 79(1) — does „подолго од 3 семестри“ govern both halves?** The text is „доколку
+   не запише семестар, а ги исполнил условите за тоа, или ако не извршил ниту една од
+   обврските подолго од 3 (три) семестри“. Read one way, missing a single semester is
+   already a прекин; read the other, both need three. `regulations-audit.md` takes the
+   second. **Encoded: neither** — a person records the прекин, with a note.
+2. **Voluntary withdrawal.** Art. 76–79 name two endings (76(2), 78(4)); Art. 86(1) sends
+   the rest to the Закон за високото образование. A student who simply asks to leave is not
+   named. **Encoded:** recorded as `BY_LAW`, which requires a note saying what happened.
+3. **When the 6 years start.** Art. 76(1) says „од денот на почетокот на семестарот во кој
+   се запишал“. The semester is not modelled (#13, A42.0d). **Encoded:** the конкурс's
+   `teaching_starts_on`.
+4. **Who records a change.** Art. 77(3) and 76(3) give the decisions to the совет на
+   студиската програма; nothing says who enters them. **Encoded:** `/students/**` is open to
+   `SP_COUNCIL`, `COORDINATOR` and `SYSTEM_ADMIN`, and the decision's number is required for
+   a мирување and an extension.
+5. **Nothing is automatic.** 76(2) and 79(1) describe conditions that arise by themselves.
+   **Encoded:** the screen shows that the рок has run out; a person ends the status.
+6. **The mentor's place (77(5), 79(2), 86(2)).** Mentor capacity is counted per конкурс
+   (V3), so there is no cross-year place to free. **Encoded: nothing** — RC.16.
+7. **A returning student's матичен број.** 76(4)–(6) describe re-applying and recognising
+   credits, not the number. **Encoded:** a new application gets a new досие, as any other.
+8. **A successful defence** is not an ending here; the defence is not built.
+
+**What breaks if we guess wrong.** 1 and 5 only decide who presses the button. 3 moves
+every student's рок by the gap between the start of teaching and the start of their
+semester. 2 is the one a student would feel: if the Закон treats withdrawal differently
+from a loss of status, `BY_LAW` is too coarse.
+
+---
+
 ## Findings that are settled
 
 Not questions — verified readings. The first has since been **folded into the project conventions**

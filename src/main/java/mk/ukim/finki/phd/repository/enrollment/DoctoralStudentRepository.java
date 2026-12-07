@@ -37,4 +37,27 @@ public interface DoctoralStudentRepository extends JpaRepository<DoctoralStudent
            WHERE a.id = :applicationId
            """)
     Optional<DoctoralStudent> findByApplicationIdForDisplay(Long applicationId);
+
+    /** Every student, with what the staff list shows (open-in-view is off). */
+    @Query("""
+           SELECT d FROM DoctoralStudent d
+           JOIN FETCH d.application a
+           JOIN FETCH a.candidate c
+           JOIN FETCH a.callStudyProgram csp
+           JOIN FETCH csp.studyProgram
+           JOIN FETCH csp.call
+           ORDER BY c.lastName, c.firstName, d.id
+           """)
+    List<DoctoralStudent> findAllForDisplay();
+
+    @Query("""
+           SELECT d FROM DoctoralStudent d
+           JOIN FETCH d.application a
+           JOIN FETCH a.candidate
+           JOIN FETCH a.callStudyProgram csp
+           JOIN FETCH csp.studyProgram
+           JOIN FETCH csp.call
+           WHERE d.id = :id
+           """)
+    Optional<DoctoralStudent> findByIdForDisplay(Long id);
 }

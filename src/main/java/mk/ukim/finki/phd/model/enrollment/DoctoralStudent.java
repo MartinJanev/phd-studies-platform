@@ -47,6 +47,10 @@ public class DoctoralStudent {
     @Column(nullable = false, length = 32)
     private String academicStatus = "ENROLLED_DOCTORAL";
 
+    /** A {@code StudentEndReason} name; set exactly when the status is {@code ENDED} (V35). */
+    @Column(length = 32)
+    private String endedReason;
+
     @Column(nullable = false)
     private Instant enrolledAt = Instant.now();
 

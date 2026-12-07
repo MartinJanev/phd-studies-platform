@@ -266,7 +266,7 @@ what still bites:
 | ☐ | **RC.12** | **The mentor list can change any time and is never confirmed by the Стручен совет.** Art. 46(2): additions only within the application period. Art. 8: board confirmation. Refuse withdrawing a mentor a submitted application proposes | P1 | M | — | `service/admission/impl/MentorServiceImpl`, `db/migration/`, `web/common/call/` |
 | ☐ | **RC.13** | **Subjects can be swapped freely after enrollment.** Art. 37(3)–(4): a request plus a Совет decision. After `ENROLLED`, withdrawing a signature goes through a recorded, council-approved change | P1 | M | — | `service/enrollment/impl/SubjectEnrolmentServiceImpl`, `db/migration/` |
 | ☐ | **RC.14** | **One full mentor blocks the whole прелиминарна листа.** The build rolls back on V3's refusal. Proposal: reject that candidate with `NO_MENTOR_CAPACITY` and move the line (Art. 20(3)). Confirm the reading | P1 | M | professor | `service/admission/impl/AdmissionListServiceImpl` |
-| ☐ | **RC.15** | **The student status lifecycle is missing.** Art. 76 (6 years + up to 2), 77–78 мирување (clock stops), 79 прекин, 86 престанок (mentor place freed). Design together with A42.0d, TX.8 and open question #5 | P2 | L | design | `model/`, `db/migration/`, `service/` |
+| 🟡 | **RC.15** | **The student status lifecycle.** Art. 76 (6 years + up to 2), 77–78 мирување (clock stops), 79 прекин, 86 престанок. **Built (V35, `/students/**`):** four statuses on the досие, мирување periods, extensions, history, the рок computed. **Not built:** nothing is automatic (needs A42.0d), the mentor's place is not freed (77(5), 86(2) → RC.16), and the assumptions wait on `open-regulatory-questions.md` #15 | P2 | L | design | `model/`, `db/migration/`, `service/` |
 | ☐ | **RC.16** | **Mentor appointment, change and comentor are missing.** Art. 11, 47(2)–(5) (comentor at most 3 students), 48 (change procedure). Today the mentor is `proposed_mentor_id` forever | P2 | L | design | `model/`, `db/migration/`, `web/admission/council/` |
 | ☐ | **RC.17** | **Earned credits and grades are missing.** Needed for Art. 50 (60 ECTS before the topic), 62 (154 ECTS before the thesis) and 74(2) (re-enrol failed subjects). Every later gate depends on it | P2 | L | design | `model/`, `db/migration/` |
 | ☐ | **RC.18** | **Mentor eligibility is not checked.** Art. 45: ред./вонр. професор accredited by the Одбор. Art. 13(3): the раководител is an accredited mentor | P2 | S | — | `model/common/Professor`, `service/admission/impl/MentorServiceImpl` |
@@ -467,7 +467,7 @@ error is raw → **TX.2** · почитувани рокови ✅ DB trigger.
 
 | Thing | Where |
 |---|---|
-| Database V1–V34, every rule enforced, each migration citing its article or elaborate table — except V26, which cites nothing (the closest article is Art. 45, and it disagrees: open question #14). V28–V32 are the H.5 fixes | `src/main/resources/db/migration/` |
+| Database V1–V35, every rule enforced, each migration citing its article or elaborate table — except V26, which cites nothing (the closest article is Art. 45, and it disagrees: open question #14). V28–V32 are the H.5 fixes | `src/main/resources/db/migration/` |
 | Eligibility rules U1–U5 — pure Java, no Spring, no DB | `eligibility/` |
 | Subject-selection rules — pure Java, no Spring, no DB | `subjects/` |
 | `EligibilityService` — runs the rules, records the result | `service/admission/` |
@@ -477,4 +477,4 @@ error is raw → **TX.2** · почитувани рокови ✅ DB trigger.
 | Administration — role switch, force status, edit/delete | `service/common/AdminService`, `web/common/admin/` |
 | Layout, FINKI theme, MK/EN i18n | `templates/fragments.html`, `static/css/app.css` |
 | Demo data — seven accounts, an open конкурс, Ана at `FINAL_ACCEPTED` | `config/DevDataSeeder` |
-| 41 test classes and 10 SQL scripts, 460 tests, run by CI on every PR. 147 constraints still await a test that names them (**H.3b**) | `src/test/` |
+| 43 test classes and 10 SQL scripts, 483 tests, run by CI on every PR. 146 constraints still await a test that names them (**H.3b**) | `src/test/` |

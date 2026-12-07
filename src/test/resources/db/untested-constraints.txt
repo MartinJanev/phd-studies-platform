@@ -120,7 +120,6 @@ doctoral_student_application_fk
 doctoral_student_application_uq
 doctoral_student_for_enrolled_tg
 doctoral_student_matnum_uq
-doctoral_student_status_ck
 document_type_sort_order_uq
 eligibility_condition_reason_fk
 mentor_consent_app_stage_uq

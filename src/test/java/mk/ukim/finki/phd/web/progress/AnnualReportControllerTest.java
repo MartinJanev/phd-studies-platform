@@ -29,6 +29,7 @@ class AnnualReportControllerTest {
 
     @MockBean AnnualReportService annualReports;
     @MockBean CurrentUser currentUser;
+    @MockBean mk.ukim.finki.phd.service.progress.StudentStatusService studentStatuses;
 
     /**
      * "Submit for review" posts the same form as "Save changes" (annual/detail.html), so

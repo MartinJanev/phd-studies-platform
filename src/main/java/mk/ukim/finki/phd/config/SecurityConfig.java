@@ -52,6 +52,9 @@ public class SecurityConfig {
                 .requestMatchers("/calls/**").hasAnyRole("COORDINATOR", "SP_COUNCIL")
                 .requestMatchers("/mentor/**").hasRole("MENTOR")
                 .requestMatchers("/reports/**").hasAnyRole("COORDINATOR", "SYSTEM_ADMIN")
+                // Статус на студент (RC.15). Art. 77(3) and 76(3) give the decisions to the
+                // совет; the coordinator is let in on the same footing as for /calls.
+                .requestMatchers("/students/**").hasAnyRole("COORDINATOR", "SP_COUNCIL", "SYSTEM_ADMIN")
                 // Art. 32: the candidate generates/confirms their contract; coordinator and
                 // administrative office provide the other two signatures. The service maps
                 // each acting role to exactly one permitted signatory role.

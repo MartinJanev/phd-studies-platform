@@ -18,6 +18,9 @@ import java.util.List;
 import java.util.Map;
 import mk.ukim.finki.phd.model.enrollment.DoctoralStudent;
 import mk.ukim.finki.phd.repository.enrollment.DoctoralStudentRepository;
+import mk.ukim.finki.phd.repository.enrollment.StudentDeadlineExtensionRepository;
+import mk.ukim.finki.phd.repository.enrollment.StudentStatusChangeRepository;
+import mk.ukim.finki.phd.model.enumerations.StudentStatus;
 import mk.ukim.finki.phd.repository.progress.DoctoralAnnualReportRepository;
 import java.util.Objects;
 import java.util.function.Consumer;
@@ -33,13 +36,19 @@ public class AdminServiceImpl implements AdminService {
     private final CallCorrectionRepository callCorrections;
     private final DoctoralStudentRepository students;
     private final DoctoralAnnualReportRepository annualReports;
+    private final StudentStatusChangeRepository statusChanges;
+    private final StudentDeadlineExtensionRepository extensions;
 
     public AdminServiceImpl(ApplicationRepository applications, ApplicationTransitionService transitions,
                             mk.ukim.finki.phd.repository.admission.ApplicationDocumentRepository documents,
                             mk.ukim.finki.phd.service.common.DocumentStorage storage,
                             CallRepository calls, CallCorrectionRepository callCorrections,
                             DoctoralStudentRepository students,
-                            DoctoralAnnualReportRepository annualReports) {
+                            DoctoralAnnualReportRepository annualReports,
+                            StudentStatusChangeRepository statusChanges,
+                            StudentDeadlineExtensionRepository extensions) {
+        this.statusChanges = statusChanges;
+        this.extensions = extensions;
         this.students = students;
         this.annualReports = annualReports;
         this.applications = applications;
@@ -135,6 +144,15 @@ public class AdminServiceImpl implements AdminService {
         // student's reports would be deleted as a side effect.
         if (annualReports.existsByStudentId(student.getId())) {
             throw new IllegalStateException("admin.undo.error.hasReports");
+        }
+
+        // A student whose status has since been decided on — мирување, прекин, an extension —
+        // was not enrolled by mistake, and those records are not this action's to delete
+        // (V35 keeps them with ON DELETE RESTRICT).
+        if (!StudentStatus.ENROLLED_DOCTORAL.name().equals(student.getAcademicStatus())
+                || statusChanges.existsByStudentId(student.getId())
+                || extensions.existsByStudentId(student.getId())) {
+            throw new IllegalStateException("admin.undo.error.hasHistory");
         }
 
         String matriculation = student.getMatriculationNumber();
