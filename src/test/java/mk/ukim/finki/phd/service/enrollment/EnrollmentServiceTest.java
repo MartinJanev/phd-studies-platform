@@ -77,6 +77,11 @@ class EnrollmentServiceTest {
             INSERT INTO app_user (username,password_hash,full_name,email,role,candidate_id,active)
             VALUES ('ana','x','Ana A','ana@example.mk','CANDIDATE',1,TRUE),
                    ('bojan','x','Bojan B','bojan@example.mk','CANDIDATE',2,TRUE);
+            -- V36: the раководител signs for their own programme; this one is assigned to it.
+            INSERT INTO app_user (username,password_hash,full_name,email,role,active)
+            VALUES ('coordinator','x','Coordinator','coordinator@example.mk','COORDINATOR',TRUE);
+            INSERT INTO app_user_study_program (app_user_id, study_program_id, assigned_by)
+            SELECT id, 1, 'test' FROM app_user WHERE username = 'coordinator';
             INSERT INTO application (id,candidate_id,call_study_program_id,application_code,status,submitted_at,proposed_mentor_id)
             VALUES (1,1,1,'INF-0001','FINAL_ACCEPTED',now(),1),
                    (2,2,1,NULL,'DRAFT',NULL,NULL);
@@ -147,7 +152,7 @@ class EnrollmentServiceTest {
     void the_staff_queue_is_fetched_deeply_enough_to_render_after_the_transaction_closes() {
         service.generateContract(1L, "ana", null);
 
-        List<StudyContract> awaiting = service.contractsAwaitingEnrollment();
+        List<StudyContract> awaiting = service.contractsAwaitingEnrollment(ActorRole.ADMIN_OFFICE, "dean-office");
 
         // enrollment/list.html walks this whole path, and by then the service transaction is
         // over: spring.jpa.open-in-view=false. Anything still lazy here is a

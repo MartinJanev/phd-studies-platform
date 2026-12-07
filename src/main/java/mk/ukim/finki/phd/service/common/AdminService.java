@@ -1,8 +1,11 @@
 package mk.ukim.finki.phd.service.common;
 
+import mk.ukim.finki.phd.model.common.AppUser;
+import mk.ukim.finki.phd.model.common.AppUserStudyProgram;
 import mk.ukim.finki.phd.model.common.Application;
 import mk.ukim.finki.phd.model.common.Call;
 import mk.ukim.finki.phd.model.common.CallCorrection;
+import mk.ukim.finki.phd.model.common.StudyProgram;
 import mk.ukim.finki.phd.model.enumerations.ApplicationStatus;
 
 import java.util.List;
@@ -89,4 +92,32 @@ public interface AdminService {
      * enrolled by mistake. Leaving the studies is a status of the student (RC.15), not this.
      */
     void undoEnrollment(Long applicationId, String actorUser, String reason);
+
+    // ---- координатори и студиски програми (TX.9) ---------------------------
+
+    /**
+     * Every account whose role is bound to a study programme (V36 — today the координатор),
+     * with the programmes assigned to it. An account with none can act on nothing, so it is
+     * listed all the same: that is the state an administrator needs to see.
+     */
+    List<ProgrammeAssignments> programmeAssignments();
+
+    List<StudyProgram> allStudyProgrammes();
+
+    /**
+     * Bind an account to a study programme, recording {@code actorUser} as who granted it.
+     * Assigning what is already assigned changes nothing. The database refuses an account
+     * whose role is not programme-scoped (V36).
+     */
+    void assignProgramme(Long appUserId, Long studyProgramId, String actorUser);
+
+    /** Take a programme away. From that moment the account can no longer act on it. */
+    void unassignProgramme(Long appUserId, Long studyProgramId);
+
+    record ProgrammeAssignments(AppUser user, List<AppUserStudyProgram> assignments) {
+
+        public boolean has(Long studyProgramId) {
+            return assignments.stream().anyMatch(a -> a.getStudyProgram().getId().equals(studyProgramId));
+        }
+    }
 }

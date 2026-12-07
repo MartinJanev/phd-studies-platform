@@ -30,7 +30,9 @@ import java.util.Set;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -65,7 +67,7 @@ class EnrollmentControllerTest {
         given(currentUser.role()).willReturn(Optional.of(ActorRole.CANDIDATE));
         given(currentUser.requireUsername()).willReturn("ana");
         given(enrollment.acceptedApplicationsForCandidate("ana")).willReturn(List.of(contract.getApplication()));
-        given(enrollment.contractForDisplay(1L)).willReturn(Optional.of(contract));
+        given(enrollment.contractForDisplay(eq(1L), any(), any())).willReturn(Optional.of(contract));
         given(enrollment.signaturesFor(1L)).willReturn(List.of(signature(contract, SignatoryRole.STUDENT, "ana")));
         given(enrollment.dossierForDisplay(1L)).willReturn(Optional.empty());
 
@@ -86,7 +88,7 @@ class EnrollmentControllerTest {
         given(currentUser.role()).willReturn(Optional.of(ActorRole.CANDIDATE));
         given(currentUser.requireUsername()).willReturn("ana");
         given(enrollment.acceptedApplicationsForCandidate("ana")).willReturn(List.of(contract.getApplication()));
-        given(enrollment.contractForDisplay(1L)).willReturn(Optional.of(contract));
+        given(enrollment.contractForDisplay(eq(1L), any(), any())).willReturn(Optional.of(contract));
         given(enrollment.signaturesFor(1L)).willReturn(List.of(signature(contract, SignatoryRole.STUDENT, "ana")));
         given(enrollment.dossierForDisplay(1L)).willReturn(Optional.empty());
 
@@ -110,7 +112,7 @@ class EnrollmentControllerTest {
         given(currentUser.role()).willReturn(Optional.of(ActorRole.CANDIDATE));
         given(currentUser.requireUsername()).willReturn("ana");
         given(enrollment.acceptedApplicationsForCandidate("ana")).willReturn(List.of(contract.getApplication()));
-        given(enrollment.contractForDisplay(1L)).willReturn(Optional.of(contract));
+        given(enrollment.contractForDisplay(eq(1L), any(), any())).willReturn(Optional.of(contract));
         given(enrollment.signaturesFor(1L)).willReturn(List.of(
                 signature(contract, SignatoryRole.STUDENT, "ana"),
                 signature(contract, SignatoryRole.HEAD, "koordinator"),
@@ -129,7 +131,7 @@ class EnrollmentControllerTest {
         StudyContract contract = contract();
         given(currentUser.role()).willReturn(Optional.of(ActorRole.COORDINATOR));
         given(currentUser.requireUsername()).willReturn("koordinator");
-        given(enrollment.contractsAwaitingEnrollment()).willReturn(List.of(contract));
+        given(enrollment.contractsAwaitingEnrollment(ActorRole.COORDINATOR, "koordinator")).willReturn(List.of(contract));
 
         // Art. 32(2) makes the раководител a signatory; a signature page identified only by
         // шифра does not say whose договор it is. Art. 26(3) anonymises the published листи,
@@ -139,7 +141,7 @@ class EnrollmentControllerTest {
                 .andExpect(content().string(containsString("INF-0001")))
                 .andExpect(content().string(containsString("Ана Стојанова")));
 
-        given(enrollment.contractForDisplay(1L)).willReturn(Optional.of(contract));
+        given(enrollment.contractForDisplay(eq(1L), any(), any())).willReturn(Optional.of(contract));
         given(enrollment.signaturesFor(1L)).willReturn(List.of());
         given(enrollment.dossierForDisplay(1L)).willReturn(Optional.empty());
 
@@ -169,7 +171,7 @@ class EnrollmentControllerTest {
         given(currentUser.role()).willReturn(Optional.of(ActorRole.CANDIDATE));
         given(currentUser.requireUsername()).willReturn("ana");
         given(enrollment.acceptedApplicationsForCandidate("ana")).willReturn(List.of(contract.getApplication()));
-        given(enrollment.contractForDisplay(1L)).willReturn(Optional.empty());
+        given(enrollment.contractForDisplay(eq(1L), any(), any())).willReturn(Optional.empty());
 
         mvc.perform(get("/enrollment/1"))
                 .andExpect(status().is3xxRedirection())

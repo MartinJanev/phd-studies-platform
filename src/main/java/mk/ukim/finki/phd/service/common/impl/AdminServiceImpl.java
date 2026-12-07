@@ -1,6 +1,13 @@
 package mk.ukim.finki.phd.service.common.impl;
 
+import mk.ukim.finki.phd.model.common.AppUser;
+import mk.ukim.finki.phd.model.common.AppUserStudyProgram;
 import mk.ukim.finki.phd.model.common.Application;
+import mk.ukim.finki.phd.model.common.StudyProgram;
+import mk.ukim.finki.phd.repository.common.AppUserRepository;
+import mk.ukim.finki.phd.repository.common.AppUserStudyProgramRepository;
+import mk.ukim.finki.phd.repository.common.StudyProgramRepository;
+import org.springframework.data.domain.Sort;
 import mk.ukim.finki.phd.model.common.Call;
 import mk.ukim.finki.phd.model.common.CallCorrection;
 import mk.ukim.finki.phd.repository.common.CallCorrectionRepository;
@@ -38,6 +45,9 @@ public class AdminServiceImpl implements AdminService {
     private final DoctoralAnnualReportRepository annualReports;
     private final StudentStatusChangeRepository statusChanges;
     private final StudentDeadlineExtensionRepository extensions;
+    private final AppUserRepository users;
+    private final StudyProgramRepository studyProgrammes;
+    private final AppUserStudyProgramRepository programmeAssignments;
 
     public AdminServiceImpl(ApplicationRepository applications, ApplicationTransitionService transitions,
                             mk.ukim.finki.phd.repository.admission.ApplicationDocumentRepository documents,
@@ -46,7 +56,12 @@ public class AdminServiceImpl implements AdminService {
                             DoctoralStudentRepository students,
                             DoctoralAnnualReportRepository annualReports,
                             StudentStatusChangeRepository statusChanges,
-                            StudentDeadlineExtensionRepository extensions) {
+                            StudentDeadlineExtensionRepository extensions,
+                            AppUserRepository users, StudyProgramRepository studyProgrammes,
+                            AppUserStudyProgramRepository programmeAssignments) {
+        this.users = users;
+        this.studyProgrammes = studyProgrammes;
+        this.programmeAssignments = programmeAssignments;
         this.statusChanges = statusChanges;
         this.extensions = extensions;
         this.students = students;
@@ -234,5 +249,45 @@ public class AdminServiceImpl implements AdminService {
                 a.getCallStudyProgram().getStudyProgram().getCode(),
                 a.getCallStudyProgram().getCall().getAcademicYear().substring(0, 4),
                 sb);
+    }
+
+    // ---- координатори и студиски програми (TX.9) ---------------------------
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<ProgrammeAssignments> programmeAssignments() {
+        List<AppUserStudyProgram> all = programmeAssignments.findAllForDisplay();
+        return users.findProgrammeScopedUsers().stream()
+                .map(u -> new ProgrammeAssignments(u, all.stream()
+                        .filter(a -> a.getAppUser().getId().equals(u.getId()))
+                        .toList()))
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<StudyProgram> allStudyProgrammes() {
+        return studyProgrammes.findAll(Sort.by("name"));
+    }
+
+    @Override
+    @Transactional
+    public void assignProgramme(Long appUserId, Long studyProgramId, String actorUser) {
+        if (programmeAssignments.findByAppUserIdAndStudyProgramId(appUserId, studyProgramId).isPresent()) {
+            return;
+        }
+        AppUser user = users.findById(appUserId)
+                .orElseThrow(() -> new IllegalArgumentException("no user " + appUserId));
+        StudyProgram programme = studyProgrammes.findById(studyProgramId)
+                .orElseThrow(() -> new IllegalArgumentException("no study programme " + studyProgramId));
+        // Flushed here so V36's "role must be programme-scoped" refusal surfaces to the caller.
+        programmeAssignments.saveAndFlush(new AppUserStudyProgram(user, programme, actorUser));
+    }
+
+    @Override
+    @Transactional
+    public void unassignProgramme(Long appUserId, Long studyProgramId) {
+        programmeAssignments.findByAppUserIdAndStudyProgramId(appUserId, studyProgramId)
+                .ifPresent(programmeAssignments::delete);
     }
 }

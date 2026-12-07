@@ -49,7 +49,8 @@ public class EnrollmentController {
             model.addAttribute("withContract", enrollment.applicationIdsWithContract(
                     applications.stream().map(a -> a.getId()).toList()));
         } else {
-            model.addAttribute("applications", enrollment.contractsAwaitingEnrollment());
+            model.addAttribute("applications", enrollment.contractsAwaitingEnrollment(
+                    currentUser.role().orElseThrow(), username));
             model.addAttribute("withContract", Set.of());
         }
         return "enrollment/list";
@@ -62,7 +63,9 @@ public class EnrollmentController {
                 .noneMatch(a -> a.getId().equals(applicationId))) {
             throw new AccessDeniedException("this application belongs to another candidate");
         }
-        var found = enrollment.contractForDisplay(applicationId);
+        // Refuses a staff actor bound to other programmes (V36) — AccessDeniedException, 403.
+        var found = enrollment.contractForDisplay(applicationId,
+                currentUser.role().orElseThrow(), currentUser.requireUsername());
         if (found.isEmpty()) {
             // No договор yet — the candidate generates it from the list; don't 500 at them.
             redirect.addFlashAttribute("errorKey", "enrollment.error.noContract");

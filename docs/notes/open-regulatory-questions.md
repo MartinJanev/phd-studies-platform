@@ -94,8 +94,26 @@ column is the wrong mechanism entirely.
 
 ## 4. раководител vs координатор — one role or two?
 
-**Encoded:** nothing. `study_program` has no head/coordinator FK yet (deferred with the
-mentor tables).
+**Encoded since TX.9 (V36): a link, but not an answer.** `app_user_study_program` binds an
+account to the study programmes it may act on, and `actor_role.programme_scoped` says which
+roles are bound at all — today `COORDINATOR` only. A координатор signs as `HEAD`, reviews and
+ranks **only on the assigned programmes**; with none assigned, on nothing.
+
+This deliberately does **not** decide the question below. The link is many-to-many and holds
+accounts, not offices: if раководител and координатор are one person, they are one row; if
+they are two, both are rows and `SignatoryRole.forActor` is still the one place that says
+which of them stands behind `HEAD`. Nothing here would need to be undone either way.
+
+Four assumptions ride on it, all reversible:
+
+- *Many-to-many.* Neither source says a programme has exactly one, or that a person has
+  exactly one programme. If it is one-to-one, add a `UNIQUE` on each column.
+- *Deny by default, no backfill.* An unassigned координатор can do nothing. The alternative —
+  every existing coordinator inherits every programme — would have kept the defect as data.
+- *The совет is not scoped.* By name it is per programme too, but one account stands in for
+  every совет. Scoping it is `UPDATE actor_role SET programme_scoped = TRUE WHERE code =
+  'SP_COUNCIL'` plus assignments, once those accounts exist.
+- *The demo account (`can_act_as_any_role`, V10) is exempt.*
 
 **The conflict:**
 

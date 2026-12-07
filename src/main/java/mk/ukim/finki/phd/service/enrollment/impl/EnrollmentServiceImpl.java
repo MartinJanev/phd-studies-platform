@@ -12,6 +12,8 @@ import mk.ukim.finki.phd.repository.enrollment.DoctoralStudentRepository;
 import mk.ukim.finki.phd.repository.enrollment.StudyContractRepository;
 import mk.ukim.finki.phd.repository.enrollment.StudyContractSignatureRepository;
 import mk.ukim.finki.phd.service.common.ApplicationTransitionService;
+import mk.ukim.finki.phd.service.common.ProgrammeAccess;
+import mk.ukim.finki.phd.service.common.ProgrammeScope;
 import mk.ukim.finki.phd.model.exceptions.EnrollmentAlreadyConfirmedException;
 import mk.ukim.finki.phd.service.enrollment.EnrollmentService;
 import mk.ukim.finki.phd.model.exceptions.EnrollmentWindowClosedException;
@@ -38,27 +40,33 @@ public class EnrollmentServiceImpl implements EnrollmentService {
     private final StudyContractSignatureRepository signatures;
     private final DoctoralStudentRepository students;
     private final ApplicationTransitionService transitions;
+    private final ProgrammeAccess programmeAccess;
 
     public EnrollmentServiceImpl(ApplicationRepository applications, AppUserRepository users,
                                  StudyContractRepository contracts,
                                  StudyContractSignatureRepository signatures,
                                  DoctoralStudentRepository students,
-                                 ApplicationTransitionService transitions) {
+                                 ApplicationTransitionService transitions,
+                                 ProgrammeAccess programmeAccess) {
         this.applications = applications;
         this.users = users;
         this.contracts = contracts;
         this.signatures = signatures;
         this.students = students;
         this.transitions = transitions;
+        this.programmeAccess = programmeAccess;
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<StudyContract> contractsAwaitingEnrollment() {
+    public List<StudyContract> contractsAwaitingEnrollment(ActorRole role, String actorUser) {
         // Filtered and fetched in one statement. The previous findAll()-then-filter left
         // callStudyProgram lazy, which the staff list screen then walked after the
         // transaction had closed — see EnrollmentServiceTest for the guard.
-        return contracts.findForDisplayByApplicationStatus(ApplicationStatus.FINAL_ACCEPTED.name());
+        ProgrammeScope scope = programmeAccess.scopeOf(role, actorUser);
+        return contracts.findForDisplayByApplicationStatus(ApplicationStatus.FINAL_ACCEPTED.name()).stream()
+                .filter(c -> scope.covers(c.getApplication().getCallStudyProgram().getStudyProgram().getId()))
+                .toList();
     }
 
     @Override
@@ -89,8 +97,10 @@ public class EnrollmentServiceImpl implements EnrollmentService {
 
     @Override
     @Transactional(readOnly = true)
-    public Optional<StudyContract> contractForDisplay(Long applicationId) {
-        return contracts.findByApplicationIdForDisplay(applicationId);
+    public Optional<StudyContract> contractForDisplay(Long applicationId, ActorRole role, String actorUser) {
+        Optional<StudyContract> contract = contracts.findByApplicationIdForDisplay(applicationId);
+        contract.ifPresent(c -> programmeAccess.require(role, actorUser, c.getApplication()));
+        return contract;
     }
 
     @Override
@@ -117,6 +127,9 @@ public class EnrollmentServiceImpl implements EnrollmentService {
                 .orElseThrow(() -> new AccessDeniedException("this role cannot sign a study contract"));
         StudyContract contract = contracts.findByApplicationId(applicationId)
                 .orElseThrow(() -> new IllegalStateException("generate the study contract before signing"));
+        // Art. 32(2): the раководител of THIS programme. V36's scs_programme_scope_tg is the
+        // authority; this refuses first, and also covers a signer the database cannot look up.
+        programmeAccess.require(actorRole, actorUsername, contract.getApplication());
         if (signatory == SignatoryRole.STUDENT) {
             candidateOwns(applicationId, actorUsername);
         }
@@ -141,6 +154,10 @@ public class EnrollmentServiceImpl implements EnrollmentService {
                 .orElseThrow(() -> new AccessDeniedException("this role cannot sign a study contract"));
         StudyContract contract = contracts.findByApplicationId(applicationId)
                 .orElseThrow(() -> new IllegalStateException("there is no study contract to unsign"));
+        // The signature row is found by role, not by who affixed it, so without this any
+        // координатор could take back another programme's HEAD signature. A DELETE carries
+        // no actor, so the database cannot check it — this is the only guard.
+        programmeAccess.require(actorRole, actorUsername, contract.getApplication());
         if (signatory == SignatoryRole.STUDENT) {
             candidateOwns(applicationId, actorUsername);
         }

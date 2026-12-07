@@ -70,6 +70,11 @@ class AnnualReportServiceTest {
             VALUES (1,'Ana','A','ana@example.mk',DATE '1998-04-12','MK','NATIONAL_ID','120');
             INSERT INTO app_user (username,password_hash,full_name,email,role,candidate_id,active)
             VALUES ('ana','x','Ana A','ana@example.mk','CANDIDATE',1,TRUE);
+            -- V36: the раководител signs for their own programme; this one is assigned to it.
+            INSERT INTO app_user (username,password_hash,full_name,email,role,active)
+            VALUES ('coordinator','x','Coordinator','coordinator@example.mk','COORDINATOR',TRUE);
+            INSERT INTO app_user_study_program (app_user_id, study_program_id, assigned_by)
+            SELECT id, 1, 'test' FROM app_user WHERE username = 'coordinator';
             INSERT INTO application (id,candidate_id,call_study_program_id,application_code,status,submitted_at,proposed_mentor_id)
             VALUES (1,1,1,'INF-0001','FINAL_ACCEPTED',now(),1);
             INSERT INTO mentor_consent (application_id,mentor_id,stage,granted) VALUES (1,1,'FINAL',TRUE);

@@ -396,6 +396,88 @@ class AdminControllerTest {
         then(admin).shouldHaveNoInteractions();
     }
 
+    // ---- координатори и студиски програми (TX.9) ------------------------------
+
+    @Test
+    void the_coordinators_screen_shows_who_has_which_programme_and_who_has_none() throws Exception {
+        StudyProgram inf = programme(1L, "Информатика");
+        StudyProgram kni = programme(2L, "Компјутерски науки и инженерство");
+        mk.ukim.finki.phd.model.common.AppUser assigned = coordinator(7L, "koordinator", "Координатор Еден");
+        mk.ukim.finki.phd.model.common.AppUser unassigned = coordinator(8L, "nov", "Координатор Два");
+        given(admin.allStudyProgrammes()).willReturn(List.of(inf, kni));
+        given(admin.programmeAssignments()).willReturn(List.of(
+                new AdminService.ProgrammeAssignments(assigned, List.of(
+                        new mk.ukim.finki.phd.model.common.AppUserStudyProgram(assigned, inf, "admin"))),
+                new AdminService.ProgrammeAssignments(unassigned, List.of())));
+
+        String html = mvc.perform(get("/admin/coordinators"))
+                .andExpect(status().isOk())
+                .andExpect(view().name("admin/coordinators"))
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(html).contains("Координатор Еден", "Координатор Два", "(доделил admin,");
+        // the one programme held can be taken away; the one not held can be given
+        assertThat(html).contains("/admin/coordinators/7/unassign", "/admin/coordinators/7/assign");
+        // with nothing assigned the account can act on nothing (V36) — the screen says so
+        assertThat(html).contains("Нема доделена студиска програма");
+        assertThat(html).doesNotContain("/admin/coordinators/8/unassign").doesNotContain("??");
+    }
+
+    @Test
+    void assigning_a_programme_records_the_admin_who_granted_it() throws Exception {
+        mvc.perform(post("/admin/coordinators/7/assign").with(csrf()).param("studyProgramId", "2"))
+                .andExpect(redirectedUrl("/admin/coordinators"))
+                .andExpect(flash().attribute("noticeKey", "admin.coordinators.notice.assigned"));
+
+        then(admin).should().assignProgramme(7L, 2L, "admin");
+    }
+
+    @Test
+    void a_refused_assignment_is_a_message_not_a_stack_trace() throws Exception {
+        // V36 refuses an account whose role is not bound to a programme.
+        willThrow(new org.springframework.dao.DataIntegrityViolationException("only an account whose role ..."))
+                .given(admin).assignProgramme(anyLong(), anyLong(), any());
+
+        mvc.perform(post("/admin/coordinators/7/assign").with(csrf()).param("studyProgramId", "2"))
+                .andExpect(redirectedUrl("/admin/coordinators"))
+                .andExpect(flash().attribute("errorKey", "admin.coordinators.error.assign"));
+    }
+
+    @Test
+    void removing_a_programme_takes_it_away() throws Exception {
+        mvc.perform(post("/admin/coordinators/7/unassign").with(csrf()).param("studyProgramId", "1"))
+                .andExpect(redirectedUrl("/admin/coordinators"))
+                .andExpect(flash().attribute("noticeKey", "admin.coordinators.notice.removed"));
+
+        then(admin).should().unassignProgramme(7L, 1L);
+    }
+
+    @Test
+    @WithMockUser(username = "koordinator", roles = "COORDINATOR")
+    void a_coordinator_cannot_assign_themselves_a_programme() throws Exception {
+        mvc.perform(get("/admin/coordinators")).andExpect(status().isForbidden());
+        mvc.perform(post("/admin/coordinators/7/assign").with(csrf()).param("studyProgramId", "2"))
+                .andExpect(status().isForbidden());
+
+        then(admin).shouldHaveNoInteractions();
+    }
+
+    private static StudyProgram programme(Long id, String name) {
+        StudyProgram sp = new StudyProgram();
+        sp.setId(id);
+        sp.setName(name);
+        return sp;
+    }
+
+    private static mk.ukim.finki.phd.model.common.AppUser coordinator(Long id, String username, String fullName) {
+        mk.ukim.finki.phd.model.common.AppUser u = new mk.ukim.finki.phd.model.common.AppUser();
+        u.setId(id);
+        u.setUsername(username);
+        u.setFullName(fullName);
+        u.setRole("COORDINATOR");
+        return u;
+    }
+
     private static Call call(Long id, String year, String status) {
         Call c = new Call();
         c.setId(id);

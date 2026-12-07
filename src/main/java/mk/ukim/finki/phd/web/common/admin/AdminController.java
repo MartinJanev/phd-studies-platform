@@ -101,6 +101,40 @@ public class AdminController {
         return "redirect:/admin/calls";
     }
 
+    // ---- координатори и студиски програми (TX.9) ---------------------------
+
+    /** Who coordinates which programme. Without an assignment a координатор can act on nothing (V36). */
+    @GetMapping("/coordinators")
+    public String coordinators(Model model) {
+        model.addAttribute("accounts", admin.programmeAssignments());
+        model.addAttribute("studyProgrammes", admin.allStudyProgrammes());
+        return "admin/coordinators";
+    }
+
+    @PostMapping("/coordinators/{userId}/assign")
+    public String assignProgramme(@PathVariable Long userId, @RequestParam Long studyProgramId,
+                                  RedirectAttributes redirect) {
+        try {
+            admin.assignProgramme(userId, studyProgramId, currentUser.requireUsername());
+            redirect.addFlashAttribute("noticeKey", "admin.coordinators.notice.assigned");
+        } catch (RuntimeException e) {
+            redirect.addFlashAttribute("errorKey", errorKeys.of(e, "admin.coordinators.error.assign"));
+        }
+        return "redirect:/admin/coordinators";
+    }
+
+    @PostMapping("/coordinators/{userId}/unassign")
+    public String unassignProgramme(@PathVariable Long userId, @RequestParam Long studyProgramId,
+                                    RedirectAttributes redirect) {
+        try {
+            admin.unassignProgramme(userId, studyProgramId);
+            redirect.addFlashAttribute("noticeKey", "admin.coordinators.notice.removed");
+        } catch (RuntimeException e) {
+            redirect.addFlashAttribute("errorKey", errorKeys.of(e, "admin.coordinators.error.remove"));
+        }
+        return "redirect:/admin/coordinators";
+    }
+
     @PostMapping("/applications/{id}/delete")
     public String delete(@PathVariable Long id, RedirectAttributes redirect) {
         try {

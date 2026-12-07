@@ -54,6 +54,7 @@ public class DevDataSeeder implements CommandLineRunner {
     private final mk.ukim.finki.phd.repository.common.CallStudyProgramRequiredDocumentRepository requiredDocuments;
     private final mk.ukim.finki.phd.repository.common.ProfessorRepository professors;
     private final ApplicationRepository applications;
+    private final mk.ukim.finki.phd.repository.common.AppUserStudyProgramRepository programmeAssignments;
     private final PasswordEncoder encoder;
 
     public DevDataSeeder(StudyProgramRepository studyPrograms, CallRepository calls,
@@ -62,7 +63,9 @@ public class DevDataSeeder implements CommandLineRunner {
                          mk.ukim.finki.phd.repository.common.CallStudyProgramRequiredDocumentRepository requiredDocuments,
                          mk.ukim.finki.phd.repository.common.CallStudyProgramMentorRepository accreditedMentors,
                          mk.ukim.finki.phd.repository.common.ProfessorRepository professors,
-                         ApplicationRepository applications) {
+                         ApplicationRepository applications,
+                         mk.ukim.finki.phd.repository.common.AppUserStudyProgramRepository programmeAssignments) {
+        this.programmeAssignments = programmeAssignments;
         this.professors = professors;
         this.applications = applications;
         this.studyPrograms = studyPrograms;
@@ -130,7 +133,13 @@ public class DevDataSeeder implements CommandLineRunner {
 
         user("ana", "Ана Стојанова", "ana@example.mk", "CANDIDATE", ana);
         user("sluzba", "Студентска служба", "sluzba@finki.ukim.mk", "ADMIN_OFFICE", null);
-        user("koordinator", "Координатор", "koordinator@finki.ukim.mk", "COORDINATOR", null);
+        AppUser koordinator =
+                user("koordinator", "Координатор", "koordinator@finki.ukim.mk", "COORDINATOR", null);
+        // A координатор acts only on the programmes assigned to them (V36) — with none, on
+        // nothing. The demo has one coordinator account, so it gets both programmes;
+        // /admin/coordinators takes one away again to see the scoping at work.
+        programmeAssignments.save(new mk.ukim.finki.phd.model.common.AppUserStudyProgram(koordinator, inf, "seed"));
+        programmeAssignments.save(new mk.ukim.finki.phd.model.common.AppUserStudyProgram(koordinator, kni, "seed"));
         user("sovet", "Совет на студиската програма", "sovet@finki.ukim.mk", "SP_COUNCIL", null);
         user("strucen", "Стручен совет", "strucen@ukim.mk", "DOCTORAL_BOARD", null);
 
@@ -278,12 +287,12 @@ public class DevDataSeeder implements CommandLineRunner {
         users.save(u);
     }
 
-    private void user(String username, String fullName, String email, String role, Candidate candidate) {
-        user(username, fullName, email, role, candidate, false);
+    private AppUser user(String username, String fullName, String email, String role, Candidate candidate) {
+        return user(username, fullName, email, role, candidate, false);
     }
 
-    private void user(String username, String fullName, String email, String role,
-                      Candidate candidate, boolean canActAsAnyRole) {
+    private AppUser user(String username, String fullName, String email, String role,
+                         Candidate candidate, boolean canActAsAnyRole) {
         AppUser u = new AppUser();
         u.setUsername(username);
         u.setPasswordHash(encoder.encode(DEMO_PASSWORD));
@@ -293,7 +302,7 @@ public class DevDataSeeder implements CommandLineRunner {
         u.setCandidate(candidate);
         u.setActive(true);
         u.setCanActAsAnyRole(canActAsAnyRole);
-        users.save(u);
+        return users.save(u);
     }
 
     /** The demo конкурс's dates. */

@@ -13,19 +13,33 @@ import java.util.Set;
 /** The Art. 32 contract and final-enrollment workflow. */
 public interface EnrollmentService {
 
-    List<StudyContract> contractsAwaitingEnrollment();
+    /**
+     * The договори still awaiting запишување, for the staff list. A role bound to a study
+     * programme (V36 — today the координатор, who signs as раководител) sees only those of
+     * its own programmes.
+     */
+    List<StudyContract> contractsAwaitingEnrollment(ActorRole role, String actorUser);
 
     List<mk.ukim.finki.phd.model.common.Application> acceptedApplicationsForCandidate(String username);
 
     StudyContract generateContract(Long applicationId, String candidateUsername, String note);
 
-    Optional<StudyContract> contractForDisplay(Long applicationId);
+    /**
+     * One договор, for the detail screen. Refused with {@code AccessDeniedException} for an
+     * actor bound to other programmes; whether a candidate owns it is the caller's check.
+     */
+    Optional<StudyContract> contractForDisplay(Long applicationId, ActorRole role, String actorUser);
 
     /** Of these applications, the ones whose договор already exists — drives the list screen's link. */
     Set<Long> applicationIdsWithContract(Collection<Long> applicationIds);
 
     List<StudyContractSignature> signaturesFor(Long applicationId);
 
+    /**
+     * Affix the Art. 32(2) signature this actor's role stands for. The раководител signs
+     * for <em>their</em> programme: an actor bound to other programmes is refused, here and
+     * again by the database (V36).
+     */
     void sign(Long applicationId, ActorRole actorRole, String actorUsername);
 
     /**

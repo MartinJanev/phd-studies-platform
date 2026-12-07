@@ -3,6 +3,7 @@ package mk.ukim.finki.phd.service.admission;
 import mk.ukim.finki.phd.model.admission.AdmissionList;
 import mk.ukim.finki.phd.model.admission.AdmissionListEntry;
 import mk.ukim.finki.phd.model.common.Application;
+import mk.ukim.finki.phd.model.common.CallStudyProgram;
 import mk.ukim.finki.phd.model.enumerations.ActorRole;
 
 import java.math.BigDecimal;
@@ -28,8 +29,18 @@ import java.util.Optional;
  */
 public interface AdmissionListService {
 
-    /** Everything the preliminary-lists screen needs for one programme. */
-    PreliminaryView preliminary(Long callStudyProgramId);
+    /**
+     * The programmes of one конкурс this actor may form lists for. A role bound to a study
+     * programme (V36 — today the координатор) gets its own; everyone else gets them all.
+     */
+    List<CallStudyProgram> programmesFor(Long callId, ActorRole role, String actorUser);
+
+    /**
+     * Everything the preliminary-lists screen needs for one programme. Like the two writing
+     * methods below, refused with {@code AccessDeniedException} for an actor bound to other
+     * programmes.
+     */
+    PreliminaryView preliminary(Long callStudyProgramId, ActorRole role, String actorUser);
 
     /**
      * Rank the eligible candidates and form both lists, in one transaction.
@@ -52,7 +63,7 @@ public interface AdmissionListService {
      * Publish one of the two lists. One way: V7 freezes a published list and its entries, and
      * from here Art. 28's appeal window runs against what was published.
      */
-    AdmissionList publish(Long callStudyProgramId, String listType, String actorUser);
+    AdmissionList publish(Long callStudyProgramId, String listType, ActorRole role, String actorUser);
 
     /**
      * @param admitted        the листа на примени, once formed

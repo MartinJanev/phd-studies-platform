@@ -48,7 +48,7 @@ class AdmissionListServiceTest {
         jdbc.execute("""
             TRUNCATE admission_list_entry, admission_list, application_condition_result,
                      application_status_change, mentor_consent, call_study_program_mentor, mentor,
-                     prior_education, application, call_study_program, candidate, call, professor, study_program
+                     prior_education, application, app_user, call_study_program, candidate, call, professor, study_program
             RESTART IDENTITY CASCADE
             """);
         jdbc.execute("""
@@ -93,6 +93,12 @@ class AdmissionListServiceTest {
 
             INSERT INTO mentor_consent (application_id, mentor_id, stage, granted)
             VALUES (1,1,'INITIAL',TRUE),(2,1,'INITIAL',TRUE),(3,1,'INITIAL',TRUE),(4,1,'INITIAL',TRUE);
+
+            -- V36: the координатор of this programme.
+            INSERT INTO app_user (id, username, password_hash, full_name, email, role, active)
+            VALUES (1,'koordinator','x','Координатор','k@finki.mk','COORDINATOR',TRUE);
+            INSERT INTO app_user_study_program (app_user_id, study_program_id, assigned_by)
+            VALUES (1,1,'test');
             """);
     }
 
@@ -125,7 +131,7 @@ class AdmissionListServiceTest {
         assertThat(status(4)).isEqualTo("PRELIMINARY_ACCEPTED");
         assertThat(status(2)).isEqualTo("PRELIMINARY_REJECTED");
 
-        var view = service.preliminary(CSP);
+        var view = service.preliminary(CSP, ActorRole.SP_COUNCIL, "sovet");
         assertThat(view.admittedEntries()).hasSize(3);
         assertThat(view.admittedEntries()).extracting(e -> e.getApplication().getApplicationCode())
                 .containsExactly("INF-0003", "INF-0001", "INF-0004");
@@ -138,7 +144,7 @@ class AdmissionListServiceTest {
 
         // Art. 26(2) is for those failing условите И критериумите: candidate 4 met the
         // conditions but not the criteria, candidate 5 failed the conditions outright.
-        var view = service.preliminary(CSP);
+        var view = service.preliminary(CSP, ActorRole.SP_COUNCIL, "sovet");
         assertThat(view.rejectedEntries()).extracting(e -> e.getApplication().getApplicationCode())
                 .containsExactlyInAnyOrder("INF-0004", "INF-0005");
         // the ineligible one keeps its status — nothing about it changed
@@ -208,7 +214,7 @@ class AdmissionListServiceTest {
     @Test
     void publishing_freezes_the_list_and_its_entries() {
         service.buildPreliminaryLists(CSP, ranks(1, 2, 3, 4), ActorRole.SP_COUNCIL, "sovet");
-        var published = service.publish(CSP, "PRELIMINARY_ADMITTED", "sovet");
+        var published = service.publish(CSP, "PRELIMINARY_ADMITTED", ActorRole.SP_COUNCIL, "sovet");
 
         assertThat(published.isPublished()).isTrue();
         assertThat(published.getPublishedBy()).isEqualTo("sovet");
@@ -227,18 +233,18 @@ class AdmissionListServiceTest {
     @Test
     void a_list_is_published_once_and_only_a_preliminary_one() {
         service.buildPreliminaryLists(CSP, ranks(1, 2, 3, 4), ActorRole.SP_COUNCIL, "sovet");
-        service.publish(CSP, "PRELIMINARY_ADMITTED", "sovet");
+        service.publish(CSP, "PRELIMINARY_ADMITTED", ActorRole.SP_COUNCIL, "sovet");
 
-        assertThatThrownBy(() -> service.publish(CSP, "PRELIMINARY_ADMITTED", "sovet"))
+        assertThatThrownBy(() -> service.publish(CSP, "PRELIMINARY_ADMITTED", ActorRole.SP_COUNCIL, "sovet"))
                 .isInstanceOf(IllegalStateException.class);
-        assertThatThrownBy(() -> service.publish(CSP, "FINAL", "sovet"))
+        assertThatThrownBy(() -> service.publish(CSP, "FINAL", ActorRole.SP_COUNCIL, "sovet"))
                 .isInstanceOf(IllegalArgumentException.class);
     }
 
     @Test
     void the_published_view_shows_a_code_and_never_a_name() {
         service.buildPreliminaryLists(CSP, ranks(1, 2, 3, 4), ActorRole.SP_COUNCIL, "sovet");
-        service.publish(CSP, "PRELIMINARY_ADMITTED", "sovet");
+        service.publish(CSP, "PRELIMINARY_ADMITTED", ActorRole.SP_COUNCIL, "sovet");
 
         // Art. 26(3), invariant 1. The view is the публикација; identity stays behind it.
         var rows = jdbc.queryForList(
@@ -252,7 +258,7 @@ class AdmissionListServiceTest {
 
     @Test
     void before_forming_the_screen_offers_the_eligible_to_rank_and_names_the_places() {
-        var view = service.preliminary(CSP);
+        var view = service.preliminary(CSP, ActorRole.SP_COUNCIL, "sovet");
 
         assertThat(view.formed()).isFalse();
         assertThat(view.availableSlots()).isEqualTo(3);

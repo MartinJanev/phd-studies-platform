@@ -140,7 +140,7 @@ refuses anything else. Which edges exist and why: [`transition-map.md`](transiti
 |---|---|---|
 | `CANDIDATE` | Кандидат | Acts only on their own application |
 | `ADMIN_OFFICE` | Административна служба | Document completeness |
-| `COORDINATOR` | Координатор | Конкурс setup; **also** academic review — see §6 |
+| `COORDINATOR` | Координатор | Конкурс setup; **also** academic review — see §6. Bound to the programmes assigned to the account (V36): ask `ProgrammeAccess`, never assume "any coordinator" |
 | `MENTOR` | Ментор | Art. 31 consent; performs no status transition of its own |
 | `SP_COUNCIL` | Совет на студиската програма | The legal acts (Art. 23(1)) |
 | `DOCTORAL_BOARD` | Стручен совет за докторски студии | Authors every `FINAL_*` |
@@ -149,6 +149,12 @@ refuses anything else. Which edges exist and why: [`transition-map.md`](transiti
 Authorization is enforced **per transition, in the database**. `SecurityConfig`'s URL rules are
 only a coarse outer gate — they cannot express "this role may make this transition from this
 state".
+
+**A role can also be bound to a study programme** (V36). Which roles are is a column,
+`actor_role.programme_scoped`; who holds which programme is `app_user_study_program`. A service
+that reads or writes something belonging to a programme takes `(role, username)` — on its
+reading methods too — and asks `ProgrammeAccess`: `scopeOf(...)` to filter a list,
+`require(...)` to refuse a single record. Do not test for a particular role.
 
 ---
 
