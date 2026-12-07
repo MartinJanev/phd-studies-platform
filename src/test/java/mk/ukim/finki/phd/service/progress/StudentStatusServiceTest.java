@@ -94,6 +94,11 @@ class StudentStatusServiceTest {
                    (2,'Bojan','B','bojan@example.mk',DATE '1987-01-01','MK','NATIONAL_ID','130');
             INSERT INTO app_user (username,password_hash,full_name,email,role,candidate_id,active)
             VALUES ('ana','x','Ana A','ana@example.mk','CANDIDATE',1,TRUE);
+            -- V36/V37: a координатор changes a status only on their own programme.
+            INSERT INTO app_user (username,password_hash,full_name,email,role,active)
+            VALUES ('koordinator','x','Koordinator','k@example.mk','COORDINATOR',TRUE);
+            INSERT INTO app_user_study_program (app_user_id, study_program_id, assigned_by)
+            SELECT id, 1, 'test' FROM app_user WHERE username = 'koordinator';
             INSERT INTO application (id,candidate_id,call_study_program_id,application_code,status,submitted_at,proposed_mentor_id)
             VALUES (1,1,1,'INF-0001','ENROLLED',TIMESTAMPTZ '2024-04-20 10:00Z',1),
                    (2,2,2,'INF-0002','ENROLLED',TIMESTAMPTZ '2015-04-20 10:00Z',1);
@@ -108,7 +113,7 @@ class StudentStatusServiceTest {
     }
 
     private StudentStatusService.Overview overview(long id) {
-        return service.detail(id).overview();
+        return service.detail(id, COUNCIL, "sovet").overview();
     }
 
     // ---- Art. 76: the рок ------------------------------------------------------
@@ -119,7 +124,7 @@ class StudentStatusServiceTest {
         assertThat(overview(ANA).deadlinePassed()).isFalse();
         assertThat(overview(BOJAN).deadline()).isEqualTo(LocalDate.of(2021, 10, 1));
         assertThat(overview(BOJAN).deadlinePassed()).isTrue();
-        assertThat(service.students()).hasSize(2);
+        assertThat(service.students(COUNCIL, "sovet")).hasSize(2);
         assertThat(service.forCandidate("ana")).extracting(o -> o.student().getMatriculationNumber())
                 .containsExactly("M-2024-001");
     }
@@ -130,12 +135,12 @@ class StudentStatusServiceTest {
      */
     @Test
     void the_deadline_can_be_extended_by_two_years_in_total_and_no_more() {
-        service.extendDeadline(ANA, 12, "02-100/1", "sovet");
+        service.extendDeadline(ANA, 12, "02-100/1", COUNCIL, "sovet");
         assertThat(overview(ANA).deadline()).isEqualTo(LocalDate.of(2031, 10, 1));
-        service.extendDeadline(ANA, 12, "02-200/1", "sovet");
+        service.extendDeadline(ANA, 12, "02-200/1", COUNCIL, "sovet");
         assertThat(overview(ANA).extensionMonths()).isEqualTo(24);
 
-        assertThatThrownBy(() -> service.extendDeadline(ANA, 1, "02-300/1", "sovet"))
+        assertThatThrownBy(() -> service.extendDeadline(ANA, 1, "02-300/1", COUNCIL, "sovet"))
                 .hasMessage("students.error.extensionLimit");
         // …and the database holds the line without the service.
         String insert = "INSERT INTO doctoral_student_deadline_extension "
@@ -152,12 +157,12 @@ class StudentStatusServiceTest {
 
     @Test
     void an_extension_needs_a_decision_and_is_only_given_before_the_deadline_runs_out() {
-        assertThatThrownBy(() -> service.extendDeadline(ANA, 6, " ", "sovet"))
+        assertThatThrownBy(() -> service.extendDeadline(ANA, 6, " ", COUNCIL, "sovet"))
                 .hasMessage("students.error.decisionRequired");
-        assertThatThrownBy(() -> service.extendDeadline(ANA, 0, "02-1", "sovet"))
+        assertThatThrownBy(() -> service.extendDeadline(ANA, 0, "02-1", COUNCIL, "sovet"))
                 .hasMessage("students.error.extensionLimit");
         // Art. 76(3): „пред истекот на рокот“.
-        assertThatThrownBy(() -> service.extendDeadline(BOJAN, 6, "02-1", "sovet"))
+        assertThatThrownBy(() -> service.extendDeadline(BOJAN, 6, "02-1", COUNCIL, "sovet"))
                 .hasMessage("students.error.deadlinePassed");
     }
 
@@ -175,7 +180,7 @@ class StudentStatusServiceTest {
         service.resume(ANA, LocalDate.now().minusDays(40), "reactivated", COUNCIL, "sovet");
 
         assertThat(status(ANA)).isEqualTo("ENROLLED_DOCTORAL");
-        var after = service.detail(ANA);
+        var after = service.detail(ANA, COUNCIL, "sovet");
         assertThat(after.overview().clockStopped()).isFalse();
         assertThat(after.overview().deadline()).isEqualTo(LocalDate.of(2030, 10, 1).plusDays(60));
         assertThat(after.holds()).singleElement().satisfies(h -> {
@@ -198,7 +203,7 @@ class StudentStatusServiceTest {
         assertThatThrownBy(() -> service.putOnHold(ANA, HoldGround.FAMILY, "02-1", LocalDate.now().plusDays(1),
                 COUNCIL, "sovet")).hasMessage("students.error.futureDate");
         assertThat(status(ANA)).isEqualTo("ENROLLED_DOCTORAL");
-        assertThat(service.detail(ANA).holds()).isEmpty();
+        assertThat(service.detail(ANA, COUNCIL, "sovet").holds()).isEmpty();
     }
 
     @Test
@@ -288,7 +293,7 @@ class StudentStatusServiceTest {
 
         assertThat(jdbc.queryForObject("SELECT ended_reason FROM doctoral_student WHERE id = 2", String.class))
                 .isEqualTo("DEADLINE_EXPIRED");
-        assertThat(service.detail(ANA).history()).singleElement().satisfies(c -> {
+        assertThat(service.detail(ANA, COUNCIL, "sovet").history()).singleElement().satisfies(c -> {
             assertThat(c.getToStatus()).isEqualTo("ENDED");
             assertThat(c.getEndedReason()).isEqualTo("BY_LAW");
             assertThat(c.getActorRole()).isEqualTo("COORDINATOR");
@@ -306,7 +311,7 @@ class StudentStatusServiceTest {
         service.end(ANA, StudentEndReason.NOT_REACTIVATED, null, COUNCIL, "sovet");
 
         assertThat(status(ANA)).isEqualTo("ENDED");
-        assertThat(service.detail(ANA).holds()).singleElement()
+        assertThat(service.detail(ANA, COUNCIL, "sovet").holds()).singleElement()
                 .satisfies(h -> assertThat(h.getEndedOn()).isEqualTo(LocalDate.now()));
     }
 
@@ -318,7 +323,7 @@ class StudentStatusServiceTest {
                 .hasMessage("students.error.wrongStatus");
         assertThatThrownBy(() -> service.end(BOJAN, StudentEndReason.BY_LAW, "again", COUNCIL, "sovet"))
                 .hasMessage("students.error.ended");
-        assertThatThrownBy(() -> service.extendDeadline(BOJAN, 6, "02-1", "sovet"))
+        assertThatThrownBy(() -> service.extendDeadline(BOJAN, 6, "02-1", COUNCIL, "sovet"))
                 .hasMessage("students.error.ended");
         assertThat(status(BOJAN)).isEqualTo("ENDED");
     }
@@ -386,7 +391,7 @@ class StudentStatusServiceTest {
 
     @Test
     void an_enrollment_whose_student_status_has_been_decided_on_cannot_be_undone() {
-        service.extendDeadline(ANA, 6, "02-1", "sovet");
+        service.extendDeadline(ANA, 6, "02-1", COUNCIL, "sovet");
         assertThatThrownBy(() -> admin.undoEnrollment(1L, "admin", "mistake"))
                 .hasMessage("admin.undo.error.hasHistory");
 

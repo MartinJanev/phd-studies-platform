@@ -84,7 +84,7 @@ class StudentStatusControllerTest {
     private void givenDetail(String academicStatus, String endedReason, boolean stopped, boolean passed,
                              List<StudentHold> holds) {
         Overview o = new Overview(student(academicStatus, endedReason), LocalDate.of(2030, 10, 1), stopped, passed, 6);
-        given(statuses.detail(7L)).willReturn(new Detail(o, holds, List.of(), List.of()));
+        given(statuses.detail(org.mockito.ArgumentMatchers.eq(7L), any(), any())).willReturn(new Detail(o, holds, List.of(), List.of()));
     }
 
     private String detailHtml() throws Exception {
@@ -92,9 +92,21 @@ class StudentStatusControllerTest {
                 .andReturn().getResponse().getContentAsString();
     }
 
+    /** TX.22: the service scopes by person, so every call — reads included — names the actor. */
+    @Test
+    void a_student_of_another_programme_is_forbidden_not_shown() throws Exception {
+        given(statuses.detail(org.mockito.ArgumentMatchers.eq(7L), any(), any()))
+                .willThrow(new org.springframework.security.access.AccessDeniedException("other programme"));
+
+        mvc.perform(get("/students/7")).andExpect(status().isForbidden());
+
+        mvc.perform(get("/students")).andExpect(status().isOk());
+        then(statuses).should().students(ActorRole.SP_COUNCIL, "sovet");
+    }
+
     @Test
     void lists_every_student_with_status_and_deadline() throws Exception {
-        given(statuses.students()).willReturn(List.of(
+        given(statuses.students(any(), any())).willReturn(List.of(
                 new Overview(student("ON_HOLD", null), LocalDate.of(2030, 10, 1), true, false, 0)));
 
         mvc.perform(get("/students")).andExpect(status().isOk())
@@ -174,7 +186,7 @@ class StudentStatusControllerTest {
 
         mvc.perform(post("/students/7/extend").with(csrf()).param("months", "12").param("decisionRef", "02-9"))
                 .andExpect(flash().attribute("noticeKey", "students.notice.extended"));
-        then(statuses).should().extendDeadline(7L, 12, "02-9", "sovet");
+        then(statuses).should().extendDeadline(7L, 12, "02-9", ActorRole.SP_COUNCIL, "sovet");
     }
 
     @Test
@@ -185,7 +197,7 @@ class StudentStatusControllerTest {
                 "students.error.reasonRequired", "students.error.ended", "students.error.deadlineNotPassed",
                 "students.error.notOnHold", "students.error.noteRequired", "students.error.deadlinePassed",
                 "students.error.extensionLimit")) {
-            willThrow(new IllegalStateException(key)).given(statuses).extendDeadline(any(), anyInt(), any(), any());
+            willThrow(new IllegalStateException(key)).given(statuses).extendDeadline(any(), anyInt(), any(), any(), any());
             mvc.perform(post("/students/7/extend").with(csrf()).param("months", "1").param("decisionRef", "x"))
                     .andExpect(flash().attribute("errorKey", key));
             // and the key resolves to text on the page
@@ -194,7 +206,7 @@ class StudentStatusControllerTest {
             assertThat(html).as(key).doesNotContain("??" + key);
         }
         willThrow(new RuntimeException("ERROR: Art. 76(3): the рок may be extended"))
-                .given(statuses).extendDeadline(any(), anyInt(), any(), any());
+                .given(statuses).extendDeadline(any(), anyInt(), any(), any(), any());
         mvc.perform(post("/students/7/extend").with(csrf()).param("months", "1").param("decisionRef", "x"))
                 .andExpect(flash().attribute("errorKey", "students.error.failed"));
         for (String key : List.of("students.notice.onHold", "students.notice.resumed", "students.notice.interrupted",

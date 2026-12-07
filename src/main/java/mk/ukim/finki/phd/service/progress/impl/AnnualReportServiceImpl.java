@@ -14,6 +14,8 @@ import mk.ukim.finki.phd.web.progress.AnnualReportForm;
 import mk.ukim.finki.phd.web.progress.ConferenceForm;
 import mk.ukim.finki.phd.model.enumerations.ActorRole;
 import org.springframework.security.access.AccessDeniedException;
+import mk.ukim.finki.phd.service.common.ProgrammeAccess;
+import mk.ukim.finki.phd.service.common.ProgrammeScope;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -32,11 +34,13 @@ public class AnnualReportServiceImpl implements AnnualReportService {
     private final DoctoralAnnualReportRepository reports;
     private final StudentConferenceParticipationRepository conferences;
     private final EntityManager entityManager;
+    private final ProgrammeAccess programmeAccess;
 
     public AnnualReportServiceImpl(AppUserRepository users, DoctoralStudentRepository students,
                                    DoctoralAnnualReportRepository reports,
                                    StudentConferenceParticipationRepository conferences,
-                                   EntityManager entityManager) {
+                                   EntityManager entityManager, ProgrammeAccess programmeAccess) {
+        this.programmeAccess = programmeAccess;
         this.users = users;
         this.students = students;
         this.reports = reports;
@@ -204,24 +208,32 @@ public class AnnualReportServiceImpl implements AnnualReportService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<DoctoralAnnualReport> reportsForCoordinator(String academicYear, ActorRole actingRole) {
+    public List<DoctoralAnnualReport> reportsForCoordinator(String academicYear, ActorRole actingRole,
+                                                            String username) {
         requireCoordinatorRole(actingRole);
-        List<DoctoralAnnualReport> all = reports.findAllForCoordinator();
+        ProgrammeScope scope = programmeAccess.scopeOf(actingRole, username);
+        List<DoctoralAnnualReport> all = reports.findAllForCoordinator().stream()
+                .filter(r -> scope.covers(
+                        r.getStudent().getApplication().getCallStudyProgram().getStudyProgram().getId()))
+                .toList();
         return blank(academicYear) ? all : all.stream()
                 .filter(report -> academicYear.equals(report.getAcademicYear())).toList();
     }
 
     @Override
     @Transactional(readOnly = true)
-    public DoctoralAnnualReport reportForCoordinator(Long reportId, ActorRole actingRole) {
+    public DoctoralAnnualReport reportForCoordinator(Long reportId, ActorRole actingRole, String username) {
         requireCoordinatorRole(actingRole);
-        return displayReport(reportId);
+        DoctoralAnnualReport report = displayReport(reportId);
+        programmeAccess.require(actingRole, username, report.getStudent().getApplication());
+        return report;
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<StudentConferenceParticipation> conferencesForCoordinator(Long reportId, ActorRole actingRole) {
-        reportForCoordinator(reportId, actingRole);
+    public List<StudentConferenceParticipation> conferencesForCoordinator(Long reportId, ActorRole actingRole,
+                                                                          String username) {
+        reportForCoordinator(reportId, actingRole, username);
         return conferences.findByAnnualReportIdOrderByEventStartAsc(reportId);
     }
 
@@ -229,8 +241,8 @@ public class AnnualReportServiceImpl implements AnnualReportService {
     @Transactional
     public void reviewByCoordinator(Long reportId, String username, ActorRole actingRole,
                                     boolean approve, String feedback) {
-        requireCoordinatorRole(actingRole);
-        DoctoralAnnualReport report = displayReport(reportId);
+        // The role, and the programme (V36; V37's trigger is the authority for the latter).
+        DoctoralAnnualReport report = reportForCoordinator(reportId, actingRole, username);
         if (!"SUPERVISOR_APPROVED".equals(report.getStatus())) {
             throw new IllegalStateException("annual.error.coordinatorAlreadyReviewed");
         }

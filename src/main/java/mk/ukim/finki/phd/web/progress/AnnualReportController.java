@@ -161,7 +161,7 @@ public class AnnualReportController {
     @GetMapping("/reports")
     public String coordinatorReports(@RequestParam(required = false) String year, Model model) {
         ActorRole role = currentUser.role().orElseThrow();
-        List<DoctoralAnnualReport> all = annualReports.reportsForCoordinator(null, role);
+        List<DoctoralAnnualReport> all = annualReports.reportsForCoordinator(null, role, currentUser.requireUsername());
         List<DoctoralAnnualReport> filtered = year == null || year.isBlank() ? all : all.stream()
                 .filter(r -> year.equals(r.getAcademicYear())).toList();
         Set<String> years = new TreeSet<>((a, b) -> b.compareTo(a));
@@ -175,10 +175,12 @@ public class AnnualReportController {
     @GetMapping("/reports/{reportId}")
     public String coordinatorReport(@PathVariable Long reportId, Model model) {
         ActorRole role = currentUser.role().orElseThrow();
-        DoctoralAnnualReport report = annualReports.reportForCoordinator(reportId, role);
+        String username = currentUser.requireUsername();
+        // Refused (403) for a координатор bound to other programmes — V36.
+        DoctoralAnnualReport report = annualReports.reportForCoordinator(reportId, role, username);
         model.addAttribute("mode", "coordinator");
         model.addAttribute("report", report);
-        model.addAttribute("conferences", annualReports.conferencesForCoordinator(reportId, role));
+        model.addAttribute("conferences", annualReports.conferencesForCoordinator(reportId, role, username));
         model.addAttribute("editable", false);
         return "annual/detail";
     }

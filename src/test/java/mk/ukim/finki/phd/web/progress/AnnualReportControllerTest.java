@@ -49,4 +49,23 @@ class AnnualReportControllerTest {
                 argThat(f -> "typed, never saved".equals(f.getResearchProgress())), eq("ana"));
         order.verify(annualReports).submit(eq(7L), any());
     }
+
+    /** TX.22: a координатор reads and reviews only the reports of their own programmes. */
+    @Test
+    @WithMockUser(username = "koordinator", roles = "COORDINATOR")
+    void the_coordinator_is_asked_for_by_name_and_a_report_of_another_programme_is_forbidden() throws Exception {
+        given(currentUser.requireUsername()).willReturn("koordinator");
+        given(currentUser.role()).willReturn(java.util.Optional.of(
+                mk.ukim.finki.phd.model.enumerations.ActorRole.COORDINATOR));
+        given(annualReports.reportForCoordinator(eq(7L), any(), any()))
+                .willThrow(new org.springframework.security.access.AccessDeniedException("other programme"));
+
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/reports/7"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isForbidden());
+
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get("/reports"))
+                .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers.status().isOk());
+        org.mockito.BDDMockito.then(annualReports).should().reportsForCoordinator(null,
+                mk.ukim.finki.phd.model.enumerations.ActorRole.COORDINATOR, "koordinator");
+    }
 }

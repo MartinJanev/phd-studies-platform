@@ -37,13 +37,16 @@ public class StudentStatusController {
 
     @GetMapping
     public String list(Model model) {
-        model.addAttribute("students", statuses.students());
+        model.addAttribute("students", statuses.students(
+                currentUser.role().orElseThrow(), currentUser.requireUsername()));
         return "students/list";
     }
 
     @GetMapping("/{id}")
     public String detail(@PathVariable Long id, Model model) {
-        model.addAttribute("detail", statuses.detail(id));
+        // Refused (403) for a координатор bound to other programmes — V36.
+        model.addAttribute("detail", statuses.detail(id,
+                currentUser.role().orElseThrow(), currentUser.requireUsername()));
         model.addAttribute("grounds", HoldGround.values());
         model.addAttribute("endReasons", StudentEndReason.values());
         model.addAttribute("today", LocalDate.now());
@@ -84,7 +87,7 @@ public class StudentStatusController {
     public String extend(@PathVariable Long id, @RequestParam int months, @RequestParam String decisionRef,
                          RedirectAttributes redirect) {
         return act(id, redirect, "students.notice.extended", () -> statuses.extendDeadline(id, months,
-                decisionRef, currentUser.requireUsername()));
+                decisionRef, currentUser.role().orElseThrow(), currentUser.requireUsername()));
     }
 
     private String act(Long id, RedirectAttributes redirect, String noticeKey, Runnable action) {

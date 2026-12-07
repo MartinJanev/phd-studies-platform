@@ -18,6 +18,8 @@ import mk.ukim.finki.phd.repository.enrollment.StudentHoldRepository;
 import mk.ukim.finki.phd.repository.enrollment.StudentStatusChangeRepository;
 import mk.ukim.finki.phd.service.progress.StudentStatusService;
 import org.springframework.security.access.AccessDeniedException;
+import mk.ukim.finki.phd.service.common.ProgrammeAccess;
+import mk.ukim.finki.phd.service.common.ProgrammeScope;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -44,6 +46,7 @@ public class StudentStatusServiceImpl implements StudentStatusService {
     private final StudentDeadlineExtensionRepository extensions;
     private final StudentStatusChangeRepository history;
     private final AppUserRepository users;
+    private final ProgrammeAccess programmeAccess;
 
     /** Same connection as the UPDATE, or the guard sees no actor — see ApplicationTransitionServiceImpl. */
     @PersistenceContext
@@ -51,7 +54,9 @@ public class StudentStatusServiceImpl implements StudentStatusService {
 
     public StudentStatusServiceImpl(DoctoralStudentRepository students, StudentHoldRepository holds,
                                     StudentDeadlineExtensionRepository extensions,
-                                    StudentStatusChangeRepository history, AppUserRepository users) {
+                                    StudentStatusChangeRepository history, AppUserRepository users,
+                                    ProgrammeAccess programmeAccess) {
+        this.programmeAccess = programmeAccess;
         this.students = students;
         this.holds = holds;
         this.extensions = extensions;
@@ -63,8 +68,11 @@ public class StudentStatusServiceImpl implements StudentStatusService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<Overview> students() {
-        return overviews(students.findAllForDisplay());
+    public List<Overview> students(ActorRole role, String actorUser) {
+        ProgrammeScope scope = programmeAccess.scopeOf(role, actorUser);
+        return overviews(students.findAllForDisplay().stream()
+                .filter(s -> scope.covers(s.getApplication().getCallStudyProgram().getStudyProgram().getId()))
+                .toList());
     }
 
     @Override
@@ -80,9 +88,10 @@ public class StudentStatusServiceImpl implements StudentStatusService {
 
     @Override
     @Transactional(readOnly = true)
-    public Detail detail(Long studentId) {
+    public Detail detail(Long studentId, ActorRole role, String actorUser) {
         DoctoralStudent student = students.findByIdForDisplay(studentId)
                 .orElseThrow(() -> new IllegalArgumentException("no student " + studentId));
+        programmeAccess.require(role, actorUser, student.getApplication());
         List<StudentHold> studentHolds = holds.findByStudentIdOrderByStartedOnAscIdAsc(studentId);
         List<StudentDeadlineExtension> studentExtensions =
                 extensions.findByStudentIdOrderByGrantedAtAscIdAsc(studentId);
@@ -136,7 +145,7 @@ public class StudentStatusServiceImpl implements StudentStatusService {
     @Transactional
     public void putOnHold(Long studentId, HoldGround ground, String decisionRef, LocalDate startedOn,
                           ActorRole role, String actorUser) {
-        DoctoralStudent student = require(studentId);
+        DoctoralStudent student = require(studentId, role, actorUser);
         requireStatus(student, StudentStatus.ENROLLED_DOCTORAL);
         if (ground == null || startedOn == null) {
             throw new IllegalArgumentException("students.error.holdIncomplete");
@@ -161,7 +170,7 @@ public class StudentStatusServiceImpl implements StudentStatusService {
     @Override
     @Transactional
     public void resume(Long studentId, LocalDate on, String note, ActorRole role, String actorUser) {
-        DoctoralStudent student = require(studentId);
+        DoctoralStudent student = require(studentId, role, actorUser);
         if (StudentStatus.ON_HOLD.name().equals(student.getAcademicStatus())) {
             if (on == null) {
                 throw new IllegalArgumentException("students.error.resumeDate");
@@ -176,7 +185,7 @@ public class StudentStatusServiceImpl implements StudentStatusService {
     @Override
     @Transactional
     public void interrupt(Long studentId, String note, ActorRole role, String actorUser) {
-        DoctoralStudent student = require(studentId);
+        DoctoralStudent student = require(studentId, role, actorUser);
         requireStatus(student, StudentStatus.ENROLLED_DOCTORAL);
         change(student, StudentStatus.INTERRUPTED, null, note, role, actorUser);
     }
@@ -184,7 +193,7 @@ public class StudentStatusServiceImpl implements StudentStatusService {
     @Override
     @Transactional
     public void end(Long studentId, StudentEndReason reason, String note, ActorRole role, String actorUser) {
-        DoctoralStudent student = require(studentId);
+        DoctoralStudent student = require(studentId, role, actorUser);
         if (reason == null) {
             throw new IllegalArgumentException("students.error.reasonRequired");
         }
@@ -222,8 +231,9 @@ public class StudentStatusServiceImpl implements StudentStatusService {
 
     @Override
     @Transactional
-    public void extendDeadline(Long studentId, int months, String decisionRef, String actorUser) {
-        DoctoralStudent student = require(studentId);
+    public void extendDeadline(Long studentId, int months, String decisionRef, ActorRole role,
+                               String actorUser) {
+        DoctoralStudent student = require(studentId, role, actorUser);
         if (StudentStatus.ENDED.name().equals(student.getAcademicStatus())) {
             throw new IllegalStateException("students.error.ended");
         }
@@ -245,9 +255,16 @@ public class StudentStatusServiceImpl implements StudentStatusService {
 
     // ---- helpers ----------------------------------------------------------------
 
-    private DoctoralStudent require(Long studentId) {
-        return students.findById(studentId)
+    /**
+     * The student, if this actor may act on their programme (V36). V37's trigger refuses a
+     * status change again; granting an extension and opening a hold carry no role in the
+     * database, so for those this is the only check.
+     */
+    private DoctoralStudent require(Long studentId, ActorRole role, String actorUser) {
+        DoctoralStudent student = students.findById(studentId)
                 .orElseThrow(() -> new IllegalArgumentException("no student " + studentId));
+        programmeAccess.require(role, actorUser, student.getApplication());
+        return student;
     }
 
     private static void requireStatus(DoctoralStudent student, StudentStatus expected) {

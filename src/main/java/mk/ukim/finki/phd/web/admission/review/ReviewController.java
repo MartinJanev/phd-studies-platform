@@ -1,6 +1,7 @@
 package mk.ukim.finki.phd.web.admission.review;
 
 import mk.ukim.finki.phd.service.admission.AdministrativeReviewService;
+import mk.ukim.finki.phd.model.enumerations.ActorRole;
 import mk.ukim.finki.phd.service.common.CurrentUser;
 import mk.ukim.finki.phd.model.exceptions.TransitionNotAllowedException;
 import org.springframework.core.io.InputStreamResource;
@@ -19,6 +20,9 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 /**
  * The paperwork gate. The acting user and role always come from {@link CurrentUser} —
  * never from a request parameter, per the "never hardcode an actor role" rule.
+ *
+ * <p>Reads carry the actor too: a координатор sees only the programmes assigned to them
+ * (V36), and the service answers anything else with {@code AccessDeniedException} — 403.
  */
 @Controller
 @RequestMapping("/review")
@@ -39,22 +43,22 @@ public class ReviewController {
 
     @GetMapping("/queue")
     public String queue(Model model) {
-        model.addAttribute("applications", review.submittedApplications());
+        model.addAttribute("applications", review.submittedApplications(role(), user()));
         return "review/queue";
     }
 
     @GetMapping("/applications/{id}")
     public String detail(@PathVariable Long id, Model model) {
-        model.addAttribute("app", review.applicationDetail(id));
-        model.addAttribute("priorEducation", review.priorEducation(id));
-        model.addAttribute("requiredDocuments", review.requiredDocuments(id));
+        model.addAttribute("app", review.applicationDetail(id, role(), user()));
+        model.addAttribute("priorEducation", review.priorEducation(id, role(), user()));
+        model.addAttribute("requiredDocuments", review.requiredDocuments(id, role(), user()));
         return "review/detail";
     }
 
     /** Art. 25: checking the documents is this gate's job, so it has to be able to open them. */
     @GetMapping("/documents/{docId}")
     public ResponseEntity<InputStreamResource> download(@PathVariable Long docId) {
-        var doc = review.download(docId);
+        var doc = review.download(docId, role(), user());
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION,
                         "inline; filename=\"" + doc.fileName() + "\"")
@@ -94,5 +98,13 @@ public class ReviewController {
             redirect.addFlashAttribute("errorKey", "review.error.transition");
             return "redirect:/review/applications/" + id;
         }
+    }
+
+    private ActorRole role() {
+        return currentUser.role().orElseThrow();
+    }
+
+    private String user() {
+        return currentUser.requireUsername();
     }
 }

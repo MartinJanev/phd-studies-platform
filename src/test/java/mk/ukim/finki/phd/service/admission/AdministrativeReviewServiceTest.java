@@ -85,7 +85,7 @@ class AdministrativeReviewServiceTest {
                    (3,3,1,'INF-0003','UNDER_ADMINISTRATIVE_REVIEW', TIMESTAMPTZ '2026-04-22 10:00+02');
             """);
 
-        assertThat(service.submittedApplications())
+        assertThat(service.submittedApplications(ActorRole.ADMIN_OFFICE, "sluzba"))
                 .extracting(mk.ukim.finki.phd.model.common.Application::getId)
                 .containsExactly(2L, 1L);
     }

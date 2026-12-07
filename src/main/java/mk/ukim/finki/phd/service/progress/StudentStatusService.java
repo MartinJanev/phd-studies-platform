@@ -41,13 +41,21 @@ public interface StudentStatusService {
     record Detail(Overview overview, List<StudentHold> holds, List<StudentDeadlineExtension> extensions,
                   List<StudentStatusChange> history) {}
 
-    /** Every student, for the staff list. */
-    List<Overview> students();
+    /**
+     * The students this actor may see, for the staff list. A role bound to a study programme
+     * (V36 — today the координатор) gets the students of its own programmes; everyone else,
+     * every student.
+     */
+    List<Overview> students(ActorRole role, String actorUser);
 
     /** The досиеја of the logged-in candidate — a person may have more than one over time. */
     List<Overview> forCandidate(String username);
 
-    Detail detail(Long studentId);
+    /**
+     * One student. Like every changing method below, refused with
+     * {@code AccessDeniedException} for an actor bound to other programmes.
+     */
+    Detail detail(Long studentId, ActorRole role, String actorUser);
 
     /** Art. 77: grant мирување. Needs a ground of 77(2) and the совет's decision (77(3)). */
     void putOnHold(Long studentId, HoldGround ground, String decisionRef, LocalDate startedOn,
@@ -69,5 +77,5 @@ public interface StudentStatusService {
     void end(Long studentId, StudentEndReason reason, String note, ActorRole role, String actorUser);
 
     /** Art. 76(3): extend the рок, before it runs out, by at most 2 years in total. */
-    void extendDeadline(Long studentId, int months, String decisionRef, String actorUser);
+    void extendDeadline(Long studentId, int months, String decisionRef, ActorRole role, String actorUser);
 }

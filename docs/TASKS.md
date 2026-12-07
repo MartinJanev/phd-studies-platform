@@ -131,7 +131,7 @@ what still bites:
 | ✅ | **TX.6** | **Let `SYSTEM_ADMIN` edit a конкурс, and let a `DRAFT` конкурс's рокови be edited.** The admin tools edit applications but not конкурси; and a конкурс's five deadlines cannot be changed after creation even while it is still `DRAFT` and nobody has applied | M | — | `web/common/call/`, `web/common/admin/`, `templates/call/` |
 | ✅ | **TX.8** | **A студентско досие outlives its enrollment.** `SYSTEM_ADMIN` can move an application out of `ENROLLED` and `doctoral_student` stays — V6 guard 3 checks the status only at INSERT. Leaves a матичен број on an application that is not enrolled. **Done (V34), reading A of `open-regulatory-questions.md` #5:** the move out of `ENROLLED` is refused while a досие exists; `SYSTEM_ADMIN` undoes a mistaken enrollment explicitly at `/admin/applications`. A student who *leaves* is RC.15, not this | M | — | `db/migration/`, `service/*/impl/` |
 | ✅ | **TX.9** | **Nothing scopes a `COORDINATOR` to a programme.** Any координатор could affix the Art. 32(2) `HEAD` signature to *any* договор, and the same gap applied to `/council/**`. **Closed by V36:** `app_user_study_program` links an account to its programmes, `actor_role.programme_scoped` says which roles are bound, and `ProgrammeAccess` + two triggers enforce it; an administrator assigns programmes at `/admin/coordinators`. See the note below for what it assumed and what it left | **L** | — | `model/`, `db/migration/`, `service/*/impl/` |
-| ☐ | **TX.22** | **The rest of what a координатор can reach is still not programme-scoped.** TX.9 covered the договор and `/council/**`. `/reports/**` (годишни извештаи), `/students/**` (статус на студент) and `/review/**` still show every programme to every координатор. Same mechanism: take `(role, username)` into the service and ask `ProgrammeAccess`. `/calls/**` is конкурс-wide and is a different question | M | — | `service/progress/impl/`, `service/admission/impl/AdministrativeReviewServiceImpl`, `web/progress/` |
+| ✅ | **TX.22** | **The rest of what a координатор can reach was not programme-scoped.** TX.9 covered the договор and `/council/**`; `/reports/**` (годишни извештаи), `/students/**` (статус на студент) and `/review/**` showed every programme to every координатор. **Closed:** the three services take `(role, username)` on every method and ask `ProgrammeAccess`; V37 adds the database guard beside V26's and V35's status guards. `/calls/**` is конкурс-wide and stays unscoped — see the note | M | — | `service/progress/impl/`, `service/admission/impl/AdministrativeReviewServiceImpl`, `web/progress/` |
 | ☐ | **TX.10** | **`application.status` can drift apart from the records that describe it.** `eligibility_outcome` and `doctoral_student` are both written beside a status change and then never re-checked, so an out-of-band edit desyncs them: an application can be missing from *both* `/council/queue` and `/council/decided`, or appear in both at once. Same family as **TX.8** — read that and `open-regulatory-questions.md` #5 together | M | — | `db/migration/`, `service/*/impl/` |
 | ☐ | **TX.11** | **A конкурс's lifecycle cannot be stepped back, at all.** V15 permits four forward steps and carries no `app.admin_override` hatch, so undoing an accidental archive needs `ALTER TABLE ... DISABLE TRIGGER`. Hit for real on 2026-09-03. **Read `open-regulatory-questions.md` #7 first** — whether reversal is allowed, and how far, is unanswered; `call` also has no status history to audit one with | M | — | `db/migration/`, `service/*/impl/`, `web/common/call/` |
 | ✅ | **TX.12** | **`prior_education` has no database guard at all.** The DRAFT-only rule for adding, editing and deleting a prior study lives solely in `CandidateApplicationServiceImpl.requireDraft` — the table has only a touch trigger. These rows are what U1 and U2 are computed from (Art. 21), so editing one after submission rewrites the basis of a decision | M | — | `db/migration/`, `service/*/impl/` |
@@ -187,6 +187,13 @@ what still bites:
     (`scs_programme_scope_tg`). It **cannot** see the actor on three writes — saving an
     assessment, publishing a formed листа, withdrawing a signature — so there the service is
     the only guard. Removing an assignment is not audited; granting one records who and when.
+  - **TX.22 finished the job** for `/reports`, `/students` and `/review` (V37). Two things it
+    could not put in the database, because the row carries no acting role: granting an
+    extension of the рок and opening a document by id — the service is the only guard for
+    both. And one thing it left on purpose: **`/calls/**`**. A конкурс spans every programme,
+    so there is no single programme to check a координатор against; whether a координатор
+    should configure *another programme's* places, mentors and documents on a shared конкурс
+    is a real question, but it is RC.1's neighbour, not a missing filter.
   - **It does not touch RC.1.** Whether the координатор should hold the совет's transitions
     at all is that task; this one only narrows *which programme* they hold them on.
 - **TX.10 — the pattern, now seen three times.** Every one of these is the same shape: a guard
@@ -402,7 +409,7 @@ audit, as distinct from "what do I build next" above. Legend: ✅ done · 🟡 p
 | Actor | Role code | State |
 |---|---|---|
 | Кандидат | `CANDIDATE` | ✅ registers, applies, uploads, tracks, appeals, enrols |
-| Координатор на студиска програма | `COORDINATOR` | ✅ конкурс setup, academic review (V12), contract signature · bound to the assigned programmes for the договор and `/council/**` (V36, **TX.9**) · `/reports`, `/students`, `/review` not yet → **TX.22** |
+| Координатор на студиска програма | `COORDINATOR` | ✅ конкурс setup, academic review (V12), contract signature · bound to the assigned programmes for the договор, `/council`, `/review`, `/reports` and `/students` (V36–V37, **TX.9**, **TX.22**) · `/calls` is конкурс-wide and not scoped |
 | Ментор | `MENTOR` | ✅ Art. 31 consent; picks and signs subjects |
 | Стручен совет за докторски студии | `DOCTORAL_BOARD` | ✅ confirms and publishes final lists (`/board/**`) |
 | Систем администратор | `SYSTEM_ADMIN` | ✅ role switching, edit/delete/force status |
@@ -490,7 +497,7 @@ error is raw → **TX.2** · почитувани рокови ✅ DB trigger.
 
 | Thing | Where |
 |---|---|
-| Database V1–V36, every rule enforced, each migration citing its article or elaborate table — except V26, which cites nothing (the closest article is Art. 45, and it disagrees: open question #14). V28–V32 are the H.5 fixes | `src/main/resources/db/migration/` |
+| Database V1–V37, every rule enforced, each migration citing its article or elaborate table — except V26, which cites nothing (the closest article is Art. 45, and it disagrees: open question #14). V28–V32 are the H.5 fixes | `src/main/resources/db/migration/` |
 | Eligibility rules U1–U5 — pure Java, no Spring, no DB | `eligibility/` |
 | Subject-selection rules — pure Java, no Spring, no DB | `subjects/` |
 | `EligibilityService` — runs the rules, records the result | `service/admission/` |
