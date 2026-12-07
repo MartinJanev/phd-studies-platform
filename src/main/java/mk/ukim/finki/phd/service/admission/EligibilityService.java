@@ -38,7 +38,8 @@ public interface EligibilityService {
      * reviewer needs to do the first several times before the second. This writes the five
      * condition rows and deliberately leaves {@code application.eligibility_outcome} unset —
      * so a half-finished assessment cannot make the application look decided, and cannot
-     * desync the status from the outcome (TASKS.md TX.10).
+     * desync the status from the outcome (TASKS.md TX.10; since V38 the database refuses a
+     * transaction that ends with an outcome on an application still at the gate).
      */
     EligibilityEvaluation recordConditions(Long applicationId,
                                            EnglishProofStatus externalEnglishProof,

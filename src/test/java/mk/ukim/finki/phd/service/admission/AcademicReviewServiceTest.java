@@ -53,6 +53,9 @@ class AcademicReviewServiceTest {
 
     @Autowired AcademicReviewService service;
     @Autowired JdbcTemplate jdbc;
+    @Autowired mk.ukim.finki.phd.service.common.AdminService admin;
+    @Autowired mk.ukim.finki.phd.service.common.ApplicationTransitionService transitions;
+    @Autowired org.springframework.transaction.PlatformTransactionManager txManager;
 
     @BeforeEach
     void seed() {
@@ -406,6 +409,144 @@ class AcademicReviewServiceTest {
                 .isInstanceOf(TransitionNotAllowedException.class);
 
         assertThat(status(2L)).isEqualTo("UNDER_ACADEMIC_REVIEW");
+    }
+
+    // ── TX.10 / V38: the status and the recorded decision cannot disagree ───────────────
+    // Application 2 meets every condition; the tests below decide it, then try to pull the
+    // status and the outcome apart the way the SYSTEM_ADMIN override used to.
+
+    private void decideTwoEligible() {
+        decide(2L, EnglishProofStatus.NOT_PROVEN, HumanDecision.APPROVED, HumanDecision.APPROVED,
+                ActorRole.SP_COUNCIL);
+        assertThat(status(2L)).isEqualTo("ELIGIBLE");
+    }
+
+    private String outcomeOf(Long id) {
+        return jdbc.queryForObject("SELECT eligibility_outcome FROM application WHERE id = ?", String.class, id);
+    }
+
+    private boolean inQueue(Long id) {
+        return service.awaitingAcademicReview(ActorRole.SP_COUNCIL, "sovet").stream()
+                .anyMatch(a -> a.getId().equals(id));
+    }
+
+    private boolean inDecided(Long id) {
+        return service.decidedApplications(ActorRole.SP_COUNCIL, "sovet").stream()
+                .anyMatch(a -> a.getId().equals(id));
+    }
+
+    /** Raw SQL as SYSTEM_ADMIN, committed — what the override, or psql, would do. */
+    private void asAdmin(String sql) {
+        new org.springframework.transaction.support.TransactionTemplate(txManager).executeWithoutResult(tx -> {
+            jdbc.queryForObject("SELECT set_config('app.actor_role', 'SYSTEM_ADMIN', true)", String.class);
+            jdbc.queryForObject("SELECT set_config('app.actor_user', 'admin', true)", String.class);
+            jdbc.update(sql);
+        });
+    }
+
+    /** V38 {@code application_status_outcome_tg}: it used to stand in the queue AND the decided list. */
+    @Test
+    void a_decided_application_cannot_be_moved_back_to_the_gate_with_its_decision() {
+        decideTwoEligible();
+
+        assertThatThrownBy(() -> transitions.transition(2L, mk.ukim.finki.phd.model.enumerations.ApplicationStatus.UNDER_ACADEMIC_REVIEW,
+                ActorRole.SYSTEM_ADMIN, "admin"))
+                .hasStackTraceContaining("still carries the academic decision ELIGIBLE");
+        assertThatThrownBy(() -> asAdmin("UPDATE application SET status = 'SUBMITTED' WHERE id = 2"))
+                .hasStackTraceContaining("still carries the academic decision ELIGIBLE");
+        // The admin screen's path says which way out there is, as a message key.
+        assertThatThrownBy(() -> admin.forceStatus(2L, mk.ukim.finki.phd.model.enumerations.ApplicationStatus.UNDER_ACADEMIC_REVIEW, "admin", null))
+                .isInstanceOf(IllegalStateException.class).hasMessage("admin.error.decidedNeedsReopen");
+
+        assertThat(status(2L)).isEqualTo("ELIGIBLE");
+        assertThat(inQueue(2L)).isFalse();
+        assertThat(inDecided(2L)).isTrue();
+    }
+
+    /** V38 {@code application_status_outcome_tg}: it used to be in NEITHER list. */
+    @Test
+    void an_application_cannot_be_made_eligible_without_the_councils_decision() {
+        for (String to : new String[]{"ELIGIBLE", "RANKED"}) {
+            assertThatThrownBy(() -> asAdmin("UPDATE application SET status = '" + to + "' WHERE id = 2"))
+                    .hasStackTraceContaining("recorded no such decision");
+        }
+        assertThatThrownBy(() -> admin.forceStatus(2L, mk.ukim.finki.phd.model.enumerations.ApplicationStatus.ELIGIBLE, "admin", null))
+                .isInstanceOf(IllegalStateException.class).hasMessage("admin.error.outcomeDisagrees");
+        assertThat(status(2L)).isEqualTo("UNDER_ACADEMIC_REVIEW");
+
+        // ...nor against it: decided ELIGIBLE, then forced INELIGIBLE.
+        decideTwoEligible();
+        assertThatThrownBy(() -> asAdmin("UPDATE application SET status = 'INELIGIBLE' WHERE id = 2"))
+                .hasStackTraceContaining("is INELIGIBLE but");
+        assertThatThrownBy(() -> admin.forceStatus(2L, mk.ukim.finki.phd.model.enumerations.ApplicationStatus.INELIGIBLE, "admin", null))
+                .hasMessage("admin.error.outcomeDisagrees");
+        assertThat(status(2L)).isEqualTo("ELIGIBLE");
+    }
+
+    /** V38 {@code application_outcome_at_gate_tg}: the decision is written at the gate and nowhere else. */
+    @Test
+    void a_recorded_decision_cannot_be_cleared_or_rewritten_under_a_later_status() {
+        decideTwoEligible();
+
+        assertThatThrownBy(() -> jdbc.update(
+                "UPDATE application SET eligibility_outcome = NULL, eligibility_evaluated_by = NULL, "
+                        + "eligibility_evaluated_at = NULL WHERE id = 2"))
+                .hasStackTraceContaining("is decided at the academic gate and may not be changed");
+
+        assertThat(outcomeOf(2L)).isEqualTo("ELIGIBLE");
+        assertThat(inDecided(2L)).isTrue();
+    }
+
+    /** A saved decision that the status never followed would also be "in both". */
+    @Test
+    void a_decision_recorded_at_the_gate_must_leave_it_in_the_same_transaction() {
+        jdbc.update("INSERT INTO application_condition_result "
+                + "(application_id, condition_code, outcome, evaluated_by, evaluated_at) "
+                + "SELECT 2, c, 'MET', 'sovet', now() FROM unnest(ARRAY['U1','U2','U3','U4','U5']) AS c");
+
+        assertThatThrownBy(() -> jdbc.update(
+                "UPDATE application SET eligibility_outcome = 'ELIGIBLE', eligibility_evaluated_by = 'sovet', "
+                        + "eligibility_evaluated_at = now() WHERE id = 2"))
+                .hasStackTraceContaining("still carries the academic decision ELIGIBLE");
+        assertThat(outcomeOf(2L)).isNull();
+    }
+
+    @Test
+    void reopening_the_academic_review_withdraws_the_decision_and_returns_the_status_and_records_both() {
+        decideTwoEligible();
+
+        admin.reopenAcademicReview(2L, "admin", "  decided on the wrong transcript  ");
+
+        assertThat(status(2L)).isEqualTo("UNDER_ACADEMIC_REVIEW");
+        assertThat(outcomeOf(2L)).isNull();
+        assertThat(inQueue(2L)).isTrue();
+        assertThat(inDecided(2L)).isFalse();
+        var audit = jdbc.queryForMap("SELECT from_status, to_status, actor_role, actor_user, note "
+                + "FROM application_status_change WHERE application_id = 2 ORDER BY id DESC LIMIT 1");
+        assertThat(audit.get("from_status")).isEqualTo("ELIGIBLE");
+        assertThat(audit.get("to_status")).isEqualTo("UNDER_ACADEMIC_REVIEW");
+        assertThat(audit.get("actor_role")).isEqualTo("SYSTEM_ADMIN");
+        assertThat(audit.get("actor_user")).isEqualTo("admin");
+        assertThat((String) audit.get("note")).contains("was ELIGIBLE, recorded by sovet")
+                .endsWith("decided on the wrong transcript");
+        // The working assessment stays, and the совет decides again from the gate.
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM application_condition_result WHERE application_id = 2", Integer.class))
+                .isEqualTo(5);
+        decideTwoEligible();
+        assertThat(inDecided(2L)).isTrue();
+    }
+
+    @Test
+    void a_reopen_needs_a_reason_and_a_decision_to_withdraw() {
+        assertThatThrownBy(() -> admin.reopenAcademicReview(2L, "admin", "mistake"))
+                .isInstanceOf(IllegalStateException.class).hasMessage("admin.reopen.error.notDecided");
+
+        decideTwoEligible();
+        assertThatThrownBy(() -> admin.reopenAcademicReview(2L, "admin", "   "))
+                .isInstanceOf(IllegalArgumentException.class).hasMessage("admin.reopen.error.reason");
+        assertThat(status(2L)).isEqualTo("ELIGIBLE");
+        assertThat(outcomeOf(2L)).isEqualTo("ELIGIBLE");
     }
 
     // ── helpers ─────────────────────────────────────────────────────────────────────────

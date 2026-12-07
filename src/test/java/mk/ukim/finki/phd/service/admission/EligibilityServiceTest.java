@@ -178,7 +178,10 @@ class EligibilityServiceTest {
         Application a = new Application();
         a.setCandidate(cand);
         a.setCallStudyProgram(csp);
-        a.setStatus("DRAFT");
+        // At the academic gate: the only status under which V38 lets the outcome be written.
+        a.setStatus("UNDER_ACADEMIC_REVIEW");
+        a.setApplicationCode("INF-0001");
+        a.setSubmittedAt(Instant.parse("2026-04-20T08:00:00Z"));
         return applications.save(a);
     }
 

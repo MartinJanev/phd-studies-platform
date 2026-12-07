@@ -77,8 +77,11 @@ SELECT expect_reject('a duplicate signatory role rejected',
 -- add the dean -> 3 of 3
 INSERT INTO study_contract_signature (study_contract_id, signatory_role, signed_by)
   SELECT id, 'DEAN', 'dekan' FROM study_contract WHERE application_id=1;
-SELECT expect_accept('enrol with all three signatures succeeds',
-  $$UPDATE application SET status='ENROLLED' WHERE id=1$$);
+-- Enrollment opens the досие in the same transaction: V6's guard 3 wants ENROLLED before the
+-- INSERT, and V38 wants the досие there by COMMIT.
+SELECT expect_accept('enrol with all three signatures, opening the досие, succeeds',
+  $$UPDATE application SET status='ENROLLED' WHERE id=1;
+    INSERT INTO doctoral_student (application_id, matriculation_number) VALUES (1, 'M-2098-0001')$$);
 -- the enrollment was audited (V2)
 SELECT CASE WHEN EXISTS(SELECT 1 FROM application_status_change WHERE application_id=1 AND to_status='ENROLLED')
             THEN 'PASS   enrollment audited' ELSE 'FAIL   enrollment not audited' END;
@@ -87,8 +90,8 @@ SELECT CASE WHEN EXISTS(SELECT 1 FROM application_status_change WHERE applicatio
 \echo '=================== the student dossier (студентско досие) ==================='
 SELECT expect_reject('open a dossier for a non-ENROLLED application rejected',
   $$INSERT INTO doctoral_student (application_id, matriculation_number) VALUES (2, 'M-0002')$$);
-SELECT expect_accept('open the dossier for the ENROLLED application accepted',
-  $$INSERT INTO doctoral_student (application_id, matriculation_number) VALUES (1, 'M-2098-0001')$$);
+SELECT CASE WHEN EXISTS(SELECT 1 FROM doctoral_student WHERE application_id=1 AND matriculation_number='M-2098-0001')
+            THEN 'PASS   the ENROLLED application has its dossier' ELSE 'FAIL   no dossier for the ENROLLED application' END;
 SELECT expect_reject('duplicate matriculation number rejected',
   $$INSERT INTO doctoral_student (application_id, matriculation_number) VALUES (1, 'M-2098-0001')$$);
 SELECT expect_reject('duplicate dossier for the same application rejected (1:1)',

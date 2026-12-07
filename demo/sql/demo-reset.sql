@@ -158,13 +158,28 @@ UPDATE application a SET status = 'UNDER_ACADEMIC_REVIEW',
        application_code = 'KNI-2026-GORAN1', submitted_at = now()
   FROM candidate c WHERE c.id = a.candidate_id AND c.email = 'goran@example.mk';
 
-UPDATE application a SET status = 'ELIGIBLE',
+-- Марија and Никола are staged as DECIDED, not merely as ELIGIBLE: since V38 a status of
+-- ELIGIBLE needs the совет's recorded decision behind it, and the decision is written at the
+-- gate. So: to the gate, the five conditions, then the decision with the move away from it.
+UPDATE application a SET status = 'UNDER_ACADEMIC_REVIEW',
        application_code = 'INF-2026-MARIJA', submitted_at = now()
   FROM candidate c WHERE c.id = a.candidate_id AND c.email = 'marija@example.mk';
 
-UPDATE application a SET status = 'ELIGIBLE',
+UPDATE application a SET status = 'UNDER_ACADEMIC_REVIEW',
        application_code = 'INF-2026-NIKOLA', submitted_at = now()
   FROM candidate c WHERE c.id = a.candidate_id AND c.email = 'nikola@example.mk';
+
+INSERT INTO application_condition_result (application_id, condition_code, outcome, evaluated_by, evaluated_at)
+SELECT a.id, u.code, 'MET', 'demo-reset', now()
+  FROM application a
+  JOIN candidate c ON c.id = a.candidate_id
+ CROSS JOIN (VALUES ('U1'), ('U2'), ('U3'), ('U4'), ('U5')) AS u(code)
+ WHERE c.email IN ('marija@example.mk', 'nikola@example.mk');
+
+UPDATE application a SET status = 'ELIGIBLE', eligibility_outcome = 'ELIGIBLE',
+       eligibility_evaluated_by = 'demo-reset', eligibility_evaluated_at = now()
+  FROM candidate c WHERE c.id = a.candidate_id
+   AND c.email IN ('marija@example.mk', 'nikola@example.mk');
 
 COMMIT;
 

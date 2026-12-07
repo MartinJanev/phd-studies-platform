@@ -511,6 +511,66 @@ class AdminControllerTest {
         then(admin).shouldHaveNoInteractions();
     }
 
+    // ---- TX.10: withdrawing the совет's decision ------------------------------
+
+    @Test
+    void only_a_decided_application_without_a_dossier_offers_the_reopen() throws Exception {
+        Application decided = application(1L, "INF-2026-AAAAAA", "ELIGIBLE");
+        decided.setEligibilityOutcome("ELIGIBLE");
+        Application enrolled = application(2L, "INF-2026-BBBBBB", "ENROLLED");
+        enrolled.setEligibilityOutcome("ELIGIBLE");
+        given(admin.allApplications()).willReturn(List.of(decided, enrolled,
+                application(3L, "INF-2026-CCCCCC", "UNDER_ACADEMIC_REVIEW")));
+        given(admin.matriculationNumbers()).willReturn(Map.of(2L, "M-2030-777"));
+
+        String html = mvc.perform(get("/admin/applications")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(html).contains("id=\"reopen-1\"").contains("action=\"/admin/applications/1/reopen-review\"")
+                .contains("ги исполнува условите")
+                .doesNotContain("id=\"reopen-2\"").doesNotContain("id=\"reopen-3\"")
+                .doesNotContain("??");
+    }
+
+    @Test
+    void reopening_the_academic_review_records_the_admin_and_the_reason() throws Exception {
+        mvc.perform(post("/admin/applications/1/reopen-review").with(csrf()).param("reason", "wrong transcript"))
+                .andExpect(redirectedUrl("/admin/applications"))
+                .andExpect(flash().attribute("noticeKey", "admin.reopen.notice.done"));
+
+        then(admin).should().reopenAcademicReview(1L, "admin", "wrong transcript");
+    }
+
+    @Test
+    void every_refusal_that_keeps_the_status_and_its_records_together_gets_its_own_message() throws Exception {
+        given(admin.allApplications()).willReturn(List.of());
+        for (String key : List.of("admin.reopen.error.reason", "admin.reopen.error.notDecided",
+                "admin.error.enrolledHasDossier")) {
+            willThrow(new IllegalStateException(key)).given(admin).reopenAcademicReview(any(), any(), any());
+            mvc.perform(post("/admin/applications/1/reopen-review").with(csrf()).param("reason", "x"))
+                    .andExpect(flash().attribute("errorKey", key));
+        }
+        // What V38 says at COMMIT never reaches the screen as text.
+        willThrow(new RuntimeException("ERROR: application 1 is SUBMITTED but still carries the academic decision"))
+                .given(admin).reopenAcademicReview(any(), any(), any());
+        mvc.perform(post("/admin/applications/1/reopen-review").with(csrf()).param("reason", "x"))
+                .andExpect(flash().attribute("errorKey", "admin.reopen.error.failed"));
+
+        for (String key : List.of("admin.error.decidedNeedsReopen", "admin.error.outcomeDisagrees",
+                "admin.error.enrollNeedsDossier")) {
+            willThrow(new IllegalStateException(key)).given(admin).forceStatus(any(), any(), any(), any());
+            mvc.perform(post("/admin/applications/1/status").with(csrf()).param("status", "ELIGIBLE"))
+                    .andExpect(flash().attribute("errorKey", key));
+        }
+        for (String key : List.of("admin.error.decidedNeedsReopen", "admin.error.outcomeDisagrees",
+                "admin.error.enrollNeedsDossier", "admin.reopen.error.failed", "admin.reopen.error.reason",
+                "admin.reopen.error.notDecided")) {
+            String html = mvc.perform(get("/admin/applications").flashAttr("errorKey", key))
+                    .andReturn().getResponse().getContentAsString();
+            assertThat(html).as(key).doesNotContain("??");
+        }
+    }
+
     // ---- fixtures -------------------------------------------------------------
 
     private static Application application(Long id, String code, String status) {

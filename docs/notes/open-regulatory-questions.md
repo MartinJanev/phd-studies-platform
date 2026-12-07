@@ -152,6 +152,23 @@ student — мирување (Art. 77–78), прекин (Art. 79), прест�
 `doctoral_student.academic_status`, with nothing deleted. That is **RC.15**, and it is why
 reading C below was not chosen *here*: it answers that question, not this one.
 
+**The same reading, applied to the rest of the family (V38, TX.10).** The reverse direction
+and the second pair are closed the same way — refused, with an explicit undo:
+
+- An application cannot be `ENROLLED` without a досие, and a досие cannot be deleted from
+  under an `ENROLLED` application; both are checked when the transaction commits.
+- `application.eligibility_outcome` — the совет's decision at the academic gate (Art. 23) —
+  is written only at the gate and must agree with the status at commit: none before or at
+  the gate, an eligible outcome behind `ELIGIBLE`/`RANKED`, never an eligible outcome behind
+  `INELIGIBLE`. The decision is withdrawn by one action,
+  `AdminService.reopenAcademicReview` (`SYSTEM_ADMIN`, reason required), which returns the
+  application to `UNDER_ACADEMIC_REVIEW` and records the withdrawn outcome in the audit note.
+
+**Still an assumption.** The Правилник describes neither the совет taking a decision back
+nor an administrator doing it for them. That a system administrator may reopen the review
+at all is ours; if the professor says only the совет may, the action moves to `/council`
+and V38 does not change.
+
 The original analysis is kept below.
 
 Found by clicking, 2026-09-01. `SYSTEM_ADMIN` moved an application `ENROLLED →

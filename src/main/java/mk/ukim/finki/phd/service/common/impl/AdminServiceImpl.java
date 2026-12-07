@@ -17,6 +17,7 @@ import mk.ukim.finki.phd.service.common.AdminService;
 import mk.ukim.finki.phd.service.common.ApplicationTransitionService;
 import mk.ukim.finki.phd.model.enumerations.ActorRole;
 import mk.ukim.finki.phd.model.enumerations.ApplicationStatus;
+import mk.ukim.finki.phd.model.enumerations.EligibilityOutcome;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -121,6 +122,35 @@ public class AdminServiceImpl implements AdminService {
             throw new IllegalStateException("admin.error.enrolledHasDossier");
         }
 
+        // V38 refuses these at COMMIT; said here first, for the same reason. The force tool
+        // moves a status and nothing beside it, so it may not move one into disagreement
+        // with the совет's recorded decision or with the досие.
+        String outcome = a.getEligibilityOutcome();
+        boolean decidedEligible = outcome != null && !EligibilityOutcome.INELIGIBLE.name().equals(outcome);
+        switch (toStatus) {
+            case SUBMITTED, UNDER_ADMINISTRATIVE_REVIEW, UNDER_ACADEMIC_REVIEW -> {
+                if (outcome != null) {
+                    throw new IllegalStateException("admin.error.decidedNeedsReopen");
+                }
+            }
+            case ELIGIBLE, RANKED -> {
+                if (!decidedEligible) {
+                    throw new IllegalStateException("admin.error.outcomeDisagrees");
+                }
+            }
+            case INELIGIBLE -> {
+                if (decidedEligible) {
+                    throw new IllegalStateException("admin.error.outcomeDisagrees");
+                }
+            }
+            case ENROLLED -> {
+                if (students.findByApplicationId(applicationId).isEmpty()) {
+                    throw new IllegalStateException("admin.error.enrollNeedsDossier");
+                }
+            }
+            default -> { }
+        }
+
         // V1 requires the "shape" to match the status: anything past DRAFT has a шифра and a
         // submission instant, so a DRAFT forced forward is given both.
         if (a.getApplicationCode() == null) {
@@ -180,6 +210,38 @@ public class AdminServiceImpl implements AdminService {
                 actorUser, null,
                 "enrollment undone; досие removed (матичен број %s); reason: %s"
                         .formatted(matriculation, reason.strip()));
+    }
+
+    // ---- академска проверка (TX.10) ---------------------------------------
+
+    @Override
+    @Transactional
+    public void reopenAcademicReview(Long applicationId, String actorUser, String reason) {
+        if (reason == null || reason.isBlank()) {
+            throw new IllegalArgumentException("admin.reopen.error.reason");
+        }
+        Application a = applications.findById(applicationId)
+                .orElseThrow(() -> new IllegalArgumentException("no application " + applicationId));
+        if (a.getEligibilityOutcome() == null) {
+            throw new IllegalStateException("admin.reopen.error.notDecided");
+        }
+        if (students.findByApplicationId(applicationId).isPresent()) {
+            throw new IllegalStateException("admin.error.enrolledHasDossier");
+        }
+
+        String note = "academic decision withdrawn (was %s, recorded by %s at %s); reason: %s".formatted(
+                a.getEligibilityOutcome(), a.getEligibilityEvaluatedBy(), a.getEligibilityEvaluatedAt(),
+                reason.strip());
+        // The status first: V38 lets the outcome change only at the gate. An application
+        // already there (a record that drifted before V38) has no move to make.
+        if (!ApplicationStatus.UNDER_ACADEMIC_REVIEW.name().equals(a.getStatus())) {
+            transitions.transition(applicationId, ApplicationStatus.UNDER_ACADEMIC_REVIEW,
+                    ActorRole.SYSTEM_ADMIN, actorUser, null, note);
+        }
+        a.setEligibilityOutcome(null);
+        a.setEligibilityEvaluatedBy(null);
+        a.setEligibilityEvaluatedAt(null);
+        applications.saveAndFlush(a);
     }
 
     // ---- конкурси (TX.6) ---------------------------------------------------

@@ -134,8 +134,10 @@ SET app.actor_role='CANDIDATE'; SET app.actor_user='c3';
 SELECT expect_reject('enrol without FINAL consent rejected (Art 31)',
   $$UPDATE application SET status='ENROLLED' WHERE id=3$$);
 INSERT INTO mentor_consent (application_id, mentor_id, stage, granted) VALUES (3, 2, 'FINAL', TRUE);
+-- with its досие, which V38 requires by COMMIT
 SELECT expect_accept('enrol with FINAL consent succeeds',
-  $$UPDATE application SET status='ENROLLED' WHERE id=3$$);
+  $$UPDATE application SET status='ENROLLED' WHERE id=3;
+    INSERT INTO doctoral_student (application_id, matriculation_number) VALUES (3, 'M-2098-0003')$$);
 
 \echo ''
 \echo '=================== structural constraints ==================='

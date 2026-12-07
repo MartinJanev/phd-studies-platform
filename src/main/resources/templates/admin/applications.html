@@ -51,10 +51,30 @@
                         th:if="${a.status == 'ENROLLED' and matriculation.containsKey(a.id)}"
                         th:attr="onclick=|document.getElementById('undo-${a.id}').showModal()|"
                         th:text="#{admin.undo.button}">Undo enrollment</button>
+                <!-- TX.10: the совет's recorded decision is withdrawn only this way (V38). -->
+                <button type="button" class="btn small danger"
+                        th:if="${a.eligibilityOutcome != null and !matriculation.containsKey(a.id)}"
+                        th:attr="onclick=|document.getElementById('reopen-${a.id}').showModal()|"
+                        th:text="#{admin.reopen.button}">Reopen academic review</button>
             </td>
         </tr>
         </tbody>
     </table>
+
+    <dialog th:each="a : ${applications}" th:if="${a.eligibilityOutcome != null and !matriculation.containsKey(a.id)}"
+            th:id="|reopen-${a.id}|" class="modal">
+        <form method="post" th:action="@{/admin/applications/{id}/reopen-review(id=${a.id})}">
+            <h3 th:text="#{admin.reopen.heading}">Reopen academic review</h3>
+            <p th:text="#{admin.reopen.warning(${a.candidate.firstName + ' ' + a.candidate.lastName}, #{'eligibilityOutcome.' + ${a.eligibilityOutcome}})}">warning</p>
+            <label th:for="|rr${a.id}|" th:text="#{admin.undo.reason}">Reason</label>
+            <textarea th:id="|rr${a.id}|" name="reason" rows="2" required></textarea>
+            <div class="modal-actions">
+                <button type="button" class="btn ghost" onclick="this.closest('dialog').close()"
+                        th:text="#{admin.calls.cancel}">Cancel</button>
+                <button class="btn danger" type="submit" th:text="#{admin.reopen.confirm}">Reopen</button>
+            </div>
+        </form>
+    </dialog>
 
     <dialog th:each="a : ${applications}" th:if="${a.status == 'ENROLLED' and matriculation.containsKey(a.id)}"
             th:id="|undo-${a.id}|" class="modal">

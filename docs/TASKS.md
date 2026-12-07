@@ -119,7 +119,7 @@ what still bites:
 
 ### Cross-cutting
 
-> Not owned by a slice. TX.8, TX.10 and TX.11 each wait on an open regulatory question — read the note before starting.
+> Not owned by a slice. TX.11 waits on an open regulatory question — read the note before starting. (TX.8 and TX.10 did too; both took reading A of #5.)
 
 | ☐ | # | Task | Size | Blocked by | Files |
 |---|---|---|---|---|---|
@@ -132,7 +132,7 @@ what still bites:
 | ✅ | **TX.8** | **A студентско досие outlives its enrollment.** `SYSTEM_ADMIN` can move an application out of `ENROLLED` and `doctoral_student` stays — V6 guard 3 checks the status only at INSERT. Leaves a матичен број on an application that is not enrolled. **Done (V34), reading A of `open-regulatory-questions.md` #5:** the move out of `ENROLLED` is refused while a досие exists; `SYSTEM_ADMIN` undoes a mistaken enrollment explicitly at `/admin/applications`. A student who *leaves* is RC.15, not this | M | — | `db/migration/`, `service/*/impl/` |
 | ✅ | **TX.9** | **Nothing scopes a `COORDINATOR` to a programme.** Any координатор could affix the Art. 32(2) `HEAD` signature to *any* договор, and the same gap applied to `/council/**`. **Closed by V36:** `app_user_study_program` links an account to its programmes, `actor_role.programme_scoped` says which roles are bound, and `ProgrammeAccess` + two triggers enforce it; an administrator assigns programmes at `/admin/coordinators`. See the note below for what it assumed and what it left | **L** | — | `model/`, `db/migration/`, `service/*/impl/` |
 | ✅ | **TX.22** | **The rest of what a координатор can reach was not programme-scoped.** TX.9 covered the договор and `/council/**`; `/reports/**` (годишни извештаи), `/students/**` (статус на студент) and `/review/**` showed every programme to every координатор. **Closed:** the three services take `(role, username)` on every method and ask `ProgrammeAccess`; V37 adds the database guard beside V26's and V35's status guards. `/calls/**` is конкурс-wide and stays unscoped — see the note | M | — | `service/progress/impl/`, `service/admission/impl/AdministrativeReviewServiceImpl`, `web/progress/` |
-| ☐ | **TX.10** | **`application.status` can drift apart from the records that describe it.** `eligibility_outcome` and `doctoral_student` are both written beside a status change and then never re-checked, so an out-of-band edit desyncs them: an application can be missing from *both* `/council/queue` and `/council/decided`, or appear in both at once. Same family as **TX.8** — read that and `open-regulatory-questions.md` #5 together | M | — | `db/migration/`, `service/*/impl/` |
+| ✅ | **TX.10** | **`application.status` could drift apart from the records that describe it.** `eligibility_outcome` and `doctoral_student` were both written beside a status change and then never re-checked, so an out-of-band edit desynced them: an application could be missing from *both* `/council/queue` and `/council/decided`, or appear in both at once. **Done (V38), the same reading A as TX.8:** the disagreeing state is refused at COMMIT; the совет's decision is withdrawn explicitly by `SYSTEM_ADMIN` at `/admin/applications` (“Повторно отвори академска проверка”), and `ENROLLED` now always has its досие. See the note | M | — | `db/migration/`, `service/*/impl/` |
 | ☐ | **TX.11** | **A конкурс's lifecycle cannot be stepped back, at all.** V15 permits four forward steps and carries no `app.admin_override` hatch, so undoing an accidental archive needs `ALTER TABLE ... DISABLE TRIGGER`. Hit for real on 2026-09-03. **Read `open-regulatory-questions.md` #7 first** — whether reversal is allowed, and how far, is unanswered; `call` also has no status history to audit one with | M | — | `db/migration/`, `service/*/impl/`, `web/common/call/` |
 | ✅ | **TX.12** | **`prior_education` has no database guard at all.** The DRAFT-only rule for adding, editing and deleting a prior study lives solely in `CandidateApplicationServiceImpl.requireDraft` — the table has only a touch trigger. These rows are what U1 and U2 are computed from (Art. 21), so editing one after submission rewrites the basis of a decision | M | — | `db/migration/`, `service/*/impl/` |
 | ✅ | **TX.13** | **Lost updates.** Only `Call` has `@Version`; Hibernate writes every column on UPDATE, so two edits of the same `Application` or `DoctoralAnnualReport` (mentor feedback vs. a student's draft save) silently overwrite each other | M | — | `model/` |
@@ -196,6 +196,28 @@ what still bites:
     is a real question, but it is RC.1's neighbour, not a missing filter.
   - **It does not touch RC.1.** Whether the координатор should hold the совет's transitions
     at all is that task; this one only narrows *which programme* they hold them on.
+- **TX.10 is done (V38). What it decided, and what it left.**
+  - **Refuse, never repair.** Reading A of #5, as TX.8: a status dropdown that silently erased
+    the совет's decision would destroy the record of who decided what. So the force-status
+    tool is refused, with a message naming the way out, when it would move a decided
+    application back to or before the gate, make one `ELIGIBLE`/`RANKED`/`INELIGIBLE`
+    against or without the recorded decision, or set `ENROLLED` with no досие.
+  - **The explicit undo** is `AdminService.reopenAcademicReview`: back to
+    `UNDER_ACADEMIC_REVIEW`, outcome cleared, reason required, the withdrawn outcome and who
+    recorded it written into the audit note. The five per-condition rows are kept.
+  - **The checks run at COMMIT** (deferred constraint triggers), because both pairs are
+    written by two statements in one transaction. A consequence worth knowing when writing a
+    test or a psql one-liner: a lone `UPDATE … SET status = 'ENROLLED'` now fails when it
+    commits, not when it runs — and `@Transactional` tests that roll back never see it.
+  - **Not covered:** statuses from `PRELIMINARY_ACCEPTED` on carry no rule about the outcome
+    (an accepted appeal legitimately arrives there with an `INELIGIBLE` outcome or none), and
+    rows INSERTed directly at a late status are not checked until something changes them.
+    The third instance of the pattern — a mentor consent withdrawn after the transition that
+    needed it (`regulations-audit.md`) — is not this task's and is still open.
+  - **A database that already drifted is not migrated**, only stopped from drifting further:
+    such a row is refused on its next status change until it is repaired (reopen, or force it
+    to a status its records support).
+  - The original analysis is kept below.
 - **TX.10 — the pattern, now seen three times.** Every one of these is the same shape: a guard
   checks a condition *at the moment of writing* and nothing re-checks it afterwards, so a
   later out-of-band change leaves two records disagreeing.
@@ -497,7 +519,7 @@ error is raw → **TX.2** · почитувани рокови ✅ DB trigger.
 
 | Thing | Where |
 |---|---|
-| Database V1–V37, every rule enforced, each migration citing its article or elaborate table — except V26, which cites nothing (the closest article is Art. 45, and it disagrees: open question #14). V28–V32 are the H.5 fixes | `src/main/resources/db/migration/` |
+| Database V1–V38, every rule enforced, each migration citing its article or elaborate table — except V26, which cites nothing (the closest article is Art. 45, and it disagrees: open question #14). V28–V32 are the H.5 fixes | `src/main/resources/db/migration/` |
 | Eligibility rules U1–U5 — pure Java, no Spring, no DB | `eligibility/` |
 | Subject-selection rules — pure Java, no Spring, no DB | `subjects/` |
 | `EligibilityService` — runs the rules, records the result | `service/admission/` |

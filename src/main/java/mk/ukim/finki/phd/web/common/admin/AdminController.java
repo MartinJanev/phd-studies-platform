@@ -72,6 +72,19 @@ public class AdminController {
         return "redirect:/admin/applications";
     }
 
+    /** Withdraw the совет's decision (TX.10): the outcome goes and the status returns, together. */
+    @PostMapping("/applications/{id}/reopen-review")
+    public String reopenAcademicReview(@PathVariable Long id, @RequestParam String reason,
+                                       RedirectAttributes redirect) {
+        try {
+            admin.reopenAcademicReview(id, currentUser.requireUsername(), reason);
+            redirect.addFlashAttribute("noticeKey", "admin.reopen.notice.done");
+        } catch (RuntimeException e) {
+            redirect.addFlashAttribute("errorKey", errorKeys.of(e, "admin.reopen.error.failed"));
+        }
+        return "redirect:/admin/applications";
+    }
+
     // ---- конкурси (TX.6) ---------------------------------------------------
 
     @GetMapping("/calls")

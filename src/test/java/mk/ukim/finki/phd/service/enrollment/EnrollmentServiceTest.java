@@ -285,6 +285,48 @@ class EnrollmentServiceTest {
         assertThat(dossiers(1L)).isEqualTo(1);
     }
 
+    // ---- TX.10 / V38: the other direction — ENROLLED always has its досие ------
+
+    private void signAll() {
+        service.generateContract(1L, "ana", null);
+        service.sign(1L, ActorRole.CANDIDATE, "ana");
+        service.sign(1L, ActorRole.COORDINATOR, "coordinator");
+        service.sign(1L, ActorRole.ADMIN_OFFICE, "dean-office");
+    }
+
+    /**
+     * V38 {@code application_enrolled_dossier_tg}. Every admission guard is satisfied here —
+     * consent, the signed договор, the window — so the missing досие is the only thing wrong:
+     * the override used to leave an enrolled student with no матичен број.
+     */
+    @Test
+    void an_application_cannot_become_enrolled_without_a_dossier() {
+        signAll();
+
+        assertThatThrownBy(() -> transitions.transition(1L, ApplicationStatus.ENROLLED, ActorRole.SYSTEM_ADMIN, "admin"))
+                .hasStackTraceContaining("is ENROLLED but has no");
+        assertThatThrownBy(() -> admin.forceStatus(1L, ApplicationStatus.ENROLLED, "admin", null))
+                .isInstanceOf(IllegalStateException.class).hasMessage("admin.error.enrollNeedsDossier");
+        assertThat(status(1L)).isEqualTo("FINAL_ACCEPTED");
+
+        // Enrolling — the status and the досие in one transaction — is untouched.
+        service.enroll(1L, "ana", "M-2030-001");
+        assertThat(status(1L)).isEqualTo("ENROLLED");
+        assertThat(dossiers(1L)).isEqualTo(1);
+    }
+
+    /** V38 {@code doctoral_student_removal_tg}: the DELETE that V34 could not guard. */
+    @Test
+    void the_dossier_of_an_enrolled_application_cannot_be_deleted_on_its_own() {
+        enrollAna("M-2030-999");
+
+        assertThatThrownBy(() -> jdbc.update("DELETE FROM doctoral_student WHERE application_id = 1"))
+                .hasStackTraceContaining("is ENROLLED but has no");
+
+        assertThat(dossiers(1L)).isEqualTo(1);
+        assertThat(status(1L)).isEqualTo("ENROLLED");
+    }
+
     @Test
     void writes_that_do_not_move_the_status_of_an_enrolled_application_are_untouched() {
         enrollAna("M-2030-999");

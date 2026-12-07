@@ -65,9 +65,17 @@ public interface AdminService {
     /**
      * Force any status, including backwards — e.g. to re-run a demo.
      *
-     * <p>One move it refuses: taking an application out of {@code ENROLLED} while it has a
-     * студентско досие (V34). That is {@link #undoEnrollment}, which is explicit about what
-     * it destroys.
+     * <p>It moves the status and nothing written beside it, so it refuses the moves that
+     * would leave the two disagreeing (V34, V38 — TX.8, TX.10), each with a message key:
+     * <ul>
+     *   <li>out of {@code ENROLLED} while there is a студентско досие — that is
+     *       {@link #undoEnrollment}, which is explicit about what it destroys;</li>
+     *   <li>to {@code ENROLLED} without one — enrolling is the candidate's act and opens it;</li>
+     *   <li>back to or before the academic gate while the совет's decision is recorded —
+     *       that is {@link #reopenAcademicReview};</li>
+     *   <li>to {@code ELIGIBLE}, {@code RANKED} or {@code INELIGIBLE} against, or without,
+     *       the decision the совет recorded.</li>
+     * </ul>
      */
     void forceStatus(Long applicationId, ApplicationStatus toStatus, String actorUser, String note);
 
@@ -92,6 +100,22 @@ public interface AdminService {
      * enrolled by mistake. Leaving the studies is a status of the student (RC.15), not this.
      */
     void undoEnrollment(Long applicationId, String actorUser, String reason);
+
+    /**
+     * Withdraw the совет's decision at the academic gate (TX.10): the application returns to
+     * {@code UNDER_ACADEMIC_REVIEW} and its eligibility outcome is cleared, in one
+     * transaction — so it is in the совет's queue and no longer in its decided list, never
+     * both and never neither.
+     *
+     * <p>The only code path that clears a recorded outcome (V38 refuses any other). The
+     * withdrawn outcome, who recorded it and the reason — required — go into the audit note
+     * of the transition, as {@code actorUser}. The per-condition results are kept: they are
+     * the working assessment, and the совет decides again from them.
+     *
+     * <p>Every other guard still applies, so an application on a published list or with a
+     * досие is refused where those rules refuse it.
+     */
+    void reopenAcademicReview(Long applicationId, String actorUser, String reason);
 
     // ---- координатори и студиски програми (TX.9) ---------------------------
 
