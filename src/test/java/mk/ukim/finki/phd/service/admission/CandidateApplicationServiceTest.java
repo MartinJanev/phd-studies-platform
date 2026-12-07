@@ -6,11 +6,15 @@ import mk.ukim.finki.phd.model.common.Call;
 import mk.ukim.finki.phd.model.common.CallStudyProgram;
 import mk.ukim.finki.phd.model.common.Candidate;
 import mk.ukim.finki.phd.model.common.StudyProgram;
+import mk.ukim.finki.phd.model.enumerations.ActorRole;
+import mk.ukim.finki.phd.model.enumerations.ApplicationStatus;
+import mk.ukim.finki.phd.model.enumerations.RejectionReason;
 import mk.ukim.finki.phd.repository.common.AppUserRepository;
 import mk.ukim.finki.phd.repository.common.ApplicationRepository;
 import mk.ukim.finki.phd.repository.common.CallRepository;
 import mk.ukim.finki.phd.repository.common.CallStudyProgramRepository;
 import mk.ukim.finki.phd.repository.common.CandidateRepository;
+import mk.ukim.finki.phd.service.common.ApplicationTransitionService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -47,6 +51,7 @@ class CandidateApplicationServiceTest {
     }
 
     @Autowired CandidateApplicationService service;
+    @Autowired ApplicationTransitionService transitions;
     @Autowired mk.ukim.finki.phd.repository.common.StudyProgramRepository studyPrograms;
     @Autowired CallRepository calls;
     @Autowired CallStudyProgramRepository callStudyPrograms;
@@ -285,5 +290,44 @@ class CandidateApplicationServiceTest {
         assertThatThrownBy(() -> service.deletePriorEducation(other, "bob", peId))
                 .isInstanceOf(IllegalArgumentException.class);
         assertThat(service.priorEducation(mine, "ana")).hasSize(1);
+    }
+
+    // ---- TX.4: the status history the candidate sees -------------------------
+
+    @Test
+    void a_draft_has_no_status_history_yet() {
+        Long id = service.createDraft("ana", cspId, null).getId();
+        assertThat(service.statusHistory(id, "ana")).isEmpty();
+    }
+
+    @Test
+    void the_status_history_lists_every_step_oldest_first_with_the_acting_role() {
+        Long id = service.createDraft("ana", cspId, null).getId();
+        service.submit(id, "ana");
+        transitions.transition(id, ApplicationStatus.UNDER_ADMINISTRATIVE_REVIEW,
+                ActorRole.ADMIN_OFFICE, "sluzba");
+        transitions.transition(id, ApplicationStatus.INELIGIBLE, ActorRole.ADMIN_OFFICE, "sluzba",
+                RejectionReason.INCOMPLETE_DOCUMENTS, "internal note, not for the candidate");
+
+        var history = service.statusHistory(id, "ana");
+
+        assertThat(history).extracting(CandidateApplicationService.StatusStep::toStatus)
+                .containsExactly("SUBMITTED", "UNDER_ADMINISTRATIVE_REVIEW", "INELIGIBLE");
+        assertThat(history).extracting(CandidateApplicationService.StatusStep::actorRole)
+                .containsExactly("CANDIDATE", "ADMIN_OFFICE", "ADMIN_OFFICE");
+        assertThat(history.get(0).fromStatus()).isEqualTo("DRAFT");
+        assertThat(history.get(0).changedAt()).isNotNull();
+        // The structured reason is the candidate's to know — it is what they would appeal.
+        assertThat(history.get(0).reasonCode()).isNull();
+        assertThat(history.get(2).reasonCode()).isEqualTo("INCOMPLETE_DOCUMENTS");
+    }
+
+    @Test
+    void a_candidate_cannot_read_another_candidates_status_history() {
+        Long id = service.createDraft("ana", cspId, null).getId();
+        service.submit(id, "ana");
+
+        assertThatThrownBy(() -> service.statusHistory(id, "bob"))
+                .isInstanceOf(AccessDeniedException.class);
     }
 }

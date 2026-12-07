@@ -236,3 +236,25 @@ form input[type=file] { margin-top: 0.35rem; }
 .btn.ghost { background: transparent; color: var(--brand-dark); border: 1px solid #cfd8e3; }
 .btn.ghost:hover { background: #eef3f9; }
 
+
+/* ── Status history timeline (TX.4) ──────────────────────────────────────────────────
+   A rail with a dot per step. Only the last dot is filled: that is where the
+   application stands now, and everything above it is how it got there. */
+.timeline { list-style: none; margin: 1rem 0 0; padding: 0; }
+.timeline li {
+    position: relative;
+    padding: 0 0 1.1rem 1.5rem;
+    border-left: 2px solid var(--line);
+    margin-left: 0.4rem;
+}
+.timeline li:last-child { border-left-color: transparent; padding-bottom: 0; }
+.timeline li::before {
+    content: "";
+    position: absolute; left: -0.45rem; top: 0.3rem;
+    width: 0.7rem; height: 0.7rem; border-radius: 50%;
+    background: var(--surface); border: 2px solid var(--brand);
+}
+.timeline li.current::before { background: var(--brand); }
+.timeline strong { display: block; }
+.timeline .meta { color: var(--muted); font-size: 0.9rem; }
+.timeline .reason { display: block; font-size: 0.9rem; }

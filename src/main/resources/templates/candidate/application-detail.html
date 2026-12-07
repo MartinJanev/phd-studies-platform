@@ -29,6 +29,24 @@
            th:text="#{my.appeal.link}">Приговор</a>
     </p>
 
+    <!-- TX.4. Oldest first, so the last line is where the application stands now. It shows
+         which body acted, never which person, and never the staff's free-text note: the
+         service does not hand either to this page. Hidden for a draft: nothing has happened. -->
+    <section th:unless="${history.isEmpty()}">
+        <h2 id="history" th:text="#{my.history.heading}">Status history</h2>
+        <ol class="timeline">
+            <li th:each="h,i : ${history}" th:classappend="${i.last} ? 'current' : ''">
+                <strong th:text="#{'status.' + ${h.toStatus()}}">Submitted</strong>
+                <span class="meta">
+                    <span th:text="${#temporals.format(h.changedAt(), 'dd.MM.yyyy HH:mm')}">10.01.2027 12:00</span>
+                    · <span th:text="#{'role.' + ${h.actorRole()}}">Candidate</span>
+                </span>
+                <span class="reason" th:if="${h.reasonCode()}"
+                      th:text="#{my.history.reason} + ': ' + #{'rejectionReason.' + ${h.reasonCode()}}">Reason: incomplete documentation</span>
+            </li>
+        </ol>
+    </section>
+
     <h2 id="prior-education-list" th:text="#{my.priorEducation.heading}">Prior education</h2>
     <p th:if="${priorEducation.isEmpty()}" th:text="#{my.priorEducation.empty}">None added.</p>
     <table th:unless="${priorEducation.isEmpty()}">
