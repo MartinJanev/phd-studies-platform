@@ -98,8 +98,12 @@ class SubjectEnrolmentTest {
               (7,'Друг','Ментор','p7@finki.mk');
 
             INSERT INTO mentor (id, professor_id, active) VALUES (1,1,TRUE), (2,7,TRUE);
+            -- History: this конкурс's рок за пријавување is over, and V47 closes the list
+            -- then (Art. 46(2)). A fixture writes it with the documented hatch.
+            SET app.admin_override = 'true';
             INSERT INTO call_study_program_mentor (call_study_program_id, mentor_id, slots)
             VALUES (1,1,5), (1,2,5);
+            RESET app.admin_override;
 
             INSERT INTO app_user (username, password_hash, full_name, email, role, active, can_act_as_any_role, mentor_id)
             VALUES ('biljana','x','Ментор','m1@finki.mk','MENTOR',TRUE,FALSE,1),

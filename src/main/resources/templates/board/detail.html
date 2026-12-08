@@ -14,6 +14,28 @@
         · <span th:text="${csp.call.academicYear}">2026/2027</span>
     </p>
 
+    <!-- Art. 8: „ја потврдува листата на слободни ментори“. The конкурс is published only
+         once every programme's list is confirmed (V47); a change to a draft's list undoes it. -->
+    <section>
+        <h2 th:text="#{board.mentorList.heading}">Mentor list</h2>
+        <p th:if="${mentorList.isEmpty()}" th:text="#{board.mentorList.empty}">No mentors.</p>
+        <ul th:unless="${mentorList.isEmpty()}">
+            <li th:each="m : ${mentorList}" th:text="|${m.displayName()} (${m.slots()})|">проф. д-р … (3)</li>
+        </ul>
+        <p th:if="${csp.mentorListConfirmed}">
+            <span class="ok" th:text="#{board.mentorList.confirmed}">Confirmed</span>
+            <span class="meta">
+                · <span th:text="${#temporals.format(csp.mentorListConfirmedAt, 'dd.MM.yyyy HH:mm')}">date</span>
+                · <span th:text="${csp.mentorListConfirmedBy}">user</span>
+            </span>
+        </p>
+        <form th:unless="${csp.mentorListConfirmed or mentorList.isEmpty()}" method="post"
+              th:action="@{/board/programmes/{id}/confirm-mentors(id=${csp.id})}">
+            <span class="warn" th:text="#{board.mentorList.unconfirmed}">Not confirmed</span>
+            <button class="btn ok" type="submit" th:text="#{board.mentorList.confirm}">Confirm</button>
+        </form>
+    </section>
+
     <!-- State 1: Final List Confirmed -->
     <div th:if="${finalList != null}">
         <div class="list-status-badge">

@@ -39,6 +39,13 @@ public interface MentorService {
      */
     void withdrawAccreditation(Long callStudyProgramId, Long mentorId);
 
+    /**
+     * Art. 8: the Стручен совет confirms this programme's list of mentors. A конкурс is
+     * published only once every programme's list is confirmed; a later change to a DRAFT's
+     * list undoes it (V47).
+     */
+    void confirmMentorList(Long callStudyProgramId, String boardUsername);
+
     /** Candidates who proposed this mentor. */
     List<Application> candidatesFor(String mentorUsername);
 

@@ -179,6 +179,7 @@ citation and no constraint tests yet.
 | **V44** | after enrollment a subject's signature cannot be withdrawn: changes need a молба and the совет (RC.13, Art. 37(3)-(4)) |
 | **V45** | the матичен број is assigned on enrollment, never typed by the student (RC.11, Art. 89(1)) |
 | **V46** | the рок for deciding приговори, between filing and the конечна листа; overdue appeals are flagged, not refused (RC.9, Art. 30) |
+| **V47** | the mentor list: no additions after the рок за пријавување, no withdrawal under a pending candidate, confirmed by the Стручен совет before publication (RC.12, Art. 8, 46) |
 
 **There is no V13.** The number was skipped while numbering and never existed in any branch.
 Nothing is missing; don't go looking for it. **V33–V38 are claimed on `cross-cutting-tasks`**

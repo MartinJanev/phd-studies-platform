@@ -162,6 +162,9 @@ public class DevDataSeeder implements CommandLineRunner {
         // (Art. 20(3): the конкурс is tied to a list of accredited mentors with places).
         accredit(infCsp, biljana, 3);
         accredit(kniCsp, biljana, 3);
+        // Art. 8 (V47): the Стручен совет confirms each list before the конкурс is published.
+        callStudyPrograms.confirmMentorList(infCsp.getId(), Instant.now(), "strucen");
+        callStudyPrograms.confirmMentorList(kniCsp.getId(), Instant.now(), "strucen");
 
         // Now the конкурс can go out (V15). The publication date is set explicitly rather
         // than via CallService.advance(): Art. 20(4) wants five months' notice, and a demo

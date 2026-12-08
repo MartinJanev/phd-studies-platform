@@ -12,6 +12,26 @@ public interface CallStudyProgramRepository extends JpaRepository<CallStudyProgr
 
     List<CallStudyProgram> findByCallId(Long callId);
 
+    /** Art. 8 (V47): the Стручен совет confirms this programme's list of mentors. */
+    @org.springframework.data.jpa.repository.Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+           UPDATE CallStudyProgram csp
+              SET csp.mentorListConfirmedAt = :at, csp.mentorListConfirmedBy = :by
+            WHERE csp.id = :id
+           """)
+    int confirmMentorList(Long id, Instant at, String by);
+
+    /**
+     * Programmes of this конкурс whose mentors the Стручен совет has not yet confirmed (Art. 8).
+     * One without any mentor is left out: V15 refuses that publication with its own reason.
+     */
+    @Query("""
+           SELECT count(csp) FROM CallStudyProgram csp
+            WHERE csp.call.id = :callId AND csp.mentorListConfirmedAt IS NULL
+              AND EXISTS (SELECT 1 FROM CallStudyProgramMentor m WHERE m.callStudyProgramId = csp.id)
+           """)
+    long countUnconfirmedMentorLists(Long callId);
+
     Optional<CallStudyProgram> findByCallIdAndStudyProgramId(Long callId, Long studyProgramId);
 
     /**

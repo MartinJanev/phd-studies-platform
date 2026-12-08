@@ -62,7 +62,8 @@ SELECT new_csp.id, r.document_type_code, bool_or(r.mandatory)
  GROUP BY new_csp.id, r.document_type_code;
 
 -- Art. 20(3): the конкурс is tied to a list of accredited mentors with free places. Without
--- this, V15 refuses publication — which is worth saying out loud if anyone asks.
+-- this, V15 refuses publication — which is worth saying out loud if anyone asks. Since V47
+-- the Стручен совет (strucen) also confirms each list on its board screen first (Art. 8).
 INSERT INTO call_study_program_mentor (call_study_program_id, mentor_id, slots)
 SELECT csp.id, m.id, 3
   FROM call_study_program csp

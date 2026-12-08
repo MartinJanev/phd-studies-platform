@@ -58,14 +58,26 @@ class MentorAccreditationTest {
             INSERT INTO call (id, academic_year, name, name_en, status, published_on, teaching_starts_on,
                               submission_deadline, preliminary_list_date, appeal_deadline,
                               final_list_date, enrollment_deadline, selection_criteria)
-            VALUES (1,'2026/2027','Конкурс','Call','PUBLISHED', DATE '2026-03-01', DATE '2026-10-01',
-                    TIMESTAMPTZ '2026-04-30 23:59+02', TIMESTAMPTZ '2026-05-15 12:00+02',
-                    TIMESTAMPTZ '2026-05-25 23:59+02', TIMESTAMPTZ '2026-06-10 12:00+02',
-                    TIMESTAMPTZ '2026-09-15 23:59+02', 'Просек и истражувачки интерес.');
+            -- 1: still taking applications. 2: its рок за пријавување is over (Art. 46(2)).
+            -- 3: a DRAFT, not yet published, for the board's confirmation (Art. 8).
+            VALUES (1,'2098/2099','Конкурс','Call','PUBLISHED', DATE '2098-03-01', DATE '2098-10-01',
+                    TIMESTAMPTZ '2098-04-30 23:59+02', TIMESTAMPTZ '2098-05-15 12:00+02',
+                    TIMESTAMPTZ '2098-05-25 23:59+02', TIMESTAMPTZ '2098-06-10 12:00+02',
+                    TIMESTAMPTZ '2098-09-15 23:59+02', 'Просек и истражувачки интерес.'),
+                   (2,'2020/2021','Конкурс','Call','PUBLISHED', DATE '2020-03-01', DATE '2020-10-01',
+                    TIMESTAMPTZ '2020-04-30 23:59+02', TIMESTAMPTZ '2020-05-15 12:00+02',
+                    TIMESTAMPTZ '2020-05-25 23:59+02', TIMESTAMPTZ '2020-06-10 12:00+02',
+                    TIMESTAMPTZ '2020-09-15 23:59+02', 'Просек и истражувачки интерес.'),
+                   (3,'2097/2098','Конкурс','Call','DRAFT', NULL, DATE '2097-10-01',
+                    TIMESTAMPTZ '2097-04-30 23:59+02', TIMESTAMPTZ '2097-05-15 12:00+02',
+                    TIMESTAMPTZ '2097-05-25 23:59+02', TIMESTAMPTZ '2097-06-10 12:00+02',
+                    TIMESTAMPTZ '2097-09-15 23:59+02', 'Просек и истражувачки интерес.');
 
             INSERT INTO call_study_program (id, call_id, study_program_id, available_slots, tuition_amount,
                                             ects_min, ects_min_integrated, gpa_min, english_level_min)
-            VALUES (1,1,1,10,60000,300,360,8.00,'B2');
+            VALUES (1,1,1,10,60000,300,360,8.00,'B2'),
+                   (2,2,1,10,60000,300,360,8.00,'B2'),
+                   (3,3,1,10,60000,300,360,8.00,'B2');
 
             -- The person and the accreditation are separate rows since V22.
             INSERT INTO professor (id, first_name, last_name, email, title) VALUES
@@ -204,8 +216,8 @@ class MentorAccreditationTest {
             """, BILJANA);
 
         assertThat(mentors.accreditedFor(CSP).get(0).used()).isZero();
-        mentors.withdrawAccreditation(CSP, BILJANA);   // and so it does not block withdrawal
-        assertThat(mentors.accreditedFor(CSP)).isEmpty();
+        // It takes no place, but it still blocks withdrawal (Art. 46, V47): see
+        // aMentorProposedByAPendingApplicationCannotBeWithdrawn.
     }
 
     /** Art. 20(3), enforced by V3: the database refuses the admission itself. */
@@ -275,5 +287,77 @@ class MentorAccreditationTest {
         jdbc.update("DELETE FROM application WHERE id = 1");
 
         assertThat(jdbc.queryForObject("SELECT count(*) FROM mentor_consent", Integer.class)).isZero();
+    }
+
+    // ── Art. 46: the mentor list grows only within the рок за пријавување (RC.12) ──────────
+
+    private static final long CLOSED_CSP = 2L;   // a конкурс whose рок за пријавување has passed
+
+    @Test
+    void aMentorCannotBeAddedOnceTheApplicationPeriodIsOver() {
+        // Art. 46(2): new mentors and freed places are added „во рамките на роковите за
+        // пријавување“. After that, candidates have chosen against the list as it stood.
+        assertThatThrownBy(() -> mentors.accredit(CLOSED_CSP, BILJANA, 3))
+                .hasMessage("mentor.error.listClosed");
+        // call_study_program_mentor_window_tg: not by hand either
+        assertThatThrownBy(() -> jdbc.update(
+                "INSERT INTO call_study_program_mentor (call_study_program_id, mentor_id, slots) VALUES (2, 1, 3)"))
+                .hasStackTraceContaining("чл. 46");
+    }
+
+    @Test
+    void afterThePeriodPlacesMayShrinkButNotGrow() {
+        jdbc.execute("""
+                SET app.admin_override = 'true';
+                INSERT INTO call_study_program_mentor (call_study_program_id, mentor_id, slots) VALUES (2, 1, 3);
+                RESET app.admin_override;
+                """);
+
+        assertThatThrownBy(() -> mentors.accredit(CLOSED_CSP, BILJANA, 5))
+                .hasMessage("mentor.error.listClosed");
+        mentors.accredit(CLOSED_CSP, BILJANA, 2);
+        assertThat(mentors.accreditedFor(CLOSED_CSP).get(0).slots()).isEqualTo(2);
+    }
+
+    @Test
+    void aMentorProposedByAPendingApplicationCannotBeWithdrawn() {
+        // The candidate proposed this mentor (Art. 31) and is still in the procedure; taking
+        // the mentor off the list would leave them proposing someone who is not on it.
+        mentors.accredit(CSP, BILJANA, 3);
+        jdbc.update("""
+            INSERT INTO application (id, candidate_id, call_study_program_id, application_code,
+                                     status, submitted_at, proposed_mentor_id)
+            VALUES (1, 1, 1, 'INF-0001', 'SUBMITTED', TIMESTAMPTZ '2026-04-20 10:00+02', 1)
+            """);
+
+        assertThatThrownBy(() -> mentors.withdrawAccreditation(CSP, BILJANA))
+                .hasMessage("mentor.error.proposedByPending");
+        // call_study_program_mentor_withdrawal_tg
+        assertThatThrownBy(() -> jdbc.update(
+                "DELETE FROM call_study_program_mentor WHERE call_study_program_id = 1 AND mentor_id = 1"))
+                .hasStackTraceContaining("чл. 46");
+    }
+
+    // ── Art. 8: the Стручен совет confirms the list (RC.12) ───────────────────────────────
+
+    @Test
+    void theBoardConfirmsTheListAndAChangeBeforePublicationUndoesIt() {
+        jdbc.update("INSERT INTO call_study_program_mentor (call_study_program_id, mentor_id, slots) VALUES (3, 1, 3)");
+
+        mentors.confirmMentorList(3L, "strucen");
+        assertThat(confirmedBy(3L)).isEqualTo("strucen");
+        // csp_mentor_list_confirmed_ck: a confirmation names who gave it
+        assertThatThrownBy(() -> jdbc.update(
+                "UPDATE call_study_program SET mentor_list_confirmed_by = NULL WHERE id = 3"))
+                .hasStackTraceContaining("csp_mentor_list_confirmed_ck");
+
+        // call_study_program_mentor_confirmation_tg: the board confirmed a different list
+        mentors.accredit(3L, GORAN, 2);
+        assertThat(confirmedBy(3L)).isNull();
+    }
+
+    private String confirmedBy(long cspId) {
+        return jdbc.queryForObject(
+                "SELECT mentor_list_confirmed_by FROM call_study_program WHERE id = ?", String.class, cspId);
     }
 }

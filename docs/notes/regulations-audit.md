@@ -138,6 +138,8 @@ Each finding gives the article, what the code does, where, and the fix. The task
 - **Fix:** the служба (`ADMIN_OFFICE`) assigns the матичен број, either generated or entered by the служба. The student only confirms enrollment.
 
 ### RC.12 The mentor list can be changed outside the window Art. 46 allows, and is never confirmed by the Стручен совет
+> **Fixed 2026-12-08.** `V47__mentor_list_window_and_confirmation.sql`: `call_study_program_mentor_window_tg` (no additions after the рок), `call_study_program_mentor_withdrawal_tg` (not while a pending application proposes the mentor), and `call_study_program.mentor_list_confirmed_*`, required for publication (`call_mentor_list_confirmed_tg`) and cleared when a DRAFT's list changes. The board confirms on `/board/programmes/{id}`. Supplements after publication do not need reconfirmation; open question #19.
+
 - **Правилник:**
   - Art. 46(1): the Совет sets the list **before** the конкурс is published.
   - Art. 46(2): it is supplemented with new mentors and freed places *„во рамките на роковите за пријавување“*.

@@ -95,6 +95,7 @@ class CallConfigurationTest {
         Long id = draftCall();
         calls.updateArt20Fields(id, "ФИНКИ, УКИМ", "Просек 60%, истражувачки интерес 40%.", null);
         mentors.accredit(addProgramme(id, INF, null), MENTOR, 3);
+        confirmMentorLists(id);
         return id;
     }
 
@@ -300,6 +301,7 @@ class CallConfigurationTest {
     void publicationIsRefusedWithoutSelectionCriteria() {
         Long id = draftCall();
         mentors.accredit(addProgramme(id, INF, null), MENTOR, 3);
+        confirmMentorLists(id);
         // Everything else is in place; only the criteria are missing.
         assertThatThrownBy(() -> calls.advance(id, "PUBLISHED"))
                 .hasMessageContaining("call_selection_criteria_required_ck");
@@ -358,6 +360,7 @@ class CallConfigurationTest {
         mentors.accredit(
                 jdbc.queryForObject("SELECT id FROM call_study_program WHERE call_id = ?", Long.class, draft),
                 MENTOR, 3);
+        confirmMentorLists(draft);
         calls.advance(draft, "PUBLISHED");
         assertThat(calls.openProgrammes()).hasSize(1);
 
@@ -375,6 +378,7 @@ class CallConfigurationTest {
         Long id = draftCall();
         calls.updateArt20Fields(id, "ФИНКИ, УКИМ", "Критериуми.", null);
         mentors.accredit(addProgramme(id, INF, null), MENTOR, 3);
+        confirmMentorLists(id);
         calls.advance(id, "PUBLISHED");
         assertThat(calls.openProgrammes()).hasSize(1);
 
@@ -398,8 +402,45 @@ class CallConfigurationTest {
         Long id = draftCall("2031/2032", LocalDate.now().plusMonths(2));
         calls.updateArt20Fields(id, "ФИНКИ, УКИМ", "Критериуми.", null);
         mentors.accredit(addProgramme(id, INF, null), MENTOR, 3);
+        confirmMentorLists(id);
 
         assertThatThrownBy(() -> calls.advance(id, "PUBLISHED"))
                 .hasMessageContaining("call_published_5_months_ck");
+    }
+
+    // ── Art. 8: the Стручен совет confirms the mentor list before publication (RC.12) ─────
+
+    /** Art. 8: „ја потврдува листата на слободни ментори“ — done before every publication. */
+    private void confirmMentorLists(Long callId) {
+        jdbc.queryForList("SELECT id FROM call_study_program WHERE call_id = ?", Long.class, callId)
+                .forEach(csp -> mentors.confirmMentorList(csp, "strucen"));
+    }
+
+    @Test
+    void publicationNeedsTheBoardsConfirmationOfTheMentorList() {
+        Long id = draftCall();
+        calls.updateArt20Fields(id, "ФИНКИ, УКИМ", "Критериуми.", null);
+        mentors.accredit(addProgramme(id, INF, null), MENTOR, 3);   // not confirmed
+
+        assertThatThrownBy(() -> calls.advance(id, "PUBLISHED"))
+                .hasMessage("calls.error.mentorListUnconfirmed");
+        // call_mentor_list_confirmed_tg: the database refuses it too
+        assertThatThrownBy(() -> jdbc.update(
+                "UPDATE call SET status = 'PUBLISHED', published_on = current_date WHERE id = ?", id))
+                .hasStackTraceContaining("чл. 8");
+
+        confirmMentorLists(id);
+        calls.advance(id, "PUBLISHED");
+        assertThat(status(id)).isEqualTo("PUBLISHED");
+    }
+
+    @Test
+    void aListChangedAfterConfirmationMustBeConfirmedAgain() {
+        Long id = publishableCall();   // confirmed
+        Long csp = jdbc.queryForObject("SELECT id FROM call_study_program WHERE call_id = ?", Long.class, id);
+        mentors.accredit(csp, MENTOR, 4);
+
+        assertThatThrownBy(() -> calls.advance(id, "PUBLISHED"))
+                .hasMessage("calls.error.mentorListUnconfirmed");
     }
 }

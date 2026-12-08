@@ -392,6 +392,22 @@ but leaves `document_ref` editable, so a scan can be attached later.
 admits candidates without one. The fix is a CHECK (or V3's gate) requiring `document_ref`
 when `granted`, plus an upload on the mentor's screen.
 
+## 19. Does a supplement to the mentor list need the Стручен совет again?
+
+**Status: open. Encoded reading (V47): no. The board confirms the list before publication.
+A change while the конкурс is a DRAFT undoes that confirmation. The supplements Art. 46(2)
+allows during the application period do not.**
+
+Art. 8 has the Стручен совет *„ја потврдува листата на слободни ментори“*. Art. 46(2) lets the
+совет supplement the list with new mentors and freed places within the application period,
+and says nothing about confirming the supplement.
+
+**What breaks if wrong:** if every version of the list needs the board, a mentor added after
+publication supervises without a confirmation. The fix is to drop the `c.status = 'DRAFT'`
+condition in `clear_mentor_list_confirmation()`. Then the screens must tell candidates that
+a mentor is "pending confirmation", and decide whether such a mentor can already be
+proposed.
+
 ---
 
 ## Findings that are settled

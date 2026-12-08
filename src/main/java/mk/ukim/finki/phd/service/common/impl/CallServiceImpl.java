@@ -188,6 +188,10 @@ public class CallServiceImpl implements CallService {
         if ("PUBLISHED".equals(toStatus)) {
             // Art. 20(4): at least 5 months before teaching starts, checked by the DB.
             // Art. 20(3): every programme needs accredited mentors — also the DB (V15).
+            // Art. 8: and the Стручен совет has confirmed each list — also the DB (V47).
+            if (callStudyPrograms.countUnconfirmedMentorLists(callId) > 0) {
+                throw new IllegalStateException("calls.error.mentorListUnconfirmed");
+            }
             c.setPublishedOn(LocalDate.now());
         }
         c.setStatus(toStatus);

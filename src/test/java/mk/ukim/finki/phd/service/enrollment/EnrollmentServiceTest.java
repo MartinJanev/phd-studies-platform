@@ -97,7 +97,11 @@ class EnrollmentServiceTest {
             INSERT INTO call_study_program (id, call_id, study_program_id, available_slots, tuition_amount,
                                             ects_min, ects_min_integrated, gpa_min, english_level_min)
             VALUES (2,2,1,10,60000,300,360,8.00,'B2');
+            -- History: this конкурс's рок за пријавување is over, and V47 closes the list
+            -- then (Art. 46(2)). A fixture writes it with the documented hatch.
+            SET app.admin_override = 'true';
             INSERT INTO call_study_program_mentor (call_study_program_id, mentor_id, slots) VALUES (2,1,5);
+            RESET app.admin_override;
             INSERT INTO candidate (id, first_name, last_name, email, date_of_birth, citizenship,
                                    identity_document_type, identity_document_number)
             VALUES (3,'Vera','V','vera@example.mk',DATE '1996-02-11','MK','NATIONAL_ID','140');
