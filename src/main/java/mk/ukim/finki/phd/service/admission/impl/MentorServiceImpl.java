@@ -152,6 +152,12 @@ public class MentorServiceImpl implements MentorService {
 
         MentorConsent consent = consents.findByApplicationIdAndStage(applicationId, stage)
                 .orElseGet(MentorConsent::new);
+        // Art. 31, V43: once a consent has had legal effect the decision is frozen — INITIAL
+        // from admission to the прелиминарна листа on, FINAL from enrollment. A note may change.
+        if (consent.getId() != null && consent.getGranted() != granted
+                && tookEffect(stage, application.getStatus())) {
+            throw new IllegalStateException("mentor.error.consent-frozen");
+        }
         consent.setApplication(application);
         consent.setMentor(mentor);
         consent.setStage(stage);
@@ -159,6 +165,12 @@ public class MentorServiceImpl implements MentorService {
         consent.setNote(note);
         // One INITIAL and one FINAL per application — the DB unique constraint enforces it.
         consents.save(consent);
+    }
+
+    private static boolean tookEffect(String stage, String status) {
+        return "INITIAL".equals(stage)
+                ? Set.of("PRELIMINARY_ACCEPTED", "FINAL_ACCEPTED", "ENROLLED").contains(status)
+                : "ENROLLED".equals(status);
     }
 
     private Mentor requireMentor(String username) {

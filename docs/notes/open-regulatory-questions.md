@@ -380,6 +380,18 @@ teacher teaches only the generic course is signed when it should not be. The fix
 word in `SelectionRules.evaluate` (count `isAdvanced()` towards `distinct`) and the same
 `catalogue IN ('KNI','INF')` in `sce_min_distinct_teachers_on_sign()`, in a new migration.
 
+## 18. Must the mentor's signed consent be attached?
+
+**Status: open. Encoded reading (V3, V43): no. `mentor_consent.document_ref` is optional.**
+
+Art. 31 says the mentor *„потпишува“* each consent. Today the mentor's click in the system is
+the consent; nothing holds a signed paper. V43 freezes the decision once it has had effect
+but leaves `document_ref` editable, so a scan can be attached later.
+
+**What breaks if wrong:** if the signature must be on paper, a click is not a consent and V3
+admits candidates without one. The fix is a CHECK (or V3's gate) requiring `document_ref`
+when `granted`, plus an upload on the mentor's screen.
+
 ---
 
 ## Findings that are settled

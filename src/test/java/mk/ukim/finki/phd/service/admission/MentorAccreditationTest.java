@@ -48,7 +48,7 @@ class MentorAccreditationTest {
     @BeforeEach
     void seed() {
         jdbc.execute("""
-            TRUNCATE call_study_program_mentor, application, call_study_program,
+            TRUNCATE mentor_consent, app_user, call_study_program_mentor, application, call_study_program,
                      candidate, call, mentor, professor, study_program RESTART IDENTITY CASCADE
             """);
         jdbc.execute("""
@@ -216,5 +216,64 @@ class MentorAccreditationTest {
 
         assertThatThrownBy(() -> admit(2L, 2L, BILJANA))
                 .hasMessageContaining("capacity exceeded");
+    }
+
+    // ── Art. 31: a consent that has had legal effect is frozen (RC.10) ────────────────────
+
+    private void mentorAccount() {
+        jdbc.update("""
+            INSERT INTO app_user (username, password_hash, full_name, email, role, active, mentor_id)
+            VALUES ('biljana', 'x', 'Билјана', 'b@finki.mk', 'MENTOR', TRUE, 1)
+            """);
+    }
+
+    private void consent(long applicationId, String stage) {
+        jdbc.update("INSERT INTO mentor_consent (application_id, mentor_id, stage, granted) VALUES (?, 1, ?, TRUE)",
+                applicationId, stage);
+    }
+
+    @Test
+    void anInitialConsentCannotBeTakenBackOnceTheCandidateIsAdmitted() {
+        // Art. 31: the mentor „потпишува“ the initial consent; V3 admitted the candidate on
+        // the strength of it. Withdrawing it afterwards would leave an admission with no
+        // consent behind it.
+        mentors.accredit(CSP, BILJANA, 3);
+        mentorAccount();
+        admit(1L, 1L, BILJANA);
+        consent(1L, "INITIAL");
+
+        assertThatThrownBy(() -> mentors.recordConsent(1L, "biljana", "INITIAL", false, null))
+                .hasMessage("mentor.error.consent-frozen");
+        // mentor_consent_frozen_tg: not by hand either
+        assertThatThrownBy(() -> jdbc.update("UPDATE mentor_consent SET granted = FALSE WHERE application_id = 1"))
+                .hasStackTraceContaining("чл. 31");
+        assertThatThrownBy(() -> jdbc.update("DELETE FROM mentor_consent WHERE application_id = 1"))
+                .hasStackTraceContaining("чл. 31");
+    }
+
+    @Test
+    void theFinalConsentStaysOpenUntilEnrollment() {
+        mentors.accredit(CSP, BILJANA, 3);
+        mentorAccount();
+        admit(1L, 1L, BILJANA);
+        consent(1L, "FINAL");
+
+        mentors.recordConsent(1L, "biljana", "FINAL", false, "changed my mind before enrollment");
+
+        assertThat(jdbc.queryForObject(
+                "SELECT granted FROM mentor_consent WHERE application_id = 1 AND stage = 'FINAL'",
+                Boolean.class)).isFalse();
+    }
+
+    @Test
+    void aFrozenConsentStillGoesWithItsApplication() {
+        // ON DELETE CASCADE: during the cascade the application row is already gone.
+        mentors.accredit(CSP, BILJANA, 3);
+        admit(1L, 1L, BILJANA);
+        consent(1L, "INITIAL");
+
+        jdbc.update("DELETE FROM application WHERE id = 1");
+
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM mentor_consent", Integer.class)).isZero();
     }
 }

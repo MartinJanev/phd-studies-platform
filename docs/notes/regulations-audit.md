@@ -117,6 +117,8 @@ Each finding gives the article, what the code does, where, and the fix. The task
   - Enforce it softly (a warning) or hard; decide which with the professor.
 
 ### RC.10 A mentor's consent can be changed after it has had legal effect
+> **Fixed 2026-12-08.** `V43__mentor_consent_frozen.sql` (`mentor_consent_frozen_tg`) freezes INITIAL from `PRELIMINARY_ACCEPTED` and FINAL from `ENROLLED`, and `MentorServiceImpl.recordConsent` refuses first. `document_ref` stays optional; open question #18.
+
 - **Правилник:** Art. 31: the mentor *потпишува* initial consent when the candidate applies and final consent after admission.
 - **Code:**
   - `MentorServiceImpl.recordConsent` (`:142`) overwrites the consent row at any time, including **granted → refused** after the candidate is `PRELIMINARY_ACCEPTED`, `FINAL_ACCEPTED` or `ENROLLED`.
