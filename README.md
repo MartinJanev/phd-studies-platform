@@ -1,9 +1,14 @@
 # Докторски студии — систем за запишување (FINKI, UKIM)
 
-Admissions system for third-cycle (doctoral) studies at FINKI, UKIM: from opening a
-конкурс through preliminary lists, appeals, the final list, and enrollment.
+System for third-cycle (doctoral) studies at FINKI, UKIM. Admissions run end to end: from
+opening a конкурс through preliminary lists, appeals, the final list and enrollment, to the
+mentor-signed subject list and annual progress reports (slices 0–7). **Next is slice 8,
+Art. 42: doctoral seminars and annual conferences.**
 
 Spring Boot 3.3 · Java 17 · PostgreSQL 17 · Thymeleaf · Flyway
+
+**Current work is on `seminars-and-annual-conferences`;** `main` holds the last release
+(v2.3.0). Branch from, and open pull requests into, `seminars-and-annual-conferences`.
 
 ## Start here
 
@@ -13,6 +18,8 @@ Spring Boot 3.3 · Java 17 · PostgreSQL 17 · Thymeleaf · Flyway
 | What is built, and what is left | [`docs/TASKS.md`](docs/TASKS.md) |
 | Find which file holds what | [`docs/notes/onboarding.md`](docs/notes/onboarding.md) |
 | Know the conventions, glossary and invariants | [`docs/notes/conventions.md`](docs/notes/conventions.md) |
+| Where the code still departs from the Правилник | [`docs/notes/regulations-audit.md`](docs/notes/regulations-audit.md) (tasks RC.1–RC.21) |
+| Build slice 8 (Art. 42) | [`docs/notes/seminars-conferences-summary.md`](docs/notes/seminars-conferences-summary.md) |
 
 ## Prerequisites
 
@@ -77,15 +84,16 @@ Language switches with `?lang=en` / `?lang=mk` (Macedonian is the default).
 ```
 src/main/java/mk/ukim/finki/phd/
     eligibility/   pure U1–U5 rules — no Spring, no database
-    workflow/      status machine vocabulary + the transition exception
     subjects/      pure subject-selection rules for the mentor's signing
-    model/         JPA entities
-    repository/    Spring Data repositories
-    service/       operations (+ impl/)
-    web/           controllers, one package per area
+    model/         JPA entities, by section; enumerations/ and exceptions/ beside them
+    repository/    Spring Data repositories, by section
+    service/       operations, by section (+ impl/)
+    web/           controllers, web/<section>/<area>/
     config/        security, i18n, dev seed data
+                   sections: common, admission, enrollment, progress
+                   (activities/ arrives with slice 8) — see docs/notes/onboarding.md §2
 src/main/resources/
-    db/migration/  Flyway — V1..V25, each citing the regulation article it enforces
+    db/migration/  Flyway — V1..V32 (no V13), each citing the article it enforces
     templates/     Thymeleaf
     messages*.properties   i18n (mk default, en)
 docs/
@@ -93,7 +101,8 @@ docs/
     STEP-BY-STEP.md    clone to running app, the build pattern, troubleshooting
     sources/       regulations.pdf, professor-spec.pdf, kni_doktorski_elaborat.pdf
                    — the source of truth (Macedonian)
-    notes/         onboarding index, status machine, open regulatory questions
+    notes/         conventions, onboarding index, status machine, open regulatory
+                   questions, the audit against the Правилник, the slice 8 notes
     notes/background/    settled reasoning, kept for the "why"
 demo/              the course-demo briefing, runbook and SQL (see demo/README.md)
 ```
@@ -103,7 +112,8 @@ demo/              the course-demo briefing, runbook and SQL (see demo/README.md
 1. **The database enforces the regulations.** Deadlines, mentor capacity, anonymisation,
    list immutability and the legality of every status change are constraints and triggers,
    not just app code. Don't try to work around them — if the database says no, the
-   Правилник says no.
+   Правилник says no. The converse does not hold yet: where the system still allows what
+   the Правилник forbids is listed in `docs/notes/regulations-audit.md`.
 2. **Never change an application's status with `save()`.** Always go through
    `ApplicationTransitionService`; it supplies the actor the audit trail requires and lets
    the database validate the move.

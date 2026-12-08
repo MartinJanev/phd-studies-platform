@@ -14,8 +14,9 @@ by reading `src/`, not copied forward from an older note.
 
 1. **Pick a task** from [Open tasks](#open-tasks).
 2. **Claim it in the group chat** so two people don't silently start the same one.
-3. **Branch as `feature/TX.4-status-timeline`** and title the PR `TX.4 — …`, so the review
-   and the task line up without anyone explaining which is which.
+3. **Branch as `feature/TX.4-status-timeline`** off `seminars-and-annual-conferences`, and
+   title the PR into that branch `TX.4 — …`, so the review and the task line up without
+   anyone explaining which is which.
 4. **Tick the box in the same PR** that does the work. A task ticked in a later "docs" PR
    is a task that was ticked from memory.
 5. **Read [`STEP-BY-STEP.md`](STEP-BY-STEP.md) §10 first** — it has the real code for
@@ -290,7 +291,7 @@ what still bites:
 > come before the seminar review loop (steps 19–23):** КОНФ-1 has no prerequisite, so students meet it
 > first (semester II), and once commissions exist it runs end to end without the review loop.
 >
-> **Branch** as `feature/A42.<n>-…`. **Migrations** take the next free number when the task starts (V33 at v2.3.0), so they follow build order; each cites its article, docx
+> **Branch** as `feature/A42.<n>-…` off `seminars-and-annual-conferences`. **Migrations** take the next free number when the task starts (V33 at v2.3.0), so they follow build order; each cites its article, docx
 > section or diagram. **With every task**, not as a separate step: strings go in all three
 > `messages*` bundles (no hardcoded flash messages, see TX.1), every DB rule gets a constraint test,
 > and every new controller gets a `@WebMvcTest`.

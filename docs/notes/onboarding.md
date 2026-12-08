@@ -116,8 +116,8 @@ src/main/java/mk/ukim/finki/phd/config/SecurityConfig.java
 
 | Thing | Rule | Example |
 |---|---|---|
-| **Migration** | `V<n>__snake_case.sql`, plain sequential integer. **Claim the number in the group chat first.** Cite the Правилник article in a header comment. **Never edit an applied one** — Flyway checksums them | `V26__call_status_history.sql` |
-| **Branch** | `feature/<task-id>-short-name`, using the ID from `TASKS.md` | `feature/TX.4-status-timeline` |
+| **Migration** | `V<n>__snake_case.sql`, plain sequential integer. **Claim the number in the group chat first.** Cite the Правилник article in a header comment. **Never edit an applied one** — Flyway checksums them | `V29__prior_education_guard.sql` |
+| **Branch** | `feature/<task-id>-short-name`, using the ID from `TASKS.md`, off `seminars-and-annual-conferences` (PR back into it, never into `main`) | `feature/TX.4-status-timeline` |
 | **PR title** | Starts with the task ID | `TX.4 — status history timeline` |
 | **Entity** | Singular, matching the table in `@Table(name = ...)` | `AdmissionListEntry` → `admission_list_entry` |
 | **Service** | Interface `XService` in `service/<section>/`, impl `XServiceImpl` in `service/<section>/impl/` | `AppealService` / `AppealServiceImpl` |
@@ -134,7 +134,7 @@ glossary in [`conventions.md`](conventions.md): don't invent translations and do
 
 ## 4. The migrations, at a glance
 
-Flyway V1–V26, applied. Each cites the regulation article it enforces; each constraint is
+Flyway V1–V32, applied. Each cites the regulation article it enforces; each constraint is
 tested against a real PostgreSQL 17. **Except V26**, which arrived from upstream with no
 citation and no constraint tests yet.
 
@@ -165,6 +165,12 @@ citation and no constraint tests yet.
 | **V24** | subject enrolment and the mentor's signature |
 | **V25** | the elaborate's four subject-selection rules |
 | **V26** | annual progress reports and conference participation for enrolled students |
+| **V27** | column-scoped triggers re-check only when their columns actually change |
+| **V28** | `application_code` wide enough for every programme code (Art. 26(3)) |
+| **V29** | prior education frozen once the application leaves DRAFT (Art. 21, 23(1)) |
+| **V30** | subject selection locks, so concurrent adds cannot break V25's upper bounds |
+| **V31** | V26's conference guard lets `ON DELETE CASCADE` through |
+| **V32** | `version` columns on `application` and the annual report: JPA refuses a write from a stale copy instead of silently losing the other edit |
 
 **There is no V13.** The number was skipped while numbering and never existed in any branch.
 Nothing is missing; don't go looking for it. **The next free number is one past the highest
