@@ -1,6 +1,7 @@
 package mk.ukim.finki.phd.service.admission;
 
 import mk.ukim.finki.phd.model.enumerations.ActorRole;
+import mk.ukim.finki.phd.model.exceptions.TransitionNotAllowedException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -197,10 +198,13 @@ class AdmissionListServiceTest {
     }
 
     @Test
-    void the_coordinator_may_form_the_lists_as_well_as_the_council() {
-        // V12 grants both, because the specification names both.
-        service.buildPreliminaryLists(CSP, ranks(1, 2, 3, 4), ActorRole.COORDINATOR, "koordinator");
-        assertThat(status(1)).isEqualTo("PRELIMINARY_ACCEPTED");
+    void only_the_council_forms_the_lists_never_the_coordinator() {
+        // Art. 27(2): the совет forms the прелиминарни листи. V39 took back the rows V12 had
+        // copied to the координатор (RC.1).
+        assertThatThrownBy(() -> service.buildPreliminaryLists(
+                CSP, ranks(1, 2, 3, 4), ActorRole.COORDINATOR, "koordinator"))
+                .isInstanceOf(TransitionNotAllowedException.class);
+        assertThat(status(1)).isEqualTo("ELIGIBLE");
     }
 
     // ── publication ─────────────────────────────────────────────────────────────────────

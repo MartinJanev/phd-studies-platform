@@ -17,6 +17,8 @@ Each finding gives the article, what the code does, where, and the fix. The task
 ## P0: fix first
 
 ### RC.1 ⚖️ The координатор exercises the Совет's legal powers
+> **Fixed 2026-12-08.** `V39__council_powers_to_council.sql` deletes every `COORDINATOR` edge that duplicates an `SP_COUNCIL` one (T5–T9, T13, T14; T18 stays). `SecurityConfig` gives `decide` and `/council/programmes/**` to `SP_COUNCIL` alone; the координатор keeps the queue and "save". Outcome recorded under #4 in `open-regulatory-questions.md`.
+
 - **Правилник:**
   - Art. 23(1): the Совет decides whether prior studies are appropriate.
   - Art. 27(2): the Совет forms both прелиминарни листи.

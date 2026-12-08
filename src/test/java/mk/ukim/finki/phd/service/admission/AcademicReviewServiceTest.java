@@ -378,18 +378,15 @@ class AcademicReviewServiceTest {
     // ── who may act ─────────────────────────────────────────────────────────────────────
 
     @Test
-    void the_coordinator_may_perform_the_academic_check_as_well_as_the_council() {
-        // The specification gives this check to the координатор in one place and the совет in
-        // another, so V12 grants both. Neither is hardcoded anywhere; if the professor settles
-        // it, one row leaves allowed_transition and this test changes with it.
-        decide(2L, EnglishProofStatus.PROVEN, HumanDecision.APPROVED, HumanDecision.APPROVED,
-                ActorRole.COORDINATOR);
+    void the_coordinator_cannot_conclude_the_academic_check() {
+        // Art. 23(1): the совет decides whether prior studies are appropriate. The координатор
+        // may prepare the assessment, but concluding it is the совет's act; V39 took back the
+        // rows V12 had copied (RC.1).
+        assertThatThrownBy(() -> decide(2L, EnglishProofStatus.PROVEN,
+                HumanDecision.APPROVED, HumanDecision.APPROVED, ActorRole.COORDINATOR))
+                .isInstanceOf(TransitionNotAllowedException.class);
 
-        assertThat(status(2L)).isEqualTo("ELIGIBLE");
-        assertThat(jdbc.queryForObject("""
-                SELECT actor_role FROM application_status_change
-                 WHERE application_id = 2 AND to_status = 'ELIGIBLE'
-                """, String.class)).isEqualTo("COORDINATOR");
+        assertThat(status(2L)).isEqualTo("UNDER_ACADEMIC_REVIEW");
     }
 
     @Test

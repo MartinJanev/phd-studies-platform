@@ -220,6 +220,29 @@ class CouncilControllerTest {
     }
 
     @Test
+    @WithMockUser(username = "koordinator", roles = "COORDINATOR")
+    void the_coordinator_prepares_an_assessment_but_the_council_concludes_it() throws Exception {
+        // Art. 11, 23(1), 27(2): concluding the check and forming the листи are acts of the
+        // совет (RC.1). The координатор keeps the queue and "save", nothing that decides.
+        given(currentUser.requireUsername()).willReturn("koordinator");
+
+        mvc.perform(post("/council/applications/1/save").with(csrf())
+                        .param("englishProof", "PROVEN")
+                        .param("appropriateness", "PENDING")
+                        .param("additionalConditions", "APPROVED"))
+                .andExpect(redirectedUrl("/council/applications/1"));
+        mvc.perform(post("/council/applications/1/decide").with(csrf())
+                        .param("englishProof", "PROVEN")
+                        .param("appropriateness", "APPROVED")
+                        .param("additionalConditions", "APPROVED"))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/council/programmes")).andExpect(status().isForbidden());
+        mvc.perform(get("/council/programmes/1")).andExpect(status().isForbidden());
+        mvc.perform(post("/council/programmes/1/form").with(csrf())).andExpect(status().isForbidden());
+        mvc.perform(post("/council/programmes/1/publish").with(csrf())).andExpect(status().isForbidden());
+    }
+
+    @Test
     @WithMockUser(username = "ana", roles = "CANDIDATE")
     void a_candidate_cannot_reach_the_academic_gate() throws Exception {
         mvc.perform(get("/council/queue")).andExpect(status().isForbidden());

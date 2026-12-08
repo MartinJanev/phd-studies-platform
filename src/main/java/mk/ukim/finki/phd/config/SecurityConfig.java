@@ -42,9 +42,14 @@ public class SecurityConfig {
                 .requestMatchers("/my/**").hasRole("CANDIDATE")
                 // Staff areas — coarse; the real check happens per transition
                 .requestMatchers("/review/**").hasAnyRole("ADMIN_OFFICE", "COORDINATOR", "SP_COUNCIL")
+                // Art. 11, 23(1), 27(2): concluding the academic check and forming the листи
+                // are acts of the совет (RC.1, V39). The координатор keeps the queue and
+                // "save" — preparing an assessment — below. Must precede /council/**.
+                .requestMatchers("/council/programmes", "/council/programmes/**",
+                                 "/council/applications/*/decide").hasRole("SP_COUNCIL")
                 .requestMatchers("/council/**").hasAnyRole("COORDINATOR", "SP_COUNCIL")
-                // Приговори: Art. 28(2) addresses them to the совет, and V2 grants T13/T14
-                // to SP_COUNCIL alone — not one of the dual-role cases.
+                // Приговори: Art. 28(2)-(3) addresses them to the совет; V2 grants T13/T14 to
+                // SP_COUNCIL alone since V39 removed V12's copies.
                 .requestMatchers("/appeals/**").hasRole("SP_COUNCIL")
                 // Управување со конкурс. The spec is ambiguous about the owner: the use-case
                 // list gives it to the COORDINATOR, workflow Фаза 1 to the СОВЕТ. Both are

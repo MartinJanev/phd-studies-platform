@@ -25,11 +25,11 @@ import java.util.Map;
 /**
  * The academic gate (Art. 21–22; spec Фаза 3).
  *
- * <p>Reached by both the координатор and the совет: the specification assigns this check to
- * one in its validation section and to the other in its use-case list, so V12 grants the
- * transitions to both and {@code SecurityConfig} admits both to {@code /council/**}. The
- * acting role always comes from {@link CurrentUser} — never a request parameter, and never a
- * constant — so whichever way the professor settles it, this code does not change.
+ * <p>The совет concludes the check and forms the листи (Art. 11, 23(1), 27(2)). The
+ * координатор reaches the queue and may save an assessment, but since V39 holds none of
+ * these transitions, and {@code SecurityConfig} keeps it off {@code decide} and the list
+ * screens (RC.1). The acting role always comes from {@link CurrentUser} — never a request
+ * parameter, and never a constant.
  */
 @Controller
 @RequestMapping("/council")

@@ -93,7 +93,7 @@ src/main/java/mk/ukim/finki/phd/
                    sections: common, admission, enrollment, progress
                    (activities/ arrives with slice 8) — see docs/notes/onboarding.md §2
 src/main/resources/
-    db/migration/  Flyway — V1..V32 (no V13), each citing the article it enforces
+    db/migration/  Flyway — V1..V32 and V39 onward (no V13), each citing the article it enforces
     templates/     Thymeleaf
     messages*.properties   i18n (mk default, en)
 docs/

@@ -134,7 +134,7 @@ glossary in [`conventions.md`](conventions.md): don't invent translations and do
 
 ## 4. The migrations, at a glance
 
-Flyway V1–V32, applied. Each cites the regulation article it enforces; each constraint is
+Flyway V1–V32 and V39 onward, applied. Each cites the regulation article it enforces; each constraint is
 tested against a real PostgreSQL 17. **Except V26**, which arrived from upstream with no
 citation and no constraint tests yet.
 
@@ -171,6 +171,7 @@ citation and no constraint tests yet.
 | **V30** | subject selection locks, so concurrent adds cannot break V25's upper bounds |
 | **V31** | V26's conference guard lets `ON DELETE CASCADE` through |
 | **V32** | `version` columns on `application` and the annual report: JPA refuses a write from a stale copy instead of silently losing the other edit |
+| **V39** | the совет's acts are the совет's again: V12's `COORDINATOR` copies of T5–T9, T13, T14 deleted (RC.1, Art. 11, 23(1), 27(2), 28) |
 
 **There is no V13.** The number was skipped while numbering and never existed in any branch.
 Nothing is missing; don't go looking for it. **The next free number is one past the highest

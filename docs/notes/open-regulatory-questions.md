@@ -95,6 +95,14 @@ two words denote the same person, the glossary needs the synonym recorded. If th
 distinct roles (a coordinator who runs admissions vs. a head who signs contracts), then
 `StudyProgram` needs two references and the authorization model needs both.
 
+**Narrowed 2026-12-08 (RC.1, V39).** Whichever answer holds, the Правилник gives the
+раководител no power to decide in the совет's place: Art. 13–14 have them convene the совет
+and sign its acts. So the academic check, the прелиминарни листи and the приговор went back
+to `SP_COUNCIL` alone. The координатор keeps конкурс setup, saving an assessment, T18
+(withdrawal) and the `HEAD` signature on the договор. ⚖️ This departs from the professor's
+spec, which names the координатор for the check in one place; tell the professor when this
+is merged.
+
 ---
 
 ## 5. What happens to the студентско досие when an enrollment is reversed?

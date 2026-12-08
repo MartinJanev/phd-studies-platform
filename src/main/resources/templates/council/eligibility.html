@@ -177,11 +177,12 @@
         <!-- Two buttons because these are two different acts. Recording an assessment is
              revisitable; concluding the candidature is not. One button doing both meant a
              candidate who failed U1 was rejected on the first save, with U3/U4 frozen at
-             PENDING and no way ever to complete the record. -->
+             PENDING and no way ever to complete the record.
+             Concluding is the совет's act (Art. 23(1), RC.1); the координатор only saves. -->
         <button class="btn" type="submit"
                 th:formaction="@{/council/applications/{id}/save(id=${app.id})}"
                 th:text="#{council.decide.saveOnly}">Save assessment</button>
-        <button class="btn ok" type="submit"
+        <button sec:authorize="hasRole('SP_COUNCIL')" class="btn ok" type="submit"
                 th:formaction="@{/council/applications/{id}/decide(id=${app.id})}"
                 th:attr="onclick=|return confirm('#{council.decide.confirm}')|"
                 th:text="#{council.decide.conclude}">Conclude</button>
