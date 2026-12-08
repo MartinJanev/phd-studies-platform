@@ -8,10 +8,9 @@
     <p class="notice" th:if="${noticeKey}" th:text="#{${noticeKey}}">Done</p>
     <h1 th:text="#{enrollment.contractHeading}">Study contract</h1>
     <table>
-        <tr><th th:text="#{enrollment.application}">Application</th><td th:text="${contract.application.applicationCode}">INF-1</td></tr>
-        <!-- Art. 32(2) names the три потписници; a signature page identified only by шифра
-             would not say who is being contracted with. Art. 26(3)'s anonymisation binds the
-             published листи (V7's published_admission_list view), not this screen. -->
+        <tr><th th:text="#{enrollment.application}">Application</th><td th:insert="~{fragments :: appCode(${contract.application.applicationCode}, '#' + ${contract.application.id})}">INF-1</td></tr>
+        <!-- Art. 32(2) names the три потписници, so the page names the candidate. The шифра
+             beside it only for those Art. 26(3) lets know it (fragments :: appCode). -->
         <tr><th th:text="#{enrollment.candidate}">Candidate</th>
             <td th:text="|${contract.application.candidate.firstName} ${contract.application.candidate.lastName}|">Ана Стојанова</td></tr>
         <tr><th th:text="#{enrollment.programme}">Programme</th><td th:text="${contract.application.callStudyProgram.studyProgram.name}">Informatics</td></tr>

@@ -43,6 +43,8 @@ Each finding gives the article, what the code does, where, and the fix. The task
   Either way, stop presenting the служба's click as the dean's signature.
 
 ### RC.3 The шифра is visible next to the name to roles that must not know it
+> **Fixed 2026-12-08.** `templates/fragments.html` `appCode`: CANDIDATE, SP_COUNCIL and SYSTEM_ADMIN see the code; other roles see the name or `#id`. Also covered `review/queue`, `mentor/subjects` and the council screens the координатор can open, which this finding missed. `board/detail` shows codes with no name, as the published lists do, and is unchanged.
+
 - **Правилник:** Art. 26(3) says the шифра is *„позната само на кандидатот и на советот на студиската програма“*. Art. 29(2) publishes the конечна листа under the same шифра.
 - **Code:** these templates show `applicationCode` beside the candidate's name:
   - `review/detail.html` (`ADMIN_OFFICE`)

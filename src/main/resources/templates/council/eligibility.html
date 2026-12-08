@@ -11,7 +11,7 @@
 
     <h1 th:text="#{council.eligibility.heading}">Eligibility</h1>
     <p class="lead">
-        <span th:text="${app.applicationCode}">INF-0001</span>
+        <span th:insert="~{fragments :: appCode(${app.applicationCode}, '#' + ${app.id})}">INF-0001</span>
         · <span th:text="|${app.candidate.firstName} ${app.candidate.lastName}|">Ана Стојанова</span>
         · <span th:text="${csp.studyProgram.name}">Информатика</span>
     </p>

@@ -209,11 +209,14 @@ class CouncilControllerTest {
 
     @Test
     @WithMockUser(username = "koordinator", roles = "COORDINATOR")
-    void the_coordinator_reaches_the_same_screens_as_the_council() throws Exception {
-        // V12 grants both, because the specification names both. SecurityConfig must agree.
+    void the_coordinator_sees_the_queue_but_not_the_code() throws Exception {
         given(academicReview.awaitingAcademicReview()).willReturn(List.of(application()));
 
-        mvc.perform(get("/council/queue")).andExpect(status().isOk());
+        // Art. 26(3): the шифра is known only to the candidate and the совет (RC.3).
+        mvc.perform(get("/council/queue"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Ана Стојанова")))
+                .andExpect(content().string(not(containsString("INF-0001"))));
     }
 
     @Test

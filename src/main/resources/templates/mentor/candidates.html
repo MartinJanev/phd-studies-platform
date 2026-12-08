@@ -27,7 +27,7 @@
         </thead>
         <tbody>
         <tr th:each="a : ${applications}">
-            <td th:text="${a.applicationCode} ?: '—'">INF-…</td>
+            <td th:insert="~{fragments :: appCode(${a.applicationCode}, '#' + ${a.id})}">INF-…</td>
             <td th:text="|${a.candidate.firstName} ${a.candidate.lastName}|">Ана</td>
             <td th:text="#{'status.' + ${a.status}}">SUBMITTED</td>
             <td class="actions">

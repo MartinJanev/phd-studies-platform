@@ -55,5 +55,14 @@
         </span>
     </span>
 </nav>
+
+<!--
+  The шифра of an application. Art. 26(3): it is „позната само на кандидатот и на советот на
+  студиската програма“, and the published листи carry nothing else — so shown beside a name to
+  anyone else, it de-anonymises them (RC.3). Every staff screen that names the candidate shows
+  the code through this one fragment: the candidate (only ever their own), the совет and the
+  system administrator see it; every other role sees `fallback`, a name or an internal id.
+-->
+<th:block th:fragment="appCode(code, fallback)"><span sec:authorize="hasAnyRole('CANDIDATE','SP_COUNCIL','SYSTEM_ADMIN')" th:text="${code} ?: '—'">INF-0001</span><span sec:authorize="!hasAnyRole('CANDIDATE','SP_COUNCIL','SYSTEM_ADMIN')" th:text="${fallback}">#1</span></th:block>
 </body>
 </html>

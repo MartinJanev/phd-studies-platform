@@ -10,7 +10,7 @@
     <h1 th:text="#{subject.heading}">Subject enrolment</h1>
     <p class="lead">
         <span th:text="${selection.candidateName}">Ана Стојанова</span>
-        · <span th:text="${selection.applicationCode} ?: '—'">КНИ-001</span>
+        · <span th:insert="~{fragments :: appCode(${selection.applicationCode}, '#' + ${selection.applicationId})}">КНИ-001</span>
         · <span th:text="${selection.academicYear}">2026/2027</span>
         · <span th:text="#{'status.' + ${selection.status}}">FINAL_ACCEPTED</span>
     </p>

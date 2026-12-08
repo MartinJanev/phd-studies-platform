@@ -125,18 +125,18 @@ class EnrollmentControllerTest {
 
     @Test
     @WithMockUser(username = "koordinator", roles = "COORDINATOR")
-    void staff_see_who_they_are_contracting_with_not_only_a_code() throws Exception {
+    void staff_see_who_they_are_contracting_with_but_never_the_code() throws Exception {
         StudyContract contract = contract();
         given(currentUser.role()).willReturn(Optional.of(ActorRole.COORDINATOR));
         given(currentUser.requireUsername()).willReturn("koordinator");
         given(enrollment.contractsAwaitingEnrollment()).willReturn(List.of(contract));
 
-        // Art. 32(2) makes the раководител a signatory; a signature page identified only by
-        // шифра does not say whose договор it is. Art. 26(3) anonymises the published листи,
-        // not this screen.
+        // Art. 32(2) makes the раководител a signatory, so the screen names the candidate.
+        // Art. 26(3) makes the шифра known only to the candidate and the совет: shown beside
+        // the name it would de-anonymise the published листи (RC.3).
         mvc.perform(get("/enrollment"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("INF-0001")))
+                .andExpect(content().string(not(containsString("INF-0001"))))
                 .andExpect(content().string(containsString("Ана Стојанова")));
 
         given(enrollment.contractForDisplay(1L)).willReturn(Optional.of(contract));
@@ -145,6 +145,7 @@ class EnrollmentControllerTest {
 
         mvc.perform(get("/enrollment/1"))
                 .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("INF-0001"))))
                 .andExpect(content().string(containsString("Ана Стојанова")));
     }
 

@@ -25,6 +25,7 @@ import java.time.LocalDate;
 import java.util.List;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.matchesRegex;
 import static org.mockito.BDDMockito.given;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
@@ -61,11 +62,11 @@ class MentorControllerTest {
 
         String html = mvc.perform(get("/mentor/candidates"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("INF-0001")))
+                .andExpect(content().string(not(containsString("INF-0001"))))
                 .andReturn().getResponse().getContentAsString();
 
-        String rowOne = between(html, "INF-0001", "INF-0002");
-        String rowTwo = html.substring(html.indexOf("INF-0002"));
+        String rowOne = between(html, "Ана Кандидат", "Христина Кандидат");
+        String rowTwo = html.substring(html.indexOf("Христина Кандидат"));
 
         org.assertj.core.api.Assertions.assertThat(rowOne)
                 .as("the candidate whose FINAL consent is recorded opens on FINAL")

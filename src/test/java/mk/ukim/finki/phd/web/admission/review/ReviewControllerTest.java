@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
@@ -61,7 +62,9 @@ class ReviewControllerTest {
                 .andExpect(status().isOk())
                 .andExpect(view().name("review/queue"))
                 .andExpect(model().attributeExists("applications"))
-                .andExpect(content().string(containsString("INF-0001")))
+                // Art. 26(3): the служба is not among those who may know the шифра (RC.3).
+                .andExpect(content().string(not(containsString("INF-0001"))))
+                .andExpect(content().string(containsString("Ана Стојанова")))
                 .andExpect(content().string(containsString("Информатика")))
                 .andExpect(content().string(containsString("/review/applications/1")));
     }
