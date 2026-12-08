@@ -76,11 +76,19 @@ public class Call {
     @Column(nullable = false)
     private Instant appealDeadline;
 
+    /** Art. 30: рок за одлучување по приговори (V46). Null on конкурси created before it. */
+    private Instant appealDecisionDeadline;
+
     @Column(nullable = false)
     private Instant finalListDate;
 
     @Column(nullable = false)
     private Instant enrollmentDeadline;
+
+    /** Whether the рок for deciding приговори has passed (soft: flagged, not enforced, V46). */
+    public boolean isAppealDecisionOverdue() {
+        return appealDecisionDeadline != null && Instant.now().isAfter(appealDecisionDeadline);
+    }
 
     @Override
     public boolean equals(Object o) {

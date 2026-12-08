@@ -85,6 +85,7 @@ class CallConfigurationTest {
                 Instant.now().plusSeconds(86_400),
                 Instant.now().plusSeconds(2 * 86_400),
                 Instant.now().plusSeconds(3 * 86_400),
+                Instant.now().plusSeconds(3 * 86_400 + 43_200),   // рок за одлучување по приговори
                 Instant.now().plusSeconds(4 * 86_400),
                 Instant.now().plusSeconds(5 * 86_400)).getId();
     }
@@ -383,6 +384,7 @@ class CallConfigurationTest {
                    SET submission_deadline   = now() - INTERVAL '2 days',
                        preliminary_list_date = now() - INTERVAL '1 day',
                        appeal_deadline       = now() + INTERVAL '1 day',
+                       appeal_decision_deadline = now() + INTERVAL '36 hours',
                        final_list_date       = now() + INTERVAL '2 days',
                        enrollment_deadline   = now() + INTERVAL '3 days'
                  WHERE id = ?

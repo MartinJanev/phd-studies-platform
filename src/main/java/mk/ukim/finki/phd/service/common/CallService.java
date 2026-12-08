@@ -58,7 +58,8 @@ public interface CallService {
     /** Create a конкурс in DRAFT. Deadline order and the 5-month rule are DB-enforced. */
     Call createCall(String academicYear, String name, String nameEn, String organizerUnit,
                     LocalDate teachingStartsOn, Instant submissionDeadline, Instant preliminaryListDate,
-                    Instant appealDeadline, Instant finalListDate, Instant enrollmentDeadline);
+                    Instant appealDeadline, Instant appealDecisionDeadline, Instant finalListDate,
+                    Instant enrollmentDeadline);
 
     /**
      * The конкурс-level Art. 20(5) free-text elements: организатор/единица, критериуми за

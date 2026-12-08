@@ -105,6 +105,7 @@ public class DevDataSeeder implements CommandLineRunner {
         call.setSubmissionDeadline(dates.submissionDeadline());
         call.setPreliminaryListDate(dates.preliminaryListDate());
         call.setAppealDeadline(dates.appealDeadline());
+        call.setAppealDecisionDeadline(dates.appealDecisionDeadline());
         call.setFinalListDate(dates.finalListDate());
         call.setEnrollmentDeadline(dates.enrollmentDeadline());
         call = calls.save(call);
@@ -301,7 +302,7 @@ public class DevDataSeeder implements CommandLineRunner {
     /** The demo конкурс's dates. */
     record Timeline(String academicYear, LocalDate publishedOn, LocalDate teachingStartsOn,
                     Instant submissionDeadline, Instant preliminaryListDate, Instant appealDeadline,
-                    Instant finalListDate, Instant enrollmentDeadline, Instant submittedAt) {
+                    Instant appealDecisionDeadline, Instant finalListDate, Instant enrollmentDeadline, Instant submittedAt) {
     }
 
     /**
@@ -317,6 +318,7 @@ public class DevDataSeeder implements CommandLineRunner {
                 submissionDeadline,
                 submissionDeadline.plus(Duration.ofDays(15)),
                 submissionDeadline.plus(Duration.ofDays(25)),
+                submissionDeadline.plus(Duration.ofDays(35)),
                 submissionDeadline.plus(Duration.ofDays(41)),
                 submissionDeadline.plus(Duration.ofDays(74)),
                 today.atStartOfDay(ZoneOffset.UTC).toInstant());

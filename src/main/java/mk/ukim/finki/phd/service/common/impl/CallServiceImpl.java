@@ -104,7 +104,8 @@ public class CallServiceImpl implements CallService {
     @Transactional
     public Call createCall(String academicYear, String name, String nameEn, String organizerUnit,
                            LocalDate teachingStartsOn, Instant submissionDeadline, Instant preliminaryListDate,
-                           Instant appealDeadline, Instant finalListDate, Instant enrollmentDeadline) {
+                           Instant appealDeadline, Instant appealDecisionDeadline, Instant finalListDate,
+                           Instant enrollmentDeadline) {
         Call c = new Call();
         c.setAcademicYear(academicYear);
         c.setName(name);
@@ -115,6 +116,7 @@ public class CallServiceImpl implements CallService {
         c.setSubmissionDeadline(submissionDeadline);
         c.setPreliminaryListDate(preliminaryListDate);
         c.setAppealDeadline(appealDeadline);
+        c.setAppealDecisionDeadline(appealDecisionDeadline);   // Art. 30, V46
         c.setFinalListDate(finalListDate);
         c.setEnrollmentDeadline(enrollmentDeadline);
         // The database checks the academic-year format, that the deadlines are in order,

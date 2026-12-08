@@ -57,7 +57,7 @@ class CallControllerTest {
         Call created = new Call();
         created.setId(7L);
         given(calls.createCall(anyString(), anyString(), any(), anyString(), any(),
-                any(), any(), any(), any(), any())).willReturn(created);
+                any(), any(), any(), any(), any(), any())).willReturn(created);
 
         mvc.perform(post("/calls").with(csrf())
                         .param("academicYear", "2030/2031")
@@ -67,13 +67,14 @@ class CallControllerTest {
                         .param("submissionDeadline", "30.04.2030")
                         .param("preliminaryListDate", "15.05.2030")
                         .param("appealDeadline", "25.05.2030")
+                        .param("appealDecisionDeadline", "05.06.2030")
                         .param("finalListDate", "10.06.2030")
                         .param("enrollmentDeadline", "15.09.2030"))
                 .andExpect(status().is3xxRedirection());
 
         ArgumentCaptor<LocalDate> teaching = ArgumentCaptor.forClass(LocalDate.class);
         then(calls).should().createCall(anyString(), anyString(), any(), anyString(),
-                teaching.capture(), any(), any(), any(), any(), any());
+                teaching.capture(), any(), any(), any(), any(), any(), any());
         // 01.10.2030 is the first of October, not the tenth of January — the ambiguity this
         // whole change exists to remove.
         assertThat(teaching.getValue()).isEqualTo(LocalDate.of(2030, 10, 1));
@@ -87,7 +88,7 @@ class CallControllerTest {
         willThrow(new DataIntegrityViolationException(
                 "ERROR: new row violates check constraint \"call_deadline_order_ck\""))
                 .given(calls).createCall(anyString(), anyString(), any(), anyString(), any(),
-                        any(), any(), any(), any(), any());
+                        any(), any(), any(), any(), any(), any());
 
         mvc.perform(post("/calls").with(csrf())
                         .param("academicYear", "2030/2031")
@@ -97,6 +98,7 @@ class CallControllerTest {
                         .param("submissionDeadline", "30.04.2030")
                         .param("preliminaryListDate", "20.09.2030")
                         .param("appealDeadline", "15.09.2030")
+                        .param("appealDecisionDeadline", "16.09.2030")
                         .param("finalListDate", "10.06.2030")
                         .param("enrollmentDeadline", "15.09.2030"))
                 .andExpect(flash().attribute("errorKey", "constraint.call_deadline_order_ck"));
@@ -159,7 +161,7 @@ class CallControllerTest {
                 // not a database rule — nothing in the Правилник puts the deadlines before the
                 // start of teaching, so it is not greyed out as if it were law elsewhere.
                 .andExpect(content().string(org.hamcrest.Matchers.containsString(
-                        "data-chain=\"submissionDeadline|preliminaryListDate|appealDeadline|finalListDate|enrollmentDeadline|teachingStartsOn\"")))
+                        "data-chain=\"submissionDeadline|preliminaryListDate|appealDeadline|appealDecisionDeadline|finalListDate|enrollmentDeadline|teachingStartsOn\"")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("dd.mm.yyyy")))
                 // and the native control is gone, or the format would follow the browser again
                 .andExpect(content().string(org.hamcrest.Matchers.not(

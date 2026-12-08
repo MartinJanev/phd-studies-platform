@@ -31,6 +31,10 @@
                 <th th:text="#{calls.appealDeadline}">Appeal deadline</th>
                 <td th:text="${#temporals.format(programmes[0].call.appealDeadline, 'dd.MM.yyyy')}">25.01.2027</td>
             </tr>
+            <tr th:if="${programmes[0].call.appealDecisionDeadline != null}">
+                <th th:text="#{calls.appealDecisionDeadline}">Appeal decision deadline</th>
+                <td th:text="${#temporals.format(programmes[0].call.appealDecisionDeadline, 'dd.MM.yyyy')}">05.02.2027</td>
+            </tr>
             <tr>
                 <th th:text="#{calls.finalListDate}">Final list</th>
                 <td th:text="${#temporals.format(programmes[0].call.finalListDate, 'dd.MM.yyyy')}">10.02.2027</td>

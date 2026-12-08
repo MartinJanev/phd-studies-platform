@@ -107,6 +107,35 @@ class AppealControllerTest {
     }
 
     @Test
+    void an_appeal_past_the_decision_deadline_is_flagged() throws Exception {
+        // Art. 30: the конкурс sets a рок for deciding приговори. Deciding late stays possible
+        // (refusing would strand the appeal), but the совет sees that it is late (RC.9).
+        Appeal late = appeal(null);
+        late.getApplication().getCallStudyProgram().getCall()
+                .setAppealDecisionDeadline(Instant.parse("2020-06-01T21:59:00Z"));
+        given(appeals.awaitingDecision()).willReturn(List.of(late));
+        given(appeals.evidenceCounts()).willReturn(Map.of());
+
+        mvc.perform(get("/appeals"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("01.06.2020")))
+                .andExpect(content().string(containsString("class=\"overdue\"")));
+    }
+
+    @Test
+    void an_appeal_within_its_decision_deadline_is_not() throws Exception {
+        Appeal onTime = appeal(null);
+        onTime.getApplication().getCallStudyProgram().getCall()
+                .setAppealDecisionDeadline(Instant.parse("2098-06-01T21:59:00Z"));
+        given(appeals.awaitingDecision()).willReturn(List.of(onTime));
+        given(appeals.evidenceCounts()).willReturn(Map.of());
+
+        mvc.perform(get("/appeals"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("class=\"overdue\""))));
+    }
+
+    @Test
     void an_appeal_with_no_evidence_shows_zero_rather_than_a_blank() throws Exception {
         given(appeals.awaitingDecision()).willReturn(List.of(appeal(null)));
         given(appeals.evidenceCounts()).willReturn(Map.of());

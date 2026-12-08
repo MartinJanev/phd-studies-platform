@@ -109,6 +109,8 @@ Each finding gives the article, what the code does, where, and the fix. The task
   - Make `MET_WITH_EXCEPTION` require an explicit council decision that those conditions are met. That is a human input like U4.
 
 ### RC.9 There is no deadline for *deciding* appeals
+> **Fixed 2026-12-08.** `V46__appeal_decision_deadline.sql` adds `call.appeal_decision_deadline` and `call_appeal_decision_deadline_ck`. It is enforced softly: the совет's inbox marks overdue appeals (`Call.isAppealDecisionOverdue`), because refusing a late decision would strand the candidate's appeal. Older конкурси may leave it NULL.
+
 - **Правилник:** Art. 30 puts on the конкурс the рокови *„за пријавување …, за објавување на листите, **за одлучување по приговори** …“*.
 - **Code:** `call` has `appeal_deadline`, which V16 treats as the *filing* deadline. There is no decision deadline. V16's header claims "no sixth column is missing", but Art. 30 names one.
 - **Fix:**
