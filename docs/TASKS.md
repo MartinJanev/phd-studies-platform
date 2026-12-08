@@ -263,7 +263,7 @@ what still bites:
 | ☐ | **RC.18** | **Mentor eligibility is not checked.** Art. 45: ред./вонр. професор accredited by the Одбор. Art. 13(3): the раководител is an accredited mentor | P2 | S | — | `model/common/Professor`, `service/admission/impl/MentorServiceImpl` |
 | ☐ | **RC.19** | **The конкурс has no English version beyond its title** (Art. 20(1)) | P2 | M | — | `db/migration/`, `web/common/call/`, `templates/` |
 | ☐ | **RC.20** | **Mentor capacity is counted per programme, not per mentor.** Decide whether places are per person per конкурс (Art. 20(3)), and if so count across programmes in V3's logic | P2 | S | professor | `db/migration/` |
-| ☐ | **RC.21** | **The admin override can reopen final decisions without a reason** (Art. 28(3), 29(3)). Require a reason, or an explicit `app.admin_override`, for moves out of final statuses | P2 | S | — | `db/migration/`, `service/common/impl/AdminServiceImpl` |
+| ✅ | **RC.21** | **The admin override can reopen final decisions without a reason** (Art. 28(3), 29(3)). Require a reason, or an explicit `app.admin_override`, for moves out of final statuses *Done:* V49 requires a written reason (at least 10 characters, in the audit note) when SYSTEM_ADMIN moves an application out of FINAL_ACCEPTED, FINAL_REJECTED or ENROLLED; the admin screen asks for it. FINAL_ACCEPTED -> ENROLLED is exempt: it carries the decision out | P2 | S | — | `db/migration/`, `service/common/impl/AdminServiceImpl` |
 
 **⚠️ Notes**
 - **RC.1 contradicts V12 on purpose.** V12 permitted both roles until real use showed who does the work. The Правилник answers that question without waiting for usage data. Tell the professor, and record the outcome under #4 in `open-regulatory-questions.md`.

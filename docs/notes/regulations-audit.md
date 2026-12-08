@@ -205,6 +205,8 @@ Each finding gives the article, what the code does, where, and the fix. The task
 - Decide whether a mentor's places are per person per конкурс. If so, count across all of that конкурс's programmes.
 
 ### RC.21 The administrator override can reopen decisions the Правилник makes final
+> **Fixed 2026-12-08.** `V49__final_override_needs_a_reason.sql` (`application_final_override_reason_tg`): SYSTEM_ADMIN leaving FINAL_ACCEPTED, FINAL_REJECTED or ENROLLED needs a written reason in `app.transition_note`, which V2 stores in the audit row. `AdminServiceImpl.forceStatus` refuses first, and the admin screen has a reason field. The reason is required, not judged.
+
 - Art. 28(3) makes the appeal decision final, and Art. 29(3) makes the конечна листа final. V10 lets `SYSTEM_ADMIN` move any application from `FINAL_REJECTED` to `FINAL_ACCEPTED`. It is audited, but it needs no reason.
 - **Fix:** require a reason and note on SYSTEM_ADMIN transitions out of a status the Правилник calls final. Better, refuse them unless `app.admin_override` is set explicitly, as V7 does for published lists.
 

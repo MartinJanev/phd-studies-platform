@@ -284,7 +284,9 @@ class EnrollmentServiceTest {
         service.sign(1L, ActorRole.DEAN, "dekan");
         service.enroll(1L, "ana");
 
-        transitions.transition(1L, ApplicationStatus.FINAL_ACCEPTED, ActorRole.SYSTEM_ADMIN, "admin");
+        // V49: leaving ENROLLED needs a written reason.
+        transitions.transition(1L, ApplicationStatus.FINAL_ACCEPTED, ActorRole.SYSTEM_ADMIN, "admin",
+                null, "reversing an enrollment entered by mistake");
         assertThat(jdbc.queryForObject("SELECT status FROM application WHERE id = 1", String.class))
                 .isEqualTo("FINAL_ACCEPTED");
         assertThat(jdbc.queryForObject(

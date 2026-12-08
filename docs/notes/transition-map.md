@@ -66,7 +66,7 @@ Terminal (no outgoing edge): **ENROLLED, FINAL_REJECTED, WITHDRAWN**.
 | `SP_COUNCIL` | Совет на студиска програма | the legal acts: eligibility, ranking, preliminary list, appeal decision (Art. 23(1), 27(2), 28) |
 | `DOCTORAL_BOARD` | Стручен совет за докторски студии | determines the final list (Art. 29(2)) |
 | `DEAN` | Декан/директор | signs the договор (Art. 32(2)); no transition, like `MENTOR` (V42) |
-| `SYSTEM_ADMIN` | Систем администратор | **any** transition, including backwards moves no regulation provides for (V10). For demos and unblocking development; audited like every other role |
+| `SYSTEM_ADMIN` | Систем администратор | **any** transition, including backwards moves no regulation provides for (V10). For demos and unblocking development; audited like every other role. Leaving `FINAL_*` or `ENROLLED` needs a written reason in the audit note (V49, Art. 28(3), 29(3)) |
 
 > **`COORDINATOR` is operational again.** V12 had granted it the academic-review and list
 > transitions as well as `SP_COUNCIL`, because the professor's spec contradicts itself. The

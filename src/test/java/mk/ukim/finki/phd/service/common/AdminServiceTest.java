@@ -159,4 +159,41 @@ class AdminServiceTest {
         assertThat(jdbc.queryForObject("SELECT status FROM application WHERE id = ?", String.class, SUBMITTED))
                 .isEqualTo("SUBMITTED");
     }
+
+    /** A candidate on the конечна листа's rejected side, on the open конкурс (csp 2). */
+    private void finallyRejected(long applicationId) {
+        jdbc.update("""
+            INSERT INTO candidate (id, first_name, last_name, email, date_of_birth, citizenship,
+                                   identity_document_type, identity_document_number)
+            VALUES (3, 'Vera', 'V', 'vera@example.mk', DATE '1996-02-11', 'MK', 'NATIONAL_ID', '140')
+            """);
+        jdbc.update("""
+            INSERT INTO application (id, candidate_id, call_study_program_id, application_code, status, submitted_at)
+            VALUES (?, 3, 2, 'INF-0003', 'FINAL_REJECTED', now())
+            """, applicationId);
+    }
+
+    @Test
+    void leaving_a_final_decision_needs_a_written_reason() {
+        // Art. 28(3) and 29(3): the appeal decision and the конечна листа are final. The
+        // administrator may still correct one, but not silently (RC.21).
+        finallyRejected(3L);
+
+        assertThatThrownBy(() -> admin.forceStatus(3L, ApplicationStatus.PRELIMINARY_REJECTED, "admin", null))
+                .hasMessage("admin.error.reasonRequired");
+        assertThatThrownBy(() -> admin.forceStatus(3L, ApplicationStatus.PRELIMINARY_REJECTED, "admin", "too short"))
+                .hasMessage("admin.error.reasonRequired");
+
+        // application_final_override_reason_tg: the database refuses it too
+        assertThatThrownBy(() -> new TransactionTemplate(txManager).executeWithoutResult(tx -> {
+            jdbc.execute("SET LOCAL app.actor_role = 'SYSTEM_ADMIN'");
+            jdbc.execute("SET LOCAL app.actor_user = 'admin'");
+            jdbc.update("UPDATE application SET status = 'PRELIMINARY_REJECTED' WHERE id = 3");
+        })).hasStackTraceContaining("чл. 29");
+
+        admin.forceStatus(3L, ApplicationStatus.PRELIMINARY_REJECTED, "admin",
+                "Решение на советот бр. 12: повторно бодирање по судска одлука");
+        assertThat(jdbc.queryForObject("SELECT status FROM application WHERE id = 3", String.class))
+                .isEqualTo("PRELIMINARY_REJECTED");
+    }
 }

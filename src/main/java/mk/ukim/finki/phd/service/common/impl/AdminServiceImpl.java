@@ -56,6 +56,9 @@ public class AdminServiceImpl implements AdminService {
         applications.deleteById(applicationId);
     }
 
+    /** The statuses the Правилник makes final (Art. 29(3)) or executed (Art. 32). Mirrors V49. */
+    private static final java.util.Set<String> FINAL = java.util.Set.of("FINAL_ACCEPTED", "FINAL_REJECTED", "ENROLLED");
+
     @Override
     @Transactional
     public void forceStatus(Long applicationId, ApplicationStatus toStatus, String actorUser, String note) {
@@ -67,6 +70,13 @@ public class AdminServiceImpl implements AdminService {
         }
         Application a = applications.findById(applicationId)
                 .orElseThrow(() -> new IllegalArgumentException("no application " + applicationId));
+
+        // Art. 28(3), 29(3): leaving a final decision is a correction of a legal act, and it
+        // needs a written reason (RC.21; V49 refuses it too).
+        boolean carriesItOut = "FINAL_ACCEPTED".equals(a.getStatus()) && toStatus == ApplicationStatus.ENROLLED;
+        if (FINAL.contains(a.getStatus()) && !carriesItOut && (note == null || note.strip().length() < 10)) {
+            throw new IllegalArgumentException("admin.error.reasonRequired");
+        }
 
         // V1 requires the "shape" to match the status: anything past DRAFT has a шифра and a
         // submission instant, so a DRAFT forced forward is given both.
