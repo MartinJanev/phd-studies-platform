@@ -118,13 +118,44 @@ class EligibilityEvaluatorTest {
         }
 
         @Test
-        void the_headline_case_worst_cycle_below_8_but_average_above_uses_exception() {
+        void the_headline_case_worst_cycle_below_8_falls_in_the_exception_band() {
             // cycle I 7.90 + cycle II 9.10: average 8.50 would pass a naive check, but
-            // посебно takes 7.90 -> below 8.00, above 7.50 -> MET_WITH_EXCEPTION here.
+            // посебно takes 7.90 -> below 8.00, above 7.50 -> the exception band. Art. 21
+            // grants it only „доколку се исполнети дополнителните услови“, which the совет
+            // judges — so until it has, U2 is PENDING, not met (RC.8).
             var in = EligibilityInputs.of(List.of(
                     study(StudyKind.FIRST_CYCLE, "180", "7.90", false),
                     study(StudyKind.SECOND_CYCLE, "120", "9.10", false)), withException());
-            assertThat(u2(in).outcome()).isEqualTo(ConditionOutcome.MET_WITH_EXCEPTION);
+            assertThat(u2(in).outcome()).isEqualTo(ConditionOutcome.PENDING);
+        }
+
+        private EligibilityInputs inTheBand(HumanDecision gpaException) {
+            return new EligibilityInputs(List.of(
+                    study(StudyKind.FIRST_CYCLE, "180", "7.90", false),
+                    study(StudyKind.SECOND_CYCLE, "120", "9.10", false)),
+                    withException(), EnglishProofStatus.PROVEN, HumanDecision.APPROVED,
+                    HumanDecision.APPROVED, gpaException);
+        }
+
+        @Test
+        void the_exception_is_granted_when_the_council_finds_its_conditions_met() {
+            assertThat(u2(inTheBand(HumanDecision.APPROVED)).outcome())
+                    .isEqualTo(ConditionOutcome.MET_WITH_EXCEPTION);
+        }
+
+        @Test
+        void and_refused_when_it_does_not() {
+            var r = u2(inTheBand(HumanDecision.REJECTED));
+            assertThat(r.outcome()).isEqualTo(ConditionOutcome.NOT_MET);
+            assertThat(r.reason()).isEqualTo(RejectionReason.INSUFFICIENT_GPA);
+        }
+
+        @Test
+        void a_gpa_that_clears_the_bar_needs_no_decision() {
+            var in = new EligibilityInputs(List.of(study(StudyKind.SECOND_CYCLE, "300", "8.50", false)),
+                    withException(), EnglishProofStatus.PROVEN, HumanDecision.APPROVED,
+                    HumanDecision.APPROVED, HumanDecision.REJECTED);
+            assertThat(u2(in).outcome()).isEqualTo(ConditionOutcome.MET);
         }
 
         @Test
@@ -242,7 +273,11 @@ class EligibilityEvaluatorTest {
 
         @Test
         void eligible_with_exception_when_u2_is_by_exception() {
-            var e = evaluator.evaluate(full("7.90", "9.10", HumanDecision.APPROVED, HumanDecision.APPROVED));
+            var e = evaluator.evaluate(new EligibilityInputs(List.of(
+                    study(StudyKind.FIRST_CYCLE, "180", "7.90", true),
+                    study(StudyKind.SECOND_CYCLE, "120", "9.10", false)),
+                    withException(), EnglishProofStatus.PROVEN, HumanDecision.APPROVED,
+                    HumanDecision.APPROVED, HumanDecision.APPROVED));
             assertThat(e.outcome()).contains(EligibilityOutcome.ELIGIBLE_WITH_EXCEPTION);
         }
 

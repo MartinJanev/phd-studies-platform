@@ -71,7 +71,8 @@ class EligibilityServiceTest {
         addPriorEd(a, StudyKind.SECOND_CYCLE, "120", "9.10", false);
 
         var evaluation = service.evaluateAndRecord(
-                a.getId(), EnglishProofStatus.PROVEN, HumanDecision.APPROVED, HumanDecision.APPROVED, "sovet.k");
+                a.getId(), EnglishProofStatus.PROVEN, HumanDecision.APPROVED, HumanDecision.APPROVED,
+                HumanDecision.APPROVED, "sovet.k");   // the совет grants the 7.50 exception where it applies
         applications.flush();
 
         assertThat(evaluation.outcome()).contains(EligibilityOutcome.ELIGIBLE_WITH_EXCEPTION);
@@ -93,7 +94,8 @@ class EligibilityServiceTest {
         addPriorEd(a, StudyKind.SECOND_CYCLE, "120", "9.10", false);
 
         var evaluation = service.evaluateAndRecord(
-                a.getId(), EnglishProofStatus.PROVEN, HumanDecision.APPROVED, HumanDecision.APPROVED, "sovet.k");
+                a.getId(), EnglishProofStatus.PROVEN, HumanDecision.APPROVED, HumanDecision.APPROVED,
+                HumanDecision.APPROVED, "sovet.k");   // the совет grants the 7.50 exception where it applies
         applications.flush();
 
         assertThat(evaluation.outcome()).contains(EligibilityOutcome.INELIGIBLE);
@@ -112,7 +114,8 @@ class EligibilityServiceTest {
 
         // U4 (appropriateness) still pending → cannot conclude
         var evaluation = service.evaluateAndRecord(
-                a.getId(), EnglishProofStatus.PROVEN, HumanDecision.PENDING, HumanDecision.APPROVED, "sovet.k");
+                a.getId(), EnglishProofStatus.PROVEN, HumanDecision.PENDING, HumanDecision.APPROVED,
+                HumanDecision.APPROVED, "sovet.k");   // the совет grants the 7.50 exception where it applies
         applications.flush();
 
         assertThat(evaluation.outcome()).isEmpty();
@@ -162,6 +165,7 @@ class EligibilityServiceTest {
         csp.setEctsMinIntegrated(new BigDecimal("360"));
         csp.setGpaMin(new BigDecimal("8.00"));
         csp.setGpaMinException(new BigDecimal("7.50"));
+        csp.setGpaExceptionConditions("Објавен научен труд од областа.");
         csp.setEnglishLevelMin("B2");
         csp = callStudyPrograms.save(csp);
 

@@ -92,6 +92,8 @@ public class AcademicReviewServiceImpl implements AcademicReviewService {
         EnglishProofStatus english = englishProofFrom(outcomeOf(stored, ConditionCode.U3), englishFromPriorStudies);
         HumanDecision appropriateness = decisionFrom(outcomeOf(stored, ConditionCode.U4));
         HumanDecision additional = decisionFrom(outcomeOf(stored, ConditionCode.U5));
+        // Art. 21 exception (RC.8): MET_WITH_EXCEPTION was granted, NOT_MET refused, else open.
+        HumanDecision gpaException = decisionFrom(outcomeOf(stored, ConditionCode.U2));
 
         boolean decisionRecorded = !stored.isEmpty();
         List<ConditionResult> conditions = decisionRecorded
@@ -100,7 +102,7 @@ public class AcademicReviewServiceImpl implements AcademicReviewService {
                 ? storedConditions(stored)
                 // Nothing saved yet. U1–U3 need no human input, so evaluating here turns five
                 // identical "not evaluated" rows into the three answers that already exist.
-                : eligibility.preview(applicationId, english, appropriateness, additional).results();
+                : eligibility.preview(applicationId, english, appropriateness, additional, gpaException).results();
 
         return new EligibilityCase(
                 application,
@@ -113,7 +115,8 @@ public class AcademicReviewServiceImpl implements AcademicReviewService {
                 decisionRecorded,
                 english,
                 appropriateness,
-                additional);
+                additional,
+                gpaException);
     }
 
     @Override
@@ -122,10 +125,11 @@ public class AcademicReviewServiceImpl implements AcademicReviewService {
                                                 EnglishProofStatus englishProof,
                                                 HumanDecision appropriateness,
                                                 HumanDecision additionalConditions,
+                                                HumanDecision gpaException,
                                                 String actorUser) {
         requireAtTheGate(applicationId);
         return eligibility.recordConditions(
-                applicationId, englishProof, appropriateness, additionalConditions, actorUser);
+                applicationId, englishProof, appropriateness, additionalConditions, gpaException, actorUser);
     }
 
     @Override
@@ -134,13 +138,14 @@ public class AcademicReviewServiceImpl implements AcademicReviewService {
                                         EnglishProofStatus englishProof,
                                         HumanDecision appropriateness,
                                         HumanDecision additionalConditions,
+                                        HumanDecision gpaException,
                                         ActorRole role,
                                         String actorUser) {
 
         requireAtTheGate(applicationId);
 
         EligibilityEvaluation evaluation = eligibility.evaluateAndRecord(
-                applicationId, englishProof, appropriateness, additionalConditions, actorUser);
+                applicationId, englishProof, appropriateness, additionalConditions, gpaException, actorUser);
 
         Optional<EligibilityOutcome> outcome = evaluation.outcome();
         if (outcome.isEmpty()) {

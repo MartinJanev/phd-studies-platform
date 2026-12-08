@@ -81,6 +81,9 @@ public class CallStudyProgram {
     @Column(precision = 4, scale = 2)
     private BigDecimal gpaMinException;
 
+    /** Art. 21: the совет's additional conditions for the 7.50 exception; required with it (V48). */
+    private String gpaExceptionConditions;
+
     @Column(nullable = false, length = 8)
     private String englishLevelMin;
 

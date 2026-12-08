@@ -129,7 +129,7 @@ class CouncilControllerTest {
                 .andExpect(flash().attribute("noticeKey", "council.saved.assessment"));
 
         then(academicReview).should().saveAssessment(1L, EnglishProofStatus.UNVERIFIED,
-                HumanDecision.PENDING, HumanDecision.APPROVED, "sovet");
+                HumanDecision.PENDING, HumanDecision.APPROVED, HumanDecision.PENDING, "sovet");
     }
 
     @Test
@@ -173,7 +173,7 @@ class CouncilControllerTest {
     void deciding_conclusively_returns_the_reviewer_to_the_queue() throws Exception {
         given(currentUser.role()).willReturn(Optional.of(ActorRole.SP_COUNCIL));
         given(currentUser.requireUsername()).willReturn("sovet");
-        given(academicReview.decide(eq(1L), any(), any(), any(), any(), any()))
+        given(academicReview.decide(eq(1L), any(), any(), any(), any(), any(), any()))
                 .willReturn(new EligibilityEvaluation(List.of(
                         ConditionResult.met(ConditionCode.U1), ConditionResult.met(ConditionCode.U2),
                         ConditionResult.met(ConditionCode.U3), ConditionResult.met(ConditionCode.U4),
@@ -193,7 +193,7 @@ class CouncilControllerTest {
         given(currentUser.role()).willReturn(Optional.of(ActorRole.SP_COUNCIL));
         given(currentUser.requireUsername()).willReturn("sovet");
         // U4 still open — the one outcome where there is more for this reviewer to do here.
-        given(academicReview.decide(eq(1L), any(), any(), any(), any(), any()))
+        given(academicReview.decide(eq(1L), any(), any(), any(), any(), any(), any()))
                 .willReturn(new EligibilityEvaluation(List.of(
                         ConditionResult.met(ConditionCode.U1), ConditionResult.met(ConditionCode.U2),
                         ConditionResult.met(ConditionCode.U3), ConditionResult.pending(ConditionCode.U4),
@@ -367,7 +367,8 @@ class CouncilControllerTest {
                 true,
                 EnglishProofStatus.PROVEN,
                 HumanDecision.APPROVED,
-                HumanDecision.APPROVED);
+                HumanDecision.APPROVED,
+                HumanDecision.REJECTED);
     }
 
     private PriorEducation priorStudy(String kind, String ects, String gpa) {

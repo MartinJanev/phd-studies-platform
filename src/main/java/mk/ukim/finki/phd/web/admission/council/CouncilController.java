@@ -151,10 +151,11 @@ public class CouncilController {
                        @RequestParam EnglishProofStatus englishProof,
                        @RequestParam HumanDecision appropriateness,
                        @RequestParam HumanDecision additionalConditions,
+                       @RequestParam(defaultValue = "PENDING") HumanDecision gpaException,
                        RedirectAttributes redirect) {
         try {
             academicReview.saveAssessment(id, englishProof, appropriateness, additionalConditions,
-                    currentUser.requireUsername());
+                    gpaException, currentUser.requireUsername());
             redirect.addFlashAttribute("noticeKey", "council.saved.assessment");
         } catch (AcademicGateClosedException e) {
             redirect.addFlashAttribute("errorKey", "council.error.gateClosed");
@@ -168,10 +169,11 @@ public class CouncilController {
                          @RequestParam EnglishProofStatus englishProof,
                          @RequestParam HumanDecision appropriateness,
                          @RequestParam HumanDecision additionalConditions,
+                         @RequestParam(defaultValue = "PENDING") HumanDecision gpaException,
                          RedirectAttributes redirect) {
         try {
             EligibilityEvaluation evaluation = academicReview.decide(
-                    id, englishProof, appropriateness, additionalConditions,
+                    id, englishProof, appropriateness, additionalConditions, gpaException,
                     currentUser.role().orElseThrow(), currentUser.requireUsername());
 
             if (evaluation.outcome().isEmpty()) {

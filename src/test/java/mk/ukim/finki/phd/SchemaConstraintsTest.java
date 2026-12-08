@@ -71,9 +71,10 @@ class SchemaConstraintsTest {
                     TIMESTAMPTZ '2026-09-15 23:59:59+02', 'Просек и релевантност на истражувачкиот интерес.');
 
             INSERT INTO call_study_program (id, call_id, study_program_id, available_slots, tuition_amount,
-                                            ects_min, ects_min_integrated, gpa_min, gpa_min_exception, english_level_min)
-            VALUES (1, 1, 1, 10, 60000.00, 300, 360, 8.00, 7.50, 'B2'),
-                   (2, 1, 2, 15, 60000.00, 300, 360, 8.00, NULL, 'B2');
+                                            ects_min, ects_min_integrated, gpa_min, gpa_min_exception, english_level_min,
+                                            gpa_exception_conditions)
+            VALUES (1, 1, 1, 10, 60000.00, 300, 360, 8.00, 7.50, 'B2', 'Објавен научен труд од областа.'),
+                   (2, 1, 2, 15, 60000.00, 300, 360, 8.00, NULL, 'B2', NULL);
 
             INSERT INTO candidate (id, first_name, last_name, email, date_of_birth, citizenship,
                                    identity_document_type, identity_document_number)

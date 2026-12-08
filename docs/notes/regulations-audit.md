@@ -99,6 +99,8 @@ Each finding gives the article, what the code does, where, and the fix. The task
   V26's hardcoded trigger needs replacing anyway (TASKS rule), so do it then.
 
 ### RC.8 The 7.50 GPA exception is granted without its own conditions
+> **Fixed 2026-12-08.** `V48__gpa_exception_conditions.sql` adds `call_study_program.gpa_exception_conditions` and `csp_gpa_exception_conditions_ck` (NOT VALID, so existing rows are not judged retroactively). `EligibilityEvaluator.evaluateU2` grants MET_WITH_EXCEPTION only on the совет's explicit decision (`EligibilityInputs.gpaException`, defaulting to PENDING). The decision is stored as the U2 outcome, read back like U4's.
+
 - **Правилник:** Art. 21: below 8 but at least 7.5 is allowed *„само по исклучок, доколку се исполнети дополнителните услови утврдени од советот на студиската програма“*.
 - **Code:**
   - `EligibilityEvaluator.evaluateU2` (`:75`) returns `MET_WITH_EXCEPTION` as soon as the GPA clears `gpa_min_exception`.

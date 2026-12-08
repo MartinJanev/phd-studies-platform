@@ -130,7 +130,8 @@ public interface CallService {
     record ProgrammeConfig(int availableSlots, BigDecimal tuitionAmount, BigDecimal ectsMin,
                            BigDecimal ectsMinIntegrated, BigDecimal gpaMin, BigDecimal gpaMinException,
                            String englishLevelMin, Short studyDurationYears, String otherFees,
-                           String admissionConditions, String additionalConditions) {}
+                           String admissionConditions, String additionalConditions,
+                           String gpaExceptionConditions) {}
 
     /** How a конкурс/programme treats one document type. */
     enum DocumentRequirement {

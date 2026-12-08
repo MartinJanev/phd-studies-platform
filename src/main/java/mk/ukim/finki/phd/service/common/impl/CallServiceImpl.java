@@ -152,6 +152,7 @@ public class CallServiceImpl implements CallService {
         csp.setGpaMin(config.gpaMin());
         // null means this programme grants no Art. 21 exception — the absence of a rule.
         csp.setGpaMinException(config.gpaMinException());
+        csp.setGpaExceptionConditions(blankToNull(config.gpaExceptionConditions()));   // Art. 21, V48
         csp.setEnglishLevelMin(config.englishLevelMin());
         // Art. 20(5). Left null when the конкурс states no duration of its own: the study
         // programme's stands, and effectiveDurationYears() resolves it at every read.

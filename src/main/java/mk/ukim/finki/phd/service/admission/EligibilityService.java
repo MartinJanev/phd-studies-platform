@@ -29,7 +29,8 @@ public interface EligibilityService {
     EligibilityEvaluation preview(Long applicationId,
                                   EnglishProofStatus externalEnglishProof,
                                   HumanDecision appropriateness,
-                                  HumanDecision additionalConditions);
+                                  HumanDecision additionalConditions,
+                                  HumanDecision gpaException);
 
     /**
      * Record the per-condition results <em>without</em> concluding the application.
@@ -44,6 +45,7 @@ public interface EligibilityService {
                                            EnglishProofStatus externalEnglishProof,
                                            HumanDecision appropriateness,
                                            HumanDecision additionalConditions,
+                                           HumanDecision gpaException,
                                            String evaluatedBy);
 
     EligibilityEvaluation evaluateAndRecord(
@@ -51,5 +53,6 @@ public interface EligibilityService {
             EnglishProofStatus externalEnglishProof,
             HumanDecision appropriateness,
             HumanDecision additionalConditions,
+            HumanDecision gpaException,
             String evaluatedBy);
 }

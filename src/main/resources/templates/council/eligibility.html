@@ -171,6 +171,18 @@
             </label>
         </fieldset>
 
+        <!-- Art. 21: the 7.50 exception is granted only when the совет finds its own conditions
+             met (RC.8). Asked only where the programme grants an exception at all. -->
+        <fieldset th:if="${csp.gpaMinException != null}">
+            <legend th:text="#{council.decide.gpaException}">GPA exception (U2)</legend>
+            <p class="hint" th:text="${csp.gpaExceptionConditions} ?: '—'">Conditions…</p>
+            <label th:each="v : ${T(mk.ukim.finki.phd.model.enumerations.HumanDecision).values()}">
+                <input type="radio" name="gpaException" th:value="${v}"
+                       th:checked="${v == c.recordedGpaException}">
+                <span th:text="#{'humanDecision.' + ${v}}">approved</span>
+            </label>
+        </fieldset>
+
         <p class="hint" th:text="#{council.decide.hint}">
             Saving records your assessment and keeps the application here. Concluding it is a
             separate, deliberate act.</p>

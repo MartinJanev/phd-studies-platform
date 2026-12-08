@@ -80,9 +80,9 @@ class AcademicReviewServiceTest {
             -- on КНИ and eligible-with-exception on Информатика, and neither number is in code.
             INSERT INTO call_study_program (id, call_id, study_program_id, available_slots, tuition_amount,
                                             ects_min, ects_min_integrated, gpa_min, gpa_min_exception,
-                                            english_level_min)
-            VALUES (1,1,1,10,60000,300,360,8.00,7.50,'B2'),
-                   (2,1,2,10,60000,300,360,8.00,NULL,'B2');
+                                            english_level_min, gpa_exception_conditions)
+            VALUES (1,1,1,10,60000,300,360,8.00,7.50,'B2','Објавен научен труд од областа.'),
+                   (2,1,2,10,60000,300,360,8.00,NULL,'B2',NULL);
 
             INSERT INTO candidate (id, first_name, last_name, email, date_of_birth, citizenship,
                                    identity_document_type, identity_document_number)
@@ -224,6 +224,23 @@ class AcademicReviewServiceTest {
     }
 
     @Test
+    void the_exception_waits_for_the_council_to_judge_its_conditions() {
+        // Art. 21: below 8 but at least 7.5 „само по исклучок, доколку се исполнети
+        // дополнителните услови утврдени од советот“. Clearing the floor is not enough (RC.8).
+        EligibilityEvaluation pending = service.decide(3L, EnglishProofStatus.PROVEN,
+                HumanDecision.APPROVED, HumanDecision.APPROVED, HumanDecision.PENDING,
+                ActorRole.SP_COUNCIL, "sovet");
+        assertThat(pending.outcome()).isEmpty();
+        assertThat(status(3L)).isEqualTo("UNDER_ACADEMIC_REVIEW");
+
+        EligibilityEvaluation refused = service.decide(3L, EnglishProofStatus.PROVEN,
+                HumanDecision.APPROVED, HumanDecision.APPROVED, HumanDecision.REJECTED,
+                ActorRole.SP_COUNCIL, "sovet");
+        assertThat(refused.outcome()).contains(EligibilityOutcome.INELIGIBLE);
+        assertThat(status(3L)).isEqualTo("INELIGIBLE");
+    }
+
+    @Test
     void the_art_21_exception_route_is_eligible_too_and_shares_the_same_status() {
         // 7.60 clears the programme's 7.50 exception floor but not the ordinary 8.00.
         EligibilityEvaluation evaluation = decide(3L, EnglishProofStatus.PROVEN,
@@ -288,7 +305,7 @@ class AcademicReviewServiceTest {
         // should still be able to put U3, U4 and U5 on the record first — under a single
         // save-and-conclude button the first save closed the gate and froze them at PENDING.
         service.saveAssessment(1L, EnglishProofStatus.UNVERIFIED, HumanDecision.PENDING,
-                HumanDecision.PENDING, "sovet");
+                HumanDecision.PENDING, HumanDecision.PENDING, "sovet");
 
         assertThat(status(1L)).isEqualTo("UNDER_ACADEMIC_REVIEW");
         // no overall outcome yet — a partial assessment must not make it look decided
@@ -297,9 +314,9 @@ class AcademicReviewServiceTest {
 
         // come back and complete the rest, as many times as needed
         service.saveAssessment(1L, EnglishProofStatus.PROVEN, HumanDecision.APPROVED,
-                HumanDecision.PENDING, "sovet");
+                HumanDecision.PENDING, HumanDecision.PENDING, "sovet");
         service.saveAssessment(1L, EnglishProofStatus.PROVEN, HumanDecision.APPROVED,
-                HumanDecision.APPROVED, "sovet");
+                HumanDecision.APPROVED, HumanDecision.PENDING, "sovet");
         assertThat(status(1L)).isEqualTo("UNDER_ACADEMIC_REVIEW");
 
         var c = service.caseFor(1L);
@@ -320,7 +337,7 @@ class AcademicReviewServiceTest {
     void saving_an_assessment_never_transitions_even_when_the_outcome_is_conclusive() {
         // Everything passes for application 2, but saving is not concluding.
         service.saveAssessment(2L, EnglishProofStatus.PROVEN, HumanDecision.APPROVED,
-                HumanDecision.APPROVED, "sovet");
+                HumanDecision.APPROVED, HumanDecision.PENDING, "sovet");
 
         assertThat(status(2L)).isEqualTo("UNDER_ACADEMIC_REVIEW");
         assertThat(service.awaitingAcademicReview()).extracting(a -> a.getId()).contains(2L);
@@ -400,9 +417,10 @@ class AcademicReviewServiceTest {
 
     // ── helpers ─────────────────────────────────────────────────────────────────────────
 
+    /** The existing scenarios: where the GPA falls in the exception band, the совет grants it. */
     private EligibilityEvaluation decide(Long id, EnglishProofStatus english,
                                          HumanDecision u4, HumanDecision u5, ActorRole role) {
-        return service.decide(id, english, u4, u5, role, "sovet");
+        return service.decide(id, english, u4, u5, HumanDecision.APPROVED, role, "sovet");
     }
 
     private static ConditionOutcome outcome(java.util.List<mk.ukim.finki.phd.eligibility.ConditionResult> rs,

@@ -102,7 +102,7 @@ class CallConfigurationTest {
     private Long addProgramme(Long callId, long studyProgramId, Short duration) {
         calls.addProgramme(callId, studyProgramId, new CallService.ProgrammeConfig(
                 10, new BigDecimal("60000"), new BigDecimal("300"), new BigDecimal("360"),
-                new BigDecimal("8.00"), null, "B2", duration, null, null, null));
+                new BigDecimal("8.00"), null, "B2", duration, null, null, null, null));
         return jdbc.queryForObject("""
                 SELECT id FROM call_study_program WHERE call_id = ? AND study_program_id = ?
                 """, Long.class, callId, studyProgramId);

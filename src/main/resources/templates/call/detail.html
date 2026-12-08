@@ -126,6 +126,10 @@
         <label for="gpaMinException" th:text="#{calls.gpaException}">Exception floor (blank = none)</label>
         <input type="text" id="gpaMinException" name="gpaMinException" placeholder="7.50">
 
+        <!-- Art. 21, V48: the exception is granted only on the совет's own conditions. -->
+        <label for="gpaExceptionConditions" th:text="#{calls.gpaExceptionConditions}">Conditions for the exception</label>
+        <textarea id="gpaExceptionConditions" name="gpaExceptionConditions" rows="2"></textarea>
+
         <p class="hint" th:text="#{calls.thresholdHint}">Thresholds are per programme (Art. 23(2)); leave the exception blank if this programme grants none.</p>
         <button class="btn" type="submit" th:text="#{calls.add}">Add</button>
     </form>

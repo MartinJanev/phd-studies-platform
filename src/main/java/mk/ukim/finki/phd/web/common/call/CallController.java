@@ -125,13 +125,14 @@ public class CallController {
                                @RequestParam BigDecimal ectsMinIntegrated,
                                @RequestParam BigDecimal gpaMin,
                                @RequestParam(required = false) BigDecimal gpaMinException,
+                               @RequestParam(required = false) String gpaExceptionConditions,
                                @RequestParam(defaultValue = "B2") String englishLevelMin,
                                @RequestParam(required = false) Short studyDurationYears,
                                RedirectAttributes redirect) {
         try {
             calls.addProgramme(id, studyProgramId, new CallService.ProgrammeConfig(
                     availableSlots, tuitionAmount, ectsMin, ectsMinIntegrated, gpaMin, gpaMinException,
-                    englishLevelMin, studyDurationYears, null, null, null));
+                    englishLevelMin, studyDurationYears, null, null, null, gpaExceptionConditions));
             redirect.addFlashAttribute("noticeKey", "calls.programmeAdded");
         } catch (RuntimeException e) {
             redirect.addFlashAttribute("errorKey", errorKeys.of(e, "calls.error.programme"));

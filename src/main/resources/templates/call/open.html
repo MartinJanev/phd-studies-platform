@@ -72,6 +72,9 @@
                     <div class="hint" th:if="${p.admissionConditions}" th:text="${p.admissionConditions}">…</div>
                     <div class="hint" th:if="${p.additionalConditions}"
                          th:text="|#{calls.additionalConditions}: ${p.additionalConditions}|">…</div>
+                    <!-- Art. 21: the 7.50 exception, and the conditions the совет sets for it (V48). -->
+                    <div class="hint" th:if="${p.gpaMinException}"
+                         th:text="|#{calls.gpaException} ${p.gpaMinException}: ${p.gpaExceptionConditions} ?: '—'|">…</div>
                     <div class="hint" th:if="${p.otherFees}"
                          th:text="|#{calls.otherFees}: ${p.otherFees}|">…</div>
                 </td>

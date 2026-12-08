@@ -252,6 +252,9 @@ public class DevDataSeeder implements CommandLineRunner {
         csp.setEctsMinIntegrated(new BigDecimal("360"));
         csp.setGpaMin(new BigDecimal("8.00"));
         csp.setGpaMinException(gpaException);
+        // Art. 21 (V48): the exception comes with the совет's own conditions.
+        csp.setGpaExceptionConditions(gpaException == null ? null
+                : "Најмалку еден објавен научен труд од областа на студиската програма.");
         csp.setEnglishLevelMin("B2");
         // studyDurationYears left null: this конкурс states no duration of its own, so the
         // programme's three years stand (Art. 20(5), V15).
