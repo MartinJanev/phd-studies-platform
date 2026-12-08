@@ -3,7 +3,7 @@
 CREATE OR REPLACE FUNCTION expect_reject(p_label text, p_sql text)
 RETURNS text LANGUAGE plpgsql AS $$
 BEGIN
-    BEGIN EXECUTE p_sql; EXCEPTION WHEN others THEN RETURN 'PASS   ' || p_label; END;
+    BEGIN EXECUTE p_sql; EXCEPTION WHEN others THEN IF SQLSTATE LIKE '42%' THEN RETURN 'FAIL   ' || p_label || '   <-- the test SQL itself is broken (' || SQLERRM || ')'; END IF; RETURN 'PASS   ' || p_label; END;
     RETURN 'FAIL   ' || p_label || '   <-- ACCEPTED but must be REJECTED';
 END; $$;
 
@@ -19,9 +19,9 @@ END; $$;
 INSERT INTO study_program (id, code, name, name_en, duration_years, total_ects) VALUES (1,'INF','Информатика','Informatics',3,180);
 INSERT INTO call (id, academic_year, name, name_en, status, published_on, teaching_starts_on,
                   submission_deadline, preliminary_list_date, appeal_deadline, final_list_date, enrollment_deadline, selection_criteria)
-VALUES (1,'2026/2027','Конкурс','Call','PUBLISHED', DATE '2026-03-01', DATE '2026-10-01',
-        TIMESTAMPTZ '2026-04-30 23:59+02', TIMESTAMPTZ '2026-05-15 12:00+02', TIMESTAMPTZ '2026-05-25 23:59+02',
-        TIMESTAMPTZ '2026-06-10 12:00+02', TIMESTAMPTZ '2026-09-15 23:59+02', 'Просек и релевантност на истражувачкиот интерес.');
+VALUES (1,'2098/2099','Конкурс','Call','PUBLISHED', DATE '2098-03-01', DATE '2098-10-01',
+        TIMESTAMPTZ '2098-04-30 23:59+02', TIMESTAMPTZ '2098-05-15 12:00+02', TIMESTAMPTZ '2098-05-25 23:59+02',
+        TIMESTAMPTZ '2098-06-10 12:00+02', TIMESTAMPTZ '2098-09-15 23:59+02', 'Просек и релевантност на истражувачкиот интерес.');
 INSERT INTO call_study_program (id, call_id, study_program_id, available_slots, tuition_amount,
                                 ects_min, ects_min_integrated, gpa_min, english_level_min) VALUES (1,1,1,10,60000,300,360,8.00,'B2');
 INSERT INTO candidate (id, first_name, last_name, email, date_of_birth, citizenship, identity_document_type, identity_document_number)
@@ -29,8 +29,8 @@ SELECT g,'C'||g,'T','c'||g||'@e.mk',DATE '1997-01-01','MK','NATIONAL_ID','9'||g 
 SELECT setval(pg_get_serial_sequence('candidate','id'),3);
 -- app1 PRELIMINARY_REJECTED -> will appeal; app2 INELIGIBLE -> will appeal (D1); app3 DRAFT (cannot appeal)
 INSERT INTO application (id, candidate_id, call_study_program_id, application_code, status, submitted_at) VALUES
-  (1,1,1,'INF-0001','PRELIMINARY_REJECTED', TIMESTAMPTZ '2026-04-20 10:00+02'),
-  (2,2,1,'INF-0002','INELIGIBLE',           TIMESTAMPTZ '2026-04-20 10:00+02'),
+  (1,1,1,'INF-0001','PRELIMINARY_REJECTED', TIMESTAMPTZ '2098-04-20 10:00+02'),
+  (2,2,1,'INF-0002','INELIGIBLE',           TIMESTAMPTZ '2098-04-20 10:00+02'),
   (3,3,1, NULL,     'DRAFT',                 NULL);
 SELECT setval(pg_get_serial_sequence('application','id'),3);
 

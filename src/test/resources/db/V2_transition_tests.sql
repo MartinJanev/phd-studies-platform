@@ -11,7 +11,7 @@
 CREATE OR REPLACE FUNCTION expect_reject(p_label text, p_sql text)
 RETURNS text LANGUAGE plpgsql AS $$
 BEGIN
-    BEGIN EXECUTE p_sql; EXCEPTION WHEN others THEN RETURN 'PASS   ' || p_label; END;
+    BEGIN EXECUTE p_sql; EXCEPTION WHEN others THEN IF SQLSTATE LIKE '42%' THEN RETURN 'FAIL   ' || p_label || '   <-- the test SQL itself is broken (' || SQLERRM || ')'; END IF; RETURN 'PASS   ' || p_label; END;
     RETURN 'FAIL   ' || p_label || '   <-- ACCEPTED but must be REJECTED';
 END; $$;
 

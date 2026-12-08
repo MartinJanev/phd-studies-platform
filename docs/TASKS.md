@@ -1,10 +1,11 @@
 # TASKS — what is built, and what is left
 
 **This is the single source of project state.** What is done, what is not, and what to do
-next all live here. No other file tracks status: `STEP-BY-STEP.md` holds the commands and the build pattern, and this file holds
-what is left to do.
+next all live here. No other file tracks status: `notes/conventions.md` holds the rules and
+the glossary, `STEP-BY-STEP.md` the commands and the build pattern, and this file holds what
+is left to do.
 
-**Last verified against the code: 2026-10-20.** Verified means each ☐ below was checked
+**Last verified against the code: 2026-11-25** (the H.2 audit). Verified means each ☐ below was checked
 by reading `src/`, not copied forward from an older note.
 
 ---
@@ -114,7 +115,7 @@ what still bites:
 
 | ☐ | # | Task | Size | Blocked by | Files |
 |---|---|---|---|---|---|
-| ☐ | **T6.8** | **The Совет's review of cross-programme subject choices.** Rule 4 of the elaborate (p.18) is a review obligation, not a bar to signing; `selection_needing_council_review` (V25) surfaces the cases and nothing acts on them | M | — | `web/council/`, `service/` |
+| ☐ | **T6.8** | **The Совет's review of cross-programme subject choices.** Rule 4 of the elaborate (p.18) is a review obligation, not a bar to signing; `selection_needing_council_review` (V25) surfaces the cases and nothing acts on them | M | — | `web/admission/council/`, `service/` |
 
 ### Cross-cutting
 
@@ -122,23 +123,27 @@ what still bites:
 
 | ☐ | # | Task | Size | Blocked by | Files |
 |---|---|---|---|---|---|
-| ☐ | **TX.1** | **Take the remaining flash messages through i18n.** 8 hardcoded Macedonian `notice` strings survive in 3 controllers — `CandidateApplicationController` (4), `AdminController` (3), `MentorController` (1); `grep -n 'addFlashAttribute("notice", "' -r src/main/java` finds them. `RegistrationController` already does this correctly with `errorKey` — **copy its pattern** | M | — | `web/**`, `messages*.properties` ⚠️ shared |
-| ☐ | **TX.2** | **Friendly "disallowed document format" message.** The FK rejects it, but the user sees a raw database error | S | — | `web/candidate/` |
-| ☐ | **TX.3** | **Stop surfacing raw `e.getMessage()` to users** — several controllers pass exception text straight to the view. Related to TX.1 and TX.2 | M | TX.1 | `web/**` |
-| ☐ | **TX.4** | **Status history timeline** on the candidate's application detail. `application_status_change` already holds every step with actor and timestamp; nothing displays it | S | — | `web/candidate/`, `templates/candidate/` |
+| ✅ | **TX.1** | **Take the remaining flash messages through i18n.** 8 hardcoded Macedonian `notice` strings survive in 3 controllers — `CandidateApplicationController` (4), `AdminController` (3), `MentorController` (1); `grep -n 'addFlashAttribute("notice", "' -r src/main/java` finds them. `RegistrationController` already does this correctly with `errorKey` — **copy its pattern** | M | — | `web/**`, `messages*.properties` ⚠️ shared |
+| ✅ | **TX.2** | **Friendly "disallowed document format" message.** The FK rejects it, but the user sees a raw database error | S | — | `web/admission/candidate/` |
+| ✅ | **TX.3** | **Stop surfacing raw `e.getMessage()` to users** — several controllers pass exception text straight to the view. Related to TX.1 and TX.2 | M | TX.1 | `web/**` |
+| ☐ | **TX.4** | **Status history timeline** on the candidate's application detail. `application_status_change` already holds every step with actor and timestamp; nothing displays it | S | — | `web/admission/candidate/`, `templates/candidate/` |
 | ☐ | **TX.5** | **`@WebMvcTest` coverage for the new screens.** The конкурс, review, council, appeal, mentor and enrollment screens have tests; `CandidateApplicationController`, `BoardController`, `AdminController` and `OpenCallController` have none | M | — | `src/test/java/.../web/` |
-| ☐ | **TX.6** | **Let `SYSTEM_ADMIN` edit a конкурс, and let a `DRAFT` конкурс's рокови be edited.** The admin tools edit applications but not конкурси; and a конкурс's five deadlines cannot be changed after creation even while it is still `DRAFT` and nobody has applied | M | — | `web/call/`, `web/admin/`, `templates/call/` |
-| ☐ | **TX.8** | **A студентско досие outlives its enrollment.** `SYSTEM_ADMIN` can move an application out of `ENROLLED` and `doctoral_student` stays — V6 guard 3 checks the status only at INSERT. Leaves a матичен број on an application that is not enrolled. **Read `open-regulatory-questions.md` #5 first: what the досие should do is genuinely unanswered** | M | — | `db/migration/`, `service/impl/` |
-| ☐ | **TX.9** | **Nothing scopes a `COORDINATOR` to a programme.** Any координатор may affix the Art. 32(2) `HEAD` signature to *any* договор in the system, and the same gap applies to the academic-review screens under `/council/**`. **Not a quick fix: no coordinator↔programme link exists** in the model or the schema, so this is modelling work before it is authorization work | **L** | — | `model/`, `db/migration/`, `service/impl/` |
-| ☐ | **TX.10** | **`application.status` can drift apart from the records that describe it.** `eligibility_outcome` and `doctoral_student` are both written beside a status change and then never re-checked, so an out-of-band edit desyncs them: an application can be missing from *both* `/council/queue` and `/council/decided`, or appear in both at once. Same family as **TX.8** — read that and `open-regulatory-questions.md` #5 together | M | — | `db/migration/`, `service/impl/` |
-| ☐ | **TX.11** | **A конкурс's lifecycle cannot be stepped back, at all.** V15 permits four forward steps and carries no `app.admin_override` hatch, so undoing an accidental archive needs `ALTER TABLE ... DISABLE TRIGGER`. Hit for real on 2026-09-03. **Read `open-regulatory-questions.md` #7 first** — whether reversal is allowed, and how far, is unanswered; `call` also has no status history to audit one with | M | — | `db/migration/`, `service/impl/`, `web/call/` |
-| ☐ | **TX.12** | **`prior_education` has no database guard at all.** The DRAFT-only rule for adding, editing and deleting a prior study lives solely in `CandidateApplicationServiceImpl.requireDraft` — the table has only a touch trigger. These rows are what U1 and U2 are computed from (Art. 21), so editing one after submission rewrites the basis of a decision | M | — | `db/migration/`, `service/impl/` |
-| ☐ | **TX.13** | **Lost updates.** Only `Call` has `@Version`; Hibernate writes every column on UPDATE, so two edits of the same `Application` or `DoctoralAnnualReport` (mentor feedback vs. a student's draft save) silently overwrite each other | M | — | `model/` |
-| ☐ | **TX.14** | **Subject-selection race.** `SubjectEnrolmentServiceImpl.addCourse` checks the upper bounds in Java and V25's trigger takes no lock, so two concurrent adds can give one teacher three electives. Capacity (V3) is safe — it locks `FOR UPDATE` | S | — | `db/migration/` |
-| ☐ | **TX.15** | **An appeal-admitted candidate has no rank on the конечна листа.** `FinalListServiceImpl.getRankFromEntries` reads only `PRELIMINARY_ADMITTED`, so rank is NULL for anyone admitted on appeal. Needs a reading of Art. 26(2)/29 first: rank must be inherited, never invented | M | — | `service/impl/` |
-| ☐ | **TX.16** | **`application_code` is `VARCHAR(16)`** while the generated code is `<programme>-YYYY-XXXXXX`: a programme code of 5+ characters makes every submission fail as "transition rejected" | S | — | `db/migration/` |
-| ☐ | **TX.17** | **Deleting an annual report with conferences fails** (latent — nothing deletes reports yet). V26's `guard_conference_report_editable` reads the parent's status during the cascade, finds no row, and raises | S | — | `db/migration/` |
-| ☐ | **TX.7** | **Make the mentor's consent screen readable.** One flat row per candidate with a stage dropdown, and a second table of recorded consents that does not say *whose* they are | M | — | `web/mentor/`, `templates/mentor/` |
+| ☐ | **TX.6** | **Let `SYSTEM_ADMIN` edit a конкурс, and let a `DRAFT` конкурс's рокови be edited.** The admin tools edit applications but not конкурси; and a конкурс's five deadlines cannot be changed after creation even while it is still `DRAFT` and nobody has applied | M | — | `web/common/call/`, `web/common/admin/`, `templates/call/` |
+| ☐ | **TX.8** | **A студентско досие outlives its enrollment.** `SYSTEM_ADMIN` can move an application out of `ENROLLED` and `doctoral_student` stays — V6 guard 3 checks the status only at INSERT. Leaves a матичен број on an application that is not enrolled. **Read `open-regulatory-questions.md` #5 first: what the досие should do is genuinely unanswered** | M | — | `db/migration/`, `service/*/impl/` |
+| ☐ | **TX.9** | **Nothing scopes a `COORDINATOR` to a programme.** Any координатор may affix the Art. 32(2) `HEAD` signature to *any* договор in the system, and the same gap applies to the academic-review screens under `/council/**`. **Not a quick fix: no coordinator↔programme link exists** in the model or the schema, so this is modelling work before it is authorization work | **L** | — | `model/`, `db/migration/`, `service/*/impl/` |
+| ☐ | **TX.10** | **`application.status` can drift apart from the records that describe it.** `eligibility_outcome` and `doctoral_student` are both written beside a status change and then never re-checked, so an out-of-band edit desyncs them: an application can be missing from *both* `/council/queue` and `/council/decided`, or appear in both at once. Same family as **TX.8** — read that and `open-regulatory-questions.md` #5 together | M | — | `db/migration/`, `service/*/impl/` |
+| ☐ | **TX.11** | **A конкурс's lifecycle cannot be stepped back, at all.** V15 permits four forward steps and carries no `app.admin_override` hatch, so undoing an accidental archive needs `ALTER TABLE ... DISABLE TRIGGER`. Hit for real on 2026-09-03. **Read `open-regulatory-questions.md` #7 first** — whether reversal is allowed, and how far, is unanswered; `call` also has no status history to audit one with | M | — | `db/migration/`, `service/*/impl/`, `web/common/call/` |
+| ✅ | **TX.12** | **`prior_education` has no database guard at all.** The DRAFT-only rule for adding, editing and deleting a prior study lives solely in `CandidateApplicationServiceImpl.requireDraft` — the table has only a touch trigger. These rows are what U1 and U2 are computed from (Art. 21), so editing one after submission rewrites the basis of a decision | M | — | `db/migration/`, `service/*/impl/` |
+| ✅ | **TX.13** | **Lost updates.** Only `Call` has `@Version`; Hibernate writes every column on UPDATE, so two edits of the same `Application` or `DoctoralAnnualReport` (mentor feedback vs. a student's draft save) silently overwrite each other | M | — | `model/` |
+| ✅ | **TX.14** | **Subject-selection race.** `SubjectEnrolmentServiceImpl.addCourse` checks the upper bounds in Java and V25's trigger takes no lock, so two concurrent adds can give one teacher three electives. Capacity (V3) is safe — it locks `FOR UPDATE` | S | — | `db/migration/` |
+| ✅ | **TX.15** | **An appeal-admitted candidate has no rank on the конечна листа.** `FinalListServiceImpl.getRankFromEntries` reads only `PRELIMINARY_ADMITTED`, so rank is NULL for anyone admitted on appeal. Needs a reading of Art. 26(2)/29 first: rank must be inherited, never invented | M | — | `service/*/impl/` |
+| ✅ | **TX.16** | **`application_code` is `VARCHAR(16)`** while the generated code is `<programme>-YYYY-XXXXXX`: a programme code of 5+ characters makes every submission fail as "transition rejected" | S | — | `db/migration/` |
+| ✅ | **TX.17** | **Deleting an annual report with conferences fails** (latent — nothing deletes reports yet). V26's `guard_conference_report_editable` reads the parent's status during the cascade, finds no row, and raises | S | — | `db/migration/` |
+| ☐ | **TX.7** | **Make the mentor's consent screen readable.** One flat row per candidate with a stage dropdown, and a second table of recorded consents that does not say *whose* they are | M | — | `web/enrollment/mentor/`, `templates/mentor/` |
+| ☐ | **TX.18** | **Art. 20(4)'s five months is hardcoded.** `call_published_5_months_ck` (V1) writes `INTERVAL '5 months'` into the CHECK, while every other legal number (ECTS, GPA, English level) is configured. Either move it to configuration like the rest, or record in `notes/conventions.md` §4 why a universal Правилник number is the exception | S | — | `db/migration/`, `docs/notes/` |
+| ☐ | **TX.19** | **The конкурс has no English version.** Art. 20(1): *„Конкурсот треба да биде објавен и на англиски јазик“*. `call` has `name_en`, but `admission_conditions`, `selection_criteria`, `other_elements` and the programme texts are one language only, and `/open-calls` shows them as entered | M | — | `db/migration/`, `web/common/call/`, `templates/call/` |
+| ☐ | **TX.20** | **No рок for deciding a приговор.** Art. 30 puts the deadline *„за одлучување по приговори“* in the конкурс; `call` has the filing рок (`appeal_deadline`) but none for the совет's ruling. `final_list_date` bounds it only implicitly. Decide whether a sixth deadline is needed, or whether `final_list_date` is that deadline and say so | S | — | `db/migration/` |
+| ☐ | **TX.21** | **The mentor's yearly report (Art. 45) is not modelled**, and V26's report is authored and approved by different actors than any article names. **Read `open-regulatory-questions.md` #14 first** | M | #14 | `db/migration/`, `service/`, `web/progress/` |
 
 **⚠️ Notes**
 - **TX.1 edits `messages*.properties`, the highest-collision file on the project.** Add keys
@@ -156,7 +161,7 @@ what still bites:
     конкурс, candidates rely on them, and V16/V17 enforce two of them. Gate the edit on
     `status = 'DRAFT'`, in the database as well as the screen.
   - `call_deadline_order_ck` (V1) still applies to any edit — the five must stay in order —
-    and so does Art. 20(4) via `call_publication_lead_ck`. Expect the DB to refuse an
+    and so does Art. 20(4) via `call_published_5_months_ck`. Expect the DB to refuse an
     out-of-order set; surface that as a message rather than a raw error (see **TX.3**).
   - Open question this brushes against: **#3 in `open-regulatory-questions.md`** — what
     "верзионирање на конкурсот" means. Editing a *published* конкурс is exactly the case that
@@ -208,6 +213,27 @@ what still bites:
     gates `ENROLLED` on it). Showing the *due* action per row beats offering both.
   - Worth grouping by state — awaiting my consent / decided — rather than one flat list.
 
+### Hardening — before slice 8
+
+> **Do these before A42.1.** The order matters: the tests that would catch a broken package move
+> (H.3) land before the move (H.4), and the defect fixes (H.5) are written test-first on top of
+> both. Branch as `feature/H<n>-…`. **H.4 needs a freeze** — no other branch open while it is
+> in review, because it touches nearly every import.
+>
+> The defect fixes take migration numbers, so slice 8 starts at whatever is the next free
+> number after H.5 — not at a number written down here.
+
+| ☐ | # | Task | Size | Blocked by | Files |
+|---|---|---|---|---|---|
+| ✅ | **H.0** | **CI.** `.github/workflows/ci.yml` runs `./mvnw -B verify` on every PR and on `main`. Baseline on v2.2.0: 303 tests, all green, 43 s locally. Still to do by the repo owner: make the check *required* in `main`'s branch protection | S | — | `.github/workflows/` |
+| ✅ | **H.1** | **Docs that stand on their own.** A tracked `docs/notes/conventions.md` with the glossary, the seven invariants, the per-cycle `просек` rule and the deliberate ambiguities — today they exist in no tracked file. Linked from `README.md`, `onboarding.md` and `STEP-BY-STEP.md` | M | — | `docs/` |
+| ✅ | **H.2** | **Audit for missed bugs.** Click through the demo flow as all seven accounts; re-check the coverage appendix below against the Правилник and the spec, not against our notes; cite and review V26. Every finding becomes a TX row, and this file's "Last verified" is refreshed | M | — | `docs/TASKS.md` |
+| ✅ | **H.3** | **Fail-fast tests.** (1) Render smoke test: every screen, every demo role, 200 and no `??key??`. (2) The three `messages*.properties` have identical keys. (3) Source guards: no `setStatus(` outside the transition service, no hardcoded `ActorRole` outside the two exceptions, no hardcoded flash text. (4) `SqlScriptTest` runs `src/test/resources/db/V*_tests.sql` in the build (four of the eight had rotted; fixed), and fails when a constraint or trigger is named by no test. (5) `V2_transition_matrix_tests.sql`: all 1274 status × status × role triples against `allowed_transition`. Done: `SmokeCrawlTest`, `ProjectRulesTest`, `SqlScriptTest` | L | — | `src/test/` |
+| ☐ | **H.3b** | **Shrink `untested-constraints.txt`.** 149 constraints and triggers predate the naming rule and no test names them; most are *exercised* by service tests but not named, so a test could pass on the wrong rejection. Work through it a migration at a time — a `V<n>_…_tests.sql` per migration, naming each constraint in its labels, deleting its lines from the list. The meta-test refuses a stale line, so the list cannot drift | M | — | `src/test/resources/db/` |
+| ✅ | **H.4** | **Section the packages.** Layer first, then section: `model/`, `repository/`, `service/`, `web/` each split into `common/`, `admission/`, `enrollment/`, `progress/` (and `activities/` for slice 8). Renames only, no logic. Templates stay where they are. Rewrite `onboarding.md` §2, whose "stay flat" rule this replaces | M | H.3 | `src/main/java/**`, `docs/notes/onboarding.md` |
+| ✅ | **H.5** | **The unblocked defects, each test-first:** TX.16, TX.12, TX.14, TX.17, TX.13, TX.15, then TX.1 → TX.2 → TX.3. One PR per task or small groups. TX.15 reads Art. 26(2)/29 first — if they don't settle it, it is an open question, not a guess | L | H.3 | see each TX row |
+| ✅ | **H.6** | **Close out.** Repeat the H.2 click-through, refresh this file, version 2.3.0 | S | H.5 | `pom.xml`, `docs/` |
+
 ### Slice 8 — Art. 42: докторски семинари и годишни конференции
 
 > **Not started.** Two seminars (semesters III, V; 3 ECTS each) and three annual conferences
@@ -215,7 +241,7 @@ what still bites:
 > `docs/sources/seminars-conferences.md`, which has the docx and the three `.drawio` diagrams as
 > text. Open questions **#9–#13** in `open-regulatory-questions.md` are this slice's, and the new
 > glossary terms (`ActivityDefinition`, `ActivityEvent`, `ActivitySubmission`, `Commission`) are
-> the project glossary terms.
+> in the glossary in [`notes/conventions.md`](notes/conventions.md).
 >
 > **Two rules that shape every task below.** (1) The status machine copies **V2**: edges are rows,
 > and the guard reads the same `app.actor_*` settings as `ApplicationTransitionServiceImpl`. Do not
@@ -226,11 +252,11 @@ what still bites:
 
 | ☐ | # | Task | Size | Blocked by | Files |
 |---|---|---|---|---|---|
-| ☐ | **A42.1** | **Definitions and events.** `activity_definition` holds the Art. 42 rows per programme (kind, semester, ECTS, `min_pages`, `notice_days_min`, prerequisite), seeded rather than hardcoded. `activity_event` has the lifecycle DRAFT → OPEN → CLOSED → SCHEDULED → PUBLISHED → HELD → ARCHIVED, and a trigger refuses PUBLISHED later than `notice_days_min` before `held_on` (Art. 42(4), seven days). Includes the coordinator's `/activities/**` and a public `/conferences` agenda | M | — | `db/migration/` (V28), `web/activities/` |
-| ☐ | **A42.2** | **The student's пријава (O9-ПДС / O11-ГК).** `activity_submission` with a V2-style status lookup, `activity_allowed_transition` keyed on kind (with `windowed`, `requires_reason` and `member_only`), an audit table, and a guard trigger. The guard checks the page minimum (Art. 42(2): над 5 / над 10) and the prerequisite chain (КОНФ-2 needs СЕМ-1, КОНФ-3 needs СЕМ-2). Uploads go through `DocumentStorage`. The coordinator can return a submission or accept it, and gets a printable O12 list (diagram A.1) | M | A42.1 | `db/migration/` (V29), `web/activities/`, `/my/activities` |
-| ☐ | **A42.3** | **Commissions.** `commission` (one per submission) and `commission_member` (FK `app_user`). A trigger requires exactly 3 members. For a conference the composition is strict per Art. 42(4): a `DOCTORAL_BOARD` member, a `COORDINATOR` and the student's mentor. Proposal is by the mentor or the совет, and approval by the совет (open question #9, both readings encoded). `member_only` edges are checked against membership | M | A42.2 | `db/migration/` (V30), `config/DevDataSeeder` |
-| ☐ | **A42.4** | **Seminar review loop** (diagram A.3). Per-member comments, then the student corrects and resubmits. REVIEWED needs all 3 signatures on the latest version, and signatures reset on a new upload. REVIEWED → PASSED is the coordinator's validation, a faculty practice rather than Art. 42 (docx §5.1) | M | A42.3 | `db/migration/` (V31), `/commission/**` |
-| ☐ | **A42.5** | **Holding a conference and the записник** (diagram A.2). Per candidate, in agenda order, the outcome is PASSED or NOT_PASSED, and needs all 3 signatures. Includes a printable записник. The view `doctoral_student_activity_ects` puts the earned ECTS into the досие | M | A42.3 | `db/migration/` (V32), `/commission/**` |
+| ☐ | **A42.1** | **Definitions and events.** `activity_definition` holds the Art. 42 rows per programme (kind, semester, ECTS, `min_pages`, `notice_days_min`, prerequisite), seeded rather than hardcoded. `activity_event` has the lifecycle DRAFT → OPEN → CLOSED → SCHEDULED → PUBLISHED → HELD → ARCHIVED, and a trigger refuses PUBLISHED later than `notice_days_min` before `held_on` (Art. 42(4), seven days). Includes the coordinator's `/activities/**` and a public `/conferences` agenda | M | — | `db/migration/` (next free V), `web/activities/` |
+| ☐ | **A42.2** | **The student's пријава (O9-ПДС / O11-ГК).** `activity_submission` with a V2-style status lookup, `activity_allowed_transition` keyed on kind (with `windowed`, `requires_reason` and `member_only`), an audit table, and a guard trigger. The guard checks the page minimum (Art. 42(2): над 5 / над 10) and the prerequisite chain (КОНФ-2 needs СЕМ-1, КОНФ-3 needs СЕМ-2). Uploads go through `DocumentStorage`. The coordinator can return a submission or accept it, and gets a printable O12 list (diagram A.1) | M | A42.1 | `db/migration/` (next free V), `web/activities/`, `/my/activities` |
+| ☐ | **A42.3** | **Commissions.** `commission` (one per submission) and `commission_member` (FK `app_user`). A trigger requires exactly 3 members. For a conference the composition is strict per Art. 42(4): a `DOCTORAL_BOARD` member, a `COORDINATOR` and the student's mentor. Proposal is by the mentor or the совет, and approval by the совет (open question #9, both readings encoded). `member_only` edges are checked against membership | M | A42.2 | `db/migration/` (next free V), `config/DevDataSeeder` |
+| ☐ | **A42.4** | **Seminar review loop** (diagram A.3). Per-member comments, then the student corrects and resubmits. REVIEWED needs all 3 signatures on the latest version, and signatures reset on a new upload. REVIEWED → PASSED is the coordinator's validation, a faculty practice rather than Art. 42 (docx §5.1) | M | A42.3 | `db/migration/` (next free V), `/commission/**` |
+| ☐ | **A42.5** | **Holding a conference and the записник** (diagram A.2). Per candidate, in agenda order, the outcome is PASSED or NOT_PASSED, and needs all 3 signatures. Includes a printable записник. The view `doctoral_student_activity_ects` puts the earned ECTS into the досие | M | A42.3 | `db/migration/` (next free V), `/commission/**` |
 
 **Out of scope for slice 8:** the индекс signature (#10), e-mail (no mail stack exists yet; the
 A.1 announcement is a banner instead), PDF generation (the pages use print CSS), the student's
@@ -275,6 +301,8 @@ audit, as distinct from "what do I build next" above. Legend: ✅ done · 🟡 p
 | услов/доказ за англиски | ✅ (`english_level_min`) |
 | рокови (сите пет) | ✅ ordered and enforced · not editable even while DRAFT → **TX.6** |
 | **други елементи** | ✅ `call.other_elements` (V15) |
+| објава и на англиски јазик (Art. 20(1)) | 🟡 `name_en` only → **TX.19** |
+| рок за одлучување по приговори (Art. 30) | 🟡 implicit in `final_list_date` → **TX.20** |
 
 **Lifecycle** `draft → published → active → closed → archived`: ✅ all five valid, the four
 forward steps enforced as the only legal ones (V15), and all driveable from the screen ·
@@ -334,14 +362,14 @@ error is raw → **TX.2** · почитувани рокови ✅ DB trigger.
 
 | Thing | Where |
 |---|---|
-| Database V1–V27, every rule enforced, each migration citing its article or elaborate table — except V26, which cites nothing and has no constraint tests yet | `src/main/resources/db/migration/` |
+| Database V1–V32, every rule enforced, each migration citing its article or elaborate table — except V26, which cites nothing (the closest article is Art. 45, and it disagrees: open question #14). V28–V32 are the H.5 fixes | `src/main/resources/db/migration/` |
 | Eligibility rules U1–U5 — pure Java, no Spring, no DB | `eligibility/` |
 | Subject-selection rules — pure Java, no Spring, no DB | `subjects/` |
-| `EligibilityService` — runs the rules, records the result | `service/` |
-| `ApplicationTransitionService` — **the only legal way to change status** | `service/` |
+| `EligibilityService` — runs the rules, records the result | `service/admission/` |
+| `ApplicationTransitionService` — **the only legal way to change status** | `service/common/` |
 | Login + seven roles + `CurrentUser` | `config/SecurityConfig` |
-| Document upload, local disk | `service/DocumentStorage` + `impl/LocalDiskDocumentStorage` |
-| Administration — role switch, force status, edit/delete | `service/AdminService`, `web/admin/` |
+| Document upload, local disk | `service/common/DocumentStorage` + `impl/LocalDiskDocumentStorage` |
+| Administration — role switch, force status, edit/delete | `service/common/AdminService`, `web/common/admin/` |
 | Layout, FINKI theme, MK/EN i18n | `templates/fragments.html`, `static/css/app.css` |
 | Demo data — seven accounts, an open конкурс, Ана at `FINAL_ACCEPTED` | `config/DevDataSeeder` |
-| 32 test classes, 295 tests | `src/test/java/` |
+| 37 test classes and 10 SQL scripts, 341 tests, run by CI on every PR. 147 constraints still await a test that names them (**H.3b**) | `src/test/` |

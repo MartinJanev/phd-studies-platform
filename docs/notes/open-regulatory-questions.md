@@ -85,7 +85,7 @@ mentor tables).
 - Art. 32(2): the договор за студирање is signed by *"раководителот на студиската
   програма"*.
 - The professor's spec lists the actor as *"Координатор на студиска програма"*.
-- The project glossary maps координатор → `Coordinator` and has **no entry** for
+- The glossary in [`conventions.md`](conventions.md) maps координатор → `Coordinator` and has **no entry** for
   раководител.
 - FINKI's site names a **Раководител** per programme (Информатика — проф. д-р Билјана
   Тојтовска Рибарски; Компјутерски науки и инженерство — проф. д-р Слободан Калајџиски).
@@ -315,6 +315,31 @@ student from applying to a third-year seminar.
 
 **What breaks if wrong:** if semesters must be enforced, `doctoral_student` needs a study
 year/semester, and someone must own advancing it. That is a module of its own.
+
+## 14. Who writes the yearly report, and who receives it?
+
+**Status: open. Encoded reading (V26): the student writes it, the mentor reviews it, the
+coordinator approves it.**
+
+The only yearly report in the Правилник is the mentor's. Art. 45 lists among the mentor's
+duties: *„поднесува, најмалку еднаш во годината, писмен извештај до соодветниот совет на
+студиската програма, во кој се вреднува успешноста на студентот во неговата работа“*. So
+the regulation's report is **authored by the mentor** and **addressed to the совет**.
+
+V26 (slice 7) models a different document: a progress report the **student** writes, which
+the mentor reviews first and the **координатор** approves or sends back. Neither the student
+as author nor the coordinator as approver appears in Art. 45. V26's header cites no article,
+and its workflow may come from faculty practice rather than from the Правилник.
+
+**What breaks if wrong:**
+- If Art. 45 is the whole requirement, the mentor's report to the совет is not modelled at
+  all, and V26's coordinator approval has no legal basis.
+- If V26 is a faculty practice on top of Art. 45, both documents should exist and the
+  mentor's report is still missing.
+
+Either way it is the mentor's Art. 45 report that is missing; whether V26 stays is the
+open part. Applied migrations are not edited, so the citation lands in V26's successor, not
+in V26.
 
 ---
 

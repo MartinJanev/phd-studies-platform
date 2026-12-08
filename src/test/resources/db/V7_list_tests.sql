@@ -3,7 +3,7 @@
 CREATE OR REPLACE FUNCTION expect_reject(p_label text, p_sql text)
 RETURNS text LANGUAGE plpgsql AS $$
 BEGIN
-    BEGIN EXECUTE p_sql; EXCEPTION WHEN others THEN RETURN 'PASS   ' || p_label; END;
+    BEGIN EXECUTE p_sql; EXCEPTION WHEN others THEN IF SQLSTATE LIKE '42%' THEN RETURN 'FAIL   ' || p_label || '   <-- the test SQL itself is broken (' || SQLERRM || ')'; END IF; RETURN 'PASS   ' || p_label; END;
     RETURN 'FAIL   ' || p_label || '   <-- ACCEPTED but must be REJECTED';
 END; $$;
 
@@ -67,8 +67,16 @@ UPDATE admission_list SET published=TRUE, published_at=now(), published_by='coor
 -- the view exposes application_code + rank; it has no candidate-name column at all
 SELECT expect_accept('published view is queryable and exposes the шифра/код',
   $$SELECT application_code, rank FROM published_admission_list WHERE list_id=1$$);
-SELECT expect_reject('the published view has no first_name column (anonymisation)',
-  $$SELECT first_name FROM published_admission_list LIMIT 1$$);
+-- Asked of the catalog rather than by selecting the column and expecting an error: an
+-- "undefined column" is SQLSTATE 42703, which expect_reject treats as broken test SQL.
+-- Checks every identifying column, not only first_name (Art. 26(3): шифра only).
+SELECT CASE WHEN NOT EXISTS (
+         SELECT 1 FROM information_schema.columns
+          WHERE table_name = 'published_admission_list'
+            AND column_name IN ('first_name', 'last_name', 'email', 'date_of_birth',
+                                'identity_document_number', 'candidate_id'))
+       THEN 'PASS   the published view exposes no identifying column (anonymisation)'
+       ELSE 'FAIL   the published view exposes an identifying column (anonymisation)' END;
 
 \echo ''
 \echo '=================== final-list immutability (Art 29(3)) ==================='

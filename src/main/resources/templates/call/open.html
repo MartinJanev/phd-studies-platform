@@ -77,7 +77,8 @@
                 <td>
                     <!-- A link, not a form: an anonymous visitor is sent to the login page
                          and lands back here afterwards, which a POST could not survive. -->
-                    <a class="btn small" th:href="@{/my/applications(programme=${p.id})}"
+                    <a class="btn small" sec:authorize="isAnonymous() or hasRole('CANDIDATE')"
+                       th:href="@{/my/applications(programme=${p.id})}"
                        th:text="#{openCalls.apply}">Apply</a>
                 </td>
             </tr>

@@ -1,0 +1,22 @@
+# Runs the full suite on every pull request and on main. SchemaConstraintsTest and the
+# service tests use Testcontainers; GitHub's Ubuntu runners have Docker, so they boot a
+# real PostgreSQL 17 here exactly as they do locally.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+          cache: maven
+      - run: ./mvnw -B verify

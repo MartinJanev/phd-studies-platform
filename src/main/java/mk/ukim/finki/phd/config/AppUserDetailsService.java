@@ -1,7 +1,7 @@
 package mk.ukim.finki.phd.config;
 
-import mk.ukim.finki.phd.model.AppUser;
-import mk.ukim.finki.phd.repository.AppUserRepository;
+import mk.ukim.finki.phd.model.common.AppUser;
+import mk.ukim.finki.phd.repository.common.AppUserRepository;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
 import org.springframework.security.core.userdetails.User;
 import org.springframework.security.core.userdetails.UserDetails;

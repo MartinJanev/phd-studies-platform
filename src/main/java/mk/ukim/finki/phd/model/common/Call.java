@@ -1,0 +1,97 @@
+package mk.ukim.finki.phd.model.common;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+import jakarta.persistence.Version;
+import lombok.Getter;
+import lombok.NoArgsConstructor;
+import lombok.Setter;
+import org.hibernate.Hibernate;
+
+import java.time.Instant;
+import java.time.LocalDate;
+import java.util.Objects;
+
+/**
+ * Конкурс (Art. 20). Maps {@code call} (V1). Deadlines live here, never in code (Art. 30).
+ * Per-programme facts (slots, thresholds) live on {@link CallStudyProgram}.
+ */
+@Entity
+@Table(name = "call")
+@Getter
+@Setter
+@NoArgsConstructor
+public class Call {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false, length = 9)
+    private String academicYear;
+
+    @Column(nullable = false)
+    private String name;
+
+    @Column(nullable = false)
+    private String nameEn;
+
+    @Column(nullable = false, length = 16)
+    private String status;
+
+    /** Art. 20(5) организатор/единица. Free text — see the V15 header for why. */
+    @Column(nullable = false)
+    private String organizerUnit;
+
+    /**
+     * Art. 20(5) критериуми за селекција. Null is legal only while DRAFT; the database
+     * refuses publication without it (V15).
+     */
+    @Column(columnDefinition = "text")
+    private String selectionCriteria;
+
+    /** Art. 20(5) "и други елементи" — optional by the article's own wording. */
+    @Column(columnDefinition = "text")
+    private String otherElements;
+
+    /** Optimistic-lock counter (the DB column documented as the version). */
+    @Version
+    private Integer version;
+
+    private LocalDate publishedOn;
+
+    @Column(nullable = false)
+    private LocalDate teachingStartsOn;
+
+    @Column(nullable = false)
+    private Instant submissionDeadline;
+
+    @Column(nullable = false)
+    private Instant preliminaryListDate;
+
+    @Column(nullable = false)
+    private Instant appealDeadline;
+
+    @Column(nullable = false)
+    private Instant finalListDate;
+
+    @Column(nullable = false)
+    private Instant enrollmentDeadline;
+
+    @Override
+    public boolean equals(Object o) {
+        if (this == o) return true;
+        if (o == null || Hibernate.getClass(this) != Hibernate.getClass(o)) return false;
+        Call that = (Call) o;
+        return getId() != null && Objects.equals(getId(), that.getId());
+    }
+
+    @Override
+    public int hashCode() {
+        return getClass().hashCode();
+    }
+}

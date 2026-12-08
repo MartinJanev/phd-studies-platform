@@ -658,7 +658,7 @@ anything that turns out to be a regulatory ambiguity goes to
    reports) records *external* conferences a student attended. The Art. 42 **годишна
    конференција** is an internal, mandatory study activity with its own commission,
    записник and ECTS. Different concept — needs its own tables and its own term in the
-   project glossary; do not extend V26.
+   glossary (`docs/notes/conventions.md`); do not extend V26.
 2. **Actors without an `ActorRole`.** Раководител на студиска програма (already open question
    #4: раководител vs координатор), Комисија за семинар, Комисија за конференција, and
    „школа за докторски студии на УКИМ“ (is this the Универзитетски стручен совет, i.e.
@@ -678,7 +678,7 @@ anything that turns out to be a regulatory ambiguity goes to
    year-1 60 ECTS (incl. conference 1) is the Art. 50 prerequisite for submitting a topic.
    The docx explicitly says the two published papers (Art. 43) are **not** a prerequisite
    for conference 3.
-6. **Configurable, never hardcoded** (project rule #4): ECTS 4 / 3 (total 18), minimum
+6. **Configurable, never hardcoded** (`docs/notes/conventions.md` §1, rule 4): ECTS 4 / 3 (total 18), minimum
    pages 5 / 10, the 7-day notice, the ~10-minute presentation, the submission deadline
    in the A.1 e-mail.
 7. **Admin UI — from `docs/sugestion.txt`:** *„За админ панелот, да биде hamburger мени со

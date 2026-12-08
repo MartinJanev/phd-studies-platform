@@ -7,8 +7,8 @@
     <h1 th:text="#{mentor.heading}">Candidates for supervision</h1>
     <p class="lead" th:text="#{mentor.intro}">Candidates who proposed you as mentor.</p>
 
-    <p class="notice" th:if="${notice}" th:text="${notice}"></p>
-    <p class="error"  th:if="${error}"  th:text="${error}"></p>
+    <p class="notice" th:if="${noticeKey}" th:text="#{${noticeKey}}"></p>
+    <p class="error"  th:if="${errorKey}" th:text="#{${errorKey}}"></p>
 
     <p class="notice" th:if="${notAMentor}" th:text="#{mentor.notAMentor}">
         This account is not a mentor.</p>

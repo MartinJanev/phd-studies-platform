@@ -7,8 +7,9 @@
     <h1 th:text="#{admin.heading}">Administration</h1>
     <p class="lead" th:text="#{admin.intro}">Demo and administration tools.</p>
 
-    <p class="notice" th:if="${notice}" th:text="${notice}"></p>
-    <p class="error"  th:if="${error}"  th:text="${error}"></p>
+    <p class="notice" th:if="${noticeKey}"
+       th:text="#{${noticeKey}(${noticeStatus == null ? '' : #messages.msg('status.' + noticeStatus)})}"></p>
+    <p class="error"  th:if="${errorKey}" th:text="#{${errorKey}}"></p>
 
     <p th:if="${applications.isEmpty()}" th:text="#{admin.empty}">No applications.</p>
 

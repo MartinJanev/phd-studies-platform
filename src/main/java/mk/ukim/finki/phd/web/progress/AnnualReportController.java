@@ -1,8 +1,8 @@
 package mk.ukim.finki.phd.web.progress;
 
-import mk.ukim.finki.phd.model.DoctoralAnnualReport;
-import mk.ukim.finki.phd.service.AnnualReportService;
-import mk.ukim.finki.phd.service.CurrentUser;
+import mk.ukim.finki.phd.model.progress.DoctoralAnnualReport;
+import mk.ukim.finki.phd.service.progress.AnnualReportService;
+import mk.ukim.finki.phd.service.common.CurrentUser;
 import mk.ukim.finki.phd.model.enumerations.ActorRole;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -119,7 +119,12 @@ public class AnnualReportController {
 
     @GetMapping("/mentor/progress")
     public String mentorReports(Model model) {
-        model.addAttribute("reports", annualReports.reportsForMentor(currentUser.requireUsername()));
+        // Same as MentorController.candidates: an account that may act as any role holds the
+        // MENTOR authority without a mentor record, so say so instead of letting the service throw.
+        boolean notAMentor = !currentUser.isMentor();
+        model.addAttribute("notAMentor", notAMentor);
+        model.addAttribute("reports", notAMentor ? List.of()
+                : annualReports.reportsForMentor(currentUser.requireUsername()));
         return "annual/mentor";
     }
 

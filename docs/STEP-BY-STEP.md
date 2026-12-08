@@ -9,6 +9,7 @@ It is deliberately *not* a description of the project. For those, read:
 |---|---|
 | What the project is | [`docs/notes/onboarding.md`](notes/onboarding.md) |
 | **What is built, and what is left** | [`TASKS.md`](TASKS.md) |
+| The rules every change follows, and the glossary | [`notes/conventions.md`](notes/conventions.md) |
 
 By the end of §6 you will have the app running with demo data and will have clicked
 through a complete candidate application. That takes about 30 minutes, most of it
@@ -154,7 +155,8 @@ saves you an afternoon later.
 1. Log in as `ana`.
 2. **Мои пријави** → create a draft application. Pick a study programme.
 3. Add a **prior education** row — one per completed cycle. Note that the просек (GPA) is
-   per cycle, not one combined number. That is Art. 21 and it matters.
+   per cycle, not one combined number. That is Art. 21 and it matters; see
+   [`notes/conventions.md`](notes/conventions.md) §3.
 4. **Propose a mentor.** Only mentors accredited for that конкурс appear.
 5. **Upload a document.** The checklist shows what this конкурс requires and what is still
    missing.
@@ -165,8 +167,8 @@ saves you an afternoon later.
 Then read the code you just used, in this order — about 20 minutes:
 
 ```
-src/main/java/mk/ukim/finki/phd/web/candidate/CandidateApplicationController.java
-src/main/java/mk/ukim/finki/phd/service/impl/CandidateApplicationServiceImpl.java
+src/main/java/mk/ukim/finki/phd/web/admission/candidate/CandidateApplicationController.java
+src/main/java/mk/ukim/finki/phd/service/admission/impl/CandidateApplicationServiceImpl.java
 src/main/resources/templates/candidate/application-detail.html
 ```
 
@@ -209,11 +211,11 @@ you start the next.
 
 | # | What | Where | Copy from |
 |---|---|---|---|
-| 1 | Entity | `model/Thing.java` | `model/ApplicationDocument.java` |
-| 2 | Repository | `repository/ThingRepository.java` | `repository/ApplicationDocumentRepository.java` |
-| 3 | Service interface | `service/ThingService.java` | `service/CandidateApplicationService.java` |
-| 4 | Implementation | `service/impl/ThingServiceImpl.java` | `service/impl/CandidateApplicationServiceImpl.java` |
-| 5 | Controller | `web/<area>/ThingController.java` | `web/candidate/CandidateApplicationController.java` |
+| 1 | Entity | `model/<section>/Thing.java` | `model/admission/ApplicationDocument.java` |
+| 2 | Repository | `repository/<section>/ThingRepository.java` | `repository/admission/ApplicationDocumentRepository.java` |
+| 3 | Service interface | `service/<section>/ThingService.java` | `service/admission/CandidateApplicationService.java` |
+| 4 | Implementation | `service/<section>/impl/ThingServiceImpl.java` | `service/admission/impl/CandidateApplicationServiceImpl.java` |
+| 5 | Controller | `web/<section>/<area>/ThingController.java` | `web/admission/candidate/CandidateApplicationController.java` |
 | 6 | Template | `templates/<area>/screen.html` | `templates/candidate/application-detail.html` |
 
 **Copy the shape from the file in the last column — don't retype it from memory.** The
@@ -247,7 +249,7 @@ public interface ApplicationDocumentRepository extends JpaRepository<Application
 }
 ```
 
-**3–4. Service** — interface in `service/`, implementation in `service/impl/`.
+**3–4. Service** — interface in `service/<section>/`, implementation in `service/<section>/impl/`.
 
 ```java
 @Service
@@ -346,6 +348,24 @@ src/main/resources/db/migration/V<n>__what_it_does.sql
 Every migration cites the article of the Правилник it enforces, in a comment at the top.
 Copy that habit from any existing file.
 
+**Every constraint and trigger you add needs a test that names it, or the build fails.**
+`SqlScriptTest` compares the schema with the test sources: a CHECK, UNIQUE, FOREIGN KEY or
+trigger that no test mentions by name is refused. The quickest way to write one:
+
+```
+src/test/resources/db/V<n>_<what>_tests.sql     ← picked up and run automatically
+```
+
+Copy the `expect_reject` / `expect_accept` helpers from any existing `V*_tests.sql`. Each check
+prints a `PASS` or `FAIL` row, and the build fails on any `FAIL`. **Name the constraint in the
+check's label** (`'bad shape rejected (call_deadline_order_ck)'`) — a rejection proves only that
+the database said no; naming the constraint is how a reader knows the *right* rule said it.
+Seed far-future dates (2098): a deadline compared with `now()` turns a passing test into a
+failing one the day it expires.
+
+`src/test/resources/db/untested-constraints.txt` lists the constraints that predate this rule.
+It may only shrink — if your test names one of them, delete its line in the same PR.
+
 ### Getting the state you need
 
 Need an application at a status deep in the flow? Don't click through it. Log in as `admin`, use
@@ -361,8 +381,8 @@ docker exec -it phd-db psql -U phd -d phd
 Two kinds, and you need both:
 
 ```sh
-# the screen — fast, no database. Copy: src/test/java/.../web/StudyProgramControllerTest.java
-# the rules  — real Postgres.    Copy: src/test/java/.../service/CandidateApplicationServiceTest.java
+# the screen — fast, no database. Copy: src/test/java/.../web/common/StudyProgramControllerTest.java
+# the rules  — real Postgres.    Copy: src/test/java/.../service/admission/CandidateApplicationServiceTest.java
 ./mvnw test
 ```
 
