@@ -59,6 +59,15 @@ DELETE FROM app_user WHERE email IN
 DELETE FROM candidate WHERE email IN
     ('bojan@example.mk', 'vera@example.mk', 'goran@example.mk', 'marija@example.mk', 'nikola@example.mk');
 
+-- Step 05 closes the конкурс before forming the листи (Art. 26(1), V40), and V15 lets a
+-- конкурс's lifecycle move only forwards, on purpose. A reset is the one place that needs it
+-- backwards, so it lifts that one trigger for this one statement, inside this transaction,
+-- and only for the демо конкурс, which DevDataSeeder created PUBLISHED. Before the inserts
+-- below: a closed конкурс accepts no submission (V27).
+ALTER TABLE call DISABLE TRIGGER call_lifecycle_tg;
+UPDATE call SET status = 'PUBLISHED' WHERE status IN ('ACTIVE', 'CLOSED');
+ALTER TABLE call ENABLE TRIGGER call_lifecycle_tg;
+
 -- Two places, three eligible candidates: the capacity line becomes visible.
 UPDATE call_study_program SET available_slots = 2 WHERE id = 1;   -- ИНФ 2026/2027
 

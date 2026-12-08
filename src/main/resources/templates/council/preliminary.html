@@ -17,6 +17,9 @@
 
     <!-- ── Not yet formed ───────────────────────────────────────────────────────────── -->
     <div th:unless="${view.formed()}">
+        <!-- Art. 26(1), V40: formed only after the конкурс is closed; the service refuses it too. -->
+        <p class="error" th:unless="${csp.call.status == 'CLOSED' or csp.call.status == 'ARCHIVED'}"
+           th:text="#{council.lists.error.callOpen}">The конкурс is still open.</p>
         <div th:unless="${view.blocking().isEmpty()}" class="error">
             <p th:text="#{council.lists.error.notReady}">Candidatures are still under review.</p>
             <ul>

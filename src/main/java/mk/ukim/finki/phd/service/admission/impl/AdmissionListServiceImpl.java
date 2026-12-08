@@ -40,6 +40,9 @@ public class AdmissionListServiceImpl implements AdmissionListService {
             ApplicationStatus.UNDER_ADMINISTRATIVE_REVIEW,
             ApplicationStatus.UNDER_ACADEMIC_REVIEW);
 
+    /** Art. 26(1) „по завршувањето на Конкурсот“: a конкурс in these takes no submission. V40. */
+    private static final List<String> CALL_OVER = List.of("CLOSED", "ARCHIVED");
+
     private final AdmissionListRepository lists;
     private final AdmissionListEntryRepository entries;
     private final ApplicationRepository applications;
@@ -107,6 +110,9 @@ public class AdmissionListServiceImpl implements AdmissionListService {
                                       ActorRole role, String actorUser) {
         CallStudyProgram csp = callStudyPrograms.findById(cspId)
                 .orElseThrow(() -> new IllegalArgumentException("no programme " + cspId));
+        if (!CALL_OVER.contains(csp.getCall().getStatus())) {
+            throw new IllegalStateException("council.lists.error.callOpen");
+        }
         if (lists.findByCallStudyProgramIdAndListType(cspId, ADMITTED).isPresent()
                 || lists.findByCallStudyProgramIdAndListType(cspId, REJECTED).isPresent()) {
             throw new IllegalStateException("the прелиминарни листи are already formed");

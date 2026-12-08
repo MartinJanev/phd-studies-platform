@@ -38,6 +38,9 @@ INSERT INTO application (id, candidate_id, call_study_program_id, application_co
   (2,2,1,'INF-0002','RANKED', TIMESTAMPTZ '2026-04-20 10:00+02'),
   (3,3,2,'KNI-0001','RANKED', TIMESTAMPTZ '2026-04-20 10:00+02');
 SELECT setval(pg_get_serial_sequence('application','id'),3);
+-- Art. 26(1), V40: the листи come after the конкурс has closed.
+UPDATE call SET status = 'ACTIVE' WHERE id = 1;
+UPDATE call SET status = 'CLOSED' WHERE id = 1;
 
 \echo ''
 \echo '=================== list structure ==================='

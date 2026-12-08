@@ -52,7 +52,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /** The council's screens, rendered for real — a broken expression fails these at render time. */
 @WebMvcTest(CouncilController.class)
-@Import(SecurityConfig.class)
+@Import({SecurityConfig.class, mk.ukim.finki.phd.web.common.ErrorKeys.class})
 class CouncilControllerTest {
 
     @Autowired MockMvc mvc;

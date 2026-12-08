@@ -349,6 +349,22 @@ Either way it is the mentor's Art. 45 report that is missing; whether V26 stays 
 open part. Applied migrations are not edited, so the citation lands in V26's successor, not
 in V26.
 
+## 16. May a конкурс be closed before its рок за пријавување?
+
+**Status: open. Encoded reading (V40): yes. Nothing ties closing (V15's ACTIVE → CLOSED)
+to `submission_deadline`.**
+
+Art. 26(1) forms the прелиминарна листа *„по завршувањето на Конкурсот“*. V40 reads
+„завршување“ as the конкурс's CLOSED status: once closed, no submission is accepted (V27),
+so a list formed then cannot miss a candidate. Art. 30 puts the рок за пријавување on the
+конкурс, and candidates plan by it.
+
+**What breaks if wrong:** a конкурс closed early would cut off candidates who are still
+inside the published рок. The fix is one more check in V15's lifecycle trigger: refuse
+ACTIVE → CLOSED while `now() <= submission_deadline`. It was not added because the live
+demo applies and forms lists on the same конкурс within minutes. That check belongs in V15's
+successor, together with a way for the demo to move time.
+
 ---
 
 ## Findings that are settled

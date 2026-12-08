@@ -120,6 +120,11 @@
 --------------------------------------------------------------------------------
 
  [ ] Прелиминарни листи -> Информатика
+     ** The screen first says the конкурс is still open: Art. 26(1) forms the lists
+        „по завршувањето на Конкурсот“. Show that, then: **
+ [ ] [ koordinator ] Конкурси -> 2026/2027 -> advance it ACTIVE, then CLOSED
+     (from now on nobody can apply — that is why the lists may be formed)
+ [ ] Back as sovet: Прелиминарни листи -> Информатика
      ** If you have NOT yet decided Вера, the screen REFUSES to form the lists and
         names who is still under review. Show that first if you can. **
  [ ] 3 eligible candidates, 2 PLACES. Set the order. Form the lists.

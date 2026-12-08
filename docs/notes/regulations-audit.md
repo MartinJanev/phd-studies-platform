@@ -73,6 +73,8 @@ Each finding gives the article, what the code does, where, and the fix. The task
   - Put the numbers in configuration or the catalogue, not literals.
 
 ### RC.6 A прелиминарна листа can be formed before the конкурс has closed
+> **Fixed 2026-12-08.** `V40__preliminary_list_after_call_closed.sql` replaces V21's function: a preliminary list needs the конкурс CLOSED (or ARCHIVED), and a closed конкурс accepts no submission (V27). The line is the status rather than `submission_deadline`; closing before the рок is open question #16. The demo now closes the конкурс before step 05.
+
 - **Правилник:** Art. 26(1): the прелиминарна листа is published *„по завршувањето на Конкурсот“*.
 - **Code:** `AdmissionListServiceImpl.buildPreliminaryLists` (`:106`) and V21 check only that nobody is still under review. Neither checks `call.submission_deadline`. The submission window (V1) stays open, so an application submitted after the list is formed, but before the deadline, appears on **no** list. That is the same "vanishing candidate" defect V19/V21 were written to prevent.
 - **Fix:** in a new migration and in the service, refuse to create a `PRELIMINARY_*` list while `now() <= call.submission_deadline` (or while the call is not yet `CLOSED`).

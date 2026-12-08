@@ -8,6 +8,7 @@ import mk.ukim.finki.phd.service.admission.AcademicReviewService;
 import mk.ukim.finki.phd.service.admission.AdmissionListService;
 import mk.ukim.finki.phd.service.common.CallService;
 import mk.ukim.finki.phd.service.common.CurrentUser;
+import mk.ukim.finki.phd.web.common.ErrorKeys;
 import mk.ukim.finki.phd.model.exceptions.TransitionNotAllowedException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Controller;
@@ -39,15 +40,18 @@ public class CouncilController {
     private final AdmissionListService admissionLists;
     private final CallService calls;
     private final CurrentUser currentUser;
+    private final ErrorKeys errorKeys;
 
     public CouncilController(AcademicReviewService academicReview,
                              AdmissionListService admissionLists,
                              CallService calls,
-                             CurrentUser currentUser) {
+                             CurrentUser currentUser,
+                             ErrorKeys errorKeys) {
         this.academicReview = academicReview;
         this.admissionLists = admissionLists;
         this.calls = calls;
         this.currentUser = currentUser;
+        this.errorKeys = errorKeys;
     }
 
     @GetMapping
@@ -106,11 +110,12 @@ public class CouncilController {
         } catch (IllegalArgumentException e) {
             redirect.addFlashAttribute("errorKey", "council.lists.error.ranking");
         } catch (IllegalStateException e) {
-            redirect.addFlashAttribute("errorKey", "council.lists.error.alreadyFormed");
+            // the конкурс is still open (V40), or the листи are already formed
+            redirect.addFlashAttribute("errorKey", errorKeys.of(e, "council.lists.error.alreadyFormed"));
         } catch (TransitionNotAllowedException e) {
             redirect.addFlashAttribute("errorKey", "council.error.transition");
         } catch (DataIntegrityViolationException e) {
-            // V21 (still under review) or V3 (mentor capacity / places) refused it; the whole
+            // V40 (конкурс still open), V21 (still under review) or V3 (mentor capacity / places) refused it; the whole
             // build rolled back rather than forming one list and not the other.
             redirect.addFlashAttribute("errorKey", "council.lists.error.refused");
         }
