@@ -177,6 +177,7 @@ citation and no constraint tests yet.
 | **V42** | the `DEAN` actor; a DEAN signature on the договор must come from a DEAN account (RC.2, Art. 32(2)) |
 | **V43** | a mentor's consent is frozen once it has had legal effect: INITIAL from admission, FINAL from enrollment (RC.10, Art. 31) |
 | **V44** | after enrollment a subject's signature cannot be withdrawn: changes need a молба and the совет (RC.13, Art. 37(3)-(4)) |
+| **V45** | the матичен број is assigned on enrollment, never typed by the student (RC.11, Art. 89(1)) |
 
 **There is no V13.** The number was skipped while numbering and never existed in any branch.
 Nothing is missing; don't go looking for it. **V33–V38 are claimed on `cross-cutting-tasks`**

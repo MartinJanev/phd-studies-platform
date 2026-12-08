@@ -155,15 +155,18 @@ class EnrollmentServiceTest {
     @Test
     void enrollment_requires_all_three_signatures_then_creates_an_audited_dossier() {
         service.generateContract(1L, "ana", null);
-        assertThatThrownBy(() -> service.enroll(1L, "ana", "M-2030-001"))
+        assertThatThrownBy(() -> service.enroll(1L, "ana"))
                 .isInstanceOf(TransitionNotAllowedException.class);
 
         service.sign(1L, ActorRole.CANDIDATE, "ana");
         service.sign(1L, ActorRole.COORDINATOR, "coordinator");
         service.sign(1L, ActorRole.DEAN, "dekan");
-        var student = service.enroll(1L, "ana", "M-2030-001");
+        var student = service.enroll(1L, "ana");
 
-        assertThat(student.getMatriculationNumber()).isEqualTo("M-2030-001");
+        // Art. 89(1): the служба keeps the матична книга, so the number is assigned, never
+        // typed by the candidate (RC.11, doctoral_student_matriculation_tg): programme, year
+        // of enrollment, sequence.
+        assertThat(student.getMatriculationNumber()).matches("INF-\\d{4}-\\d{4}");
         assertThat(jdbc.queryForObject("SELECT status FROM application WHERE id = 1", String.class))
                 .isEqualTo("ENROLLED");
         assertThat(jdbc.queryForObject("SELECT count(*) FROM application_status_change WHERE application_id=1 AND to_status='ENROLLED'", Integer.class))
@@ -198,7 +201,7 @@ class EnrollmentServiceTest {
         // Art. 30: the рок за запишување is утврден со Конкурсот. Application 3 is
         // FINAL_ACCEPTED with all three Art. 32(2) signatures, so the deadline is the only
         // thing refusing.
-        assertThatThrownBy(() -> service.enroll(3L, "vera", "M-2020-001"))
+        assertThatThrownBy(() -> service.enroll(3L, "vera"))
                 .isInstanceOf(EnrollmentWindowClosedException.class);
 
         assertThat(jdbc.queryForObject("SELECT status FROM application WHERE id = 3", String.class))
@@ -259,7 +262,7 @@ class EnrollmentServiceTest {
         service.sign(1L, ActorRole.CANDIDATE, "ana");
         service.sign(1L, ActorRole.COORDINATOR, "coordinator");
         service.sign(1L, ActorRole.DEAN, "dekan");
-        service.enroll(1L, "ana", "M-2030-777");
+        service.enroll(1L, "ana");
 
         assertThatThrownBy(() -> service.withdrawSignature(1L, ActorRole.COORDINATOR, "coordinator"))
                 .isInstanceOf(EnrollmentAlreadyConfirmedException.class);
@@ -275,7 +278,7 @@ class EnrollmentServiceTest {
         service.sign(1L, ActorRole.CANDIDATE, "ana");
         service.sign(1L, ActorRole.COORDINATOR, "coordinator");
         service.sign(1L, ActorRole.DEAN, "dekan");
-        service.enroll(1L, "ana", "M-2030-999");
+        service.enroll(1L, "ana");
 
         transitions.transition(1L, ApplicationStatus.FINAL_ACCEPTED, ActorRole.SYSTEM_ADMIN, "admin");
         assertThat(jdbc.queryForObject("SELECT status FROM application WHERE id = 1", String.class))
@@ -299,7 +302,7 @@ class EnrollmentServiceTest {
         service.sign(1L, ActorRole.CANDIDATE, "ana");
         service.sign(1L, ActorRole.COORDINATOR, "coordinator");
         service.sign(1L, ActorRole.DEAN, "dekan");
-        service.enroll(1L, "ana", "M-2030-778");
+        service.enroll(1L, "ana");
 
         assertThatThrownBy(() -> jdbc.update("""
                 DELETE FROM study_contract_signature
@@ -328,7 +331,7 @@ class EnrollmentServiceTest {
         service.sign(1L, ActorRole.CANDIDATE, "ana");
         service.sign(1L, ActorRole.COORDINATOR, "coordinator");
         service.sign(1L, ActorRole.DEAN, "dekan");
-        service.enroll(1L, "ana", "M-2030-001");
+        service.enroll(1L, "ana");
 
         jdbc.update("DELETE FROM application WHERE id = 2");
         jdbc.update("""
@@ -340,10 +343,17 @@ class EnrollmentServiceTest {
         service.sign(2L, ActorRole.CANDIDATE, "bojan");
         service.sign(2L, ActorRole.COORDINATOR, "coordinator");
         service.sign(2L, ActorRole.DEAN, "dekan");
-        service.enroll(2L, "bojan", "M-2030-002");
+        service.enroll(2L, "bojan");
 
-        assertThatThrownBy(() -> jdbc.update(
-                "UPDATE doctoral_student SET matriculation_number = 'M-2030-001' WHERE application_id = 2"))
+        assertThat(jdbc.queryForObject(
+                "SELECT count(DISTINCT matriculation_number) FROM doctoral_student", Integer.class))
+                .as("each enrollment is assigned its own number")
+                .isEqualTo(2);
+        assertThatThrownBy(() -> jdbc.update("""
+                UPDATE doctoral_student
+                   SET matriculation_number = (SELECT matriculation_number FROM doctoral_student WHERE application_id = 1)
+                 WHERE application_id = 2
+                """))
                 .isInstanceOf(DataIntegrityViolationException.class);
     }
 }

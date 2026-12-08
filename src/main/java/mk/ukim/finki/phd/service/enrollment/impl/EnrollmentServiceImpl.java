@@ -165,11 +165,8 @@ public class EnrollmentServiceImpl implements EnrollmentService {
 
     @Override
     @Transactional
-    public DoctoralStudent enroll(Long applicationId, String candidateUsername, String matriculationNumber) {
+    public DoctoralStudent enroll(Long applicationId, String candidateUsername) {
         Application application = candidateOwns(applicationId, candidateUsername);
-        if (!StringUtils.hasText(matriculationNumber)) {
-            throw new IllegalArgumentException("matriculation number is required");
-        }
         // Art. 30 — the рок за запишување is on the конкурс, never in code. V17's
         // application_zenroll_window_tg is the authority; this only turns it into a message.
         Instant deadline = application.getCallStudyProgram().getCall().getEnrollmentDeadline();
@@ -184,7 +181,6 @@ public class EnrollmentServiceImpl implements EnrollmentService {
         Application enrolled = applications.findById(applicationId).orElseThrow();
         DoctoralStudent student = new DoctoralStudent();
         student.setApplication(enrolled);
-        student.setMatriculationNumber(matriculationNumber.strip());
         student.setEnrolledAt(Instant.now());
         return students.saveAndFlush(student);
     }

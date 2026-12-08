@@ -80,7 +80,7 @@ class AnnualReportServiceTest {
         enrollment.sign(1L, ActorRole.CANDIDATE, "ana");
         enrollment.sign(1L, ActorRole.COORDINATOR, "coordinator");
         enrollment.sign(1L, ActorRole.DEAN, "dekan");
-        studentId = enrollment.enroll(1L, "ana", "M-2030-001").getId();
+        studentId = enrollment.enroll(1L, "ana").getId();
     }
 
     private AnnualReportForm form(String researchProgress) {

@@ -126,17 +126,14 @@ public class EnrollmentController {
 
     @PostMapping("/{applicationId}/confirm")
     public String confirm(@PathVariable Long applicationId,
-                          @RequestParam String matriculationNumber,
                           RedirectAttributes redirect) {
         try {
-            enrollment.enroll(applicationId, currentUser.requireUsername(), matriculationNumber);
+            enrollment.enroll(applicationId, currentUser.requireUsername());
             redirect.addFlashAttribute("noticeKey", "enrollment.confirmed");
         } catch (EnrollmentWindowClosedException e) {
             redirect.addFlashAttribute("errorKey", "enrollment.error.windowClosed");
         } catch (TransitionNotAllowedException e) {
             redirect.addFlashAttribute("errorKey", enrollmentTransitionErrorKey(e));
-        } catch (IllegalArgumentException e) {
-            redirect.addFlashAttribute("errorKey", "enrollment.error.matriculationRequired");
         } catch (RuntimeException e) {
             redirect.addFlashAttribute("errorKey", "enrollment.error.failed");
         }

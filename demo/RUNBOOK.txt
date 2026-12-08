@@ -164,7 +164,8 @@
  [ ] Try to confirm enrollment with ONE signature -> REFUSED
  [ ] Collect all three:  ana (студент) | koordinator (раководител) | dekan (декан)
      (sluzba sees the договор but has no button: only the dean signs as the dean, V42)
- [ ] Confirm enrollment with a матичен број
+ [ ] Confirm enrollment -> the матичен број is ASSIGNED (ana does not type it:
+     Art. 89 — the служба keeps the матична книга, V45)
 
  SAY: "Article 32 wants three signatures — the student, the programme head and the dean.
        The refusal at one signature is a trigger counting them at the moment of

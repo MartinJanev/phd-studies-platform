@@ -47,8 +47,8 @@
     <div th:if="${candidate and dossier == null}">
         <h2 th:text="#{enrollment.confirmHeading}">Confirm enrollment</h2>
         <form method="post" th:action="@{/enrollment/{id}/confirm(id=${contract.application.id})}">
-            <label for="matriculationNumber" th:text="#{enrollment.matriculationNumber}">Matriculation number</label>
-            <input id="matriculationNumber" name="matriculationNumber" maxlength="32" required>
+            <!-- No number to type: the служба's book assigns it (Art. 89(1), V45). -->
+            <p class="hint" th:text="#{enrollment.matriculationAssigned}">The matriculation number is assigned on enrollment.</p>
             <p class="hint" th:text="#{enrollment.confirmWarning}">Enrollment is final.</p>
             <button type="submit" th:text="#{enrollment.confirm}">Confirm enrollment</button>
         </form>

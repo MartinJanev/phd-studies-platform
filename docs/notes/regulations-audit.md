@@ -129,6 +129,8 @@ Each finding gives the article, what the code does, where, and the fix. The task
   - Decide whether a signed document is required. Art. 31 says *потпишува*.
 
 ### RC.11 The student types their own матичен број
+> **Fixed 2026-12-08.** `V45__matriculation_number_assigned.sql` (`doctoral_student_matriculation_tg`) assigns `<programme code>-<year>-<NNNN>` from one sequence. `EnrollmentService.enroll` no longer takes a number, and the screen asks for none. The format is a placeholder until FINKI's own is known; changing it is one function.
+
 - **Правилник:** Art. 89(1): the матична книга and the досиеја are kept by the unit's служба. Art. 9(2) says the same for personal files.
 - **Code:** `EnrollmentServiceImpl.enroll(applicationId, candidateUsername, matriculationNumber)` (`:168`), called from the candidate's screen (`EnrollmentController:132`). The candidate chooses the number.
 - **Fix:** the служба (`ADMIN_OFFICE`) assigns the матичен број, either generated or entered by the служба. The student only confirms enrollment.
