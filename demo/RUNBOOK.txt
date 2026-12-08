@@ -51,6 +51,8 @@
 
  [ ] Конкурси -> open 2026/2027
  [ ] Point at: organiser, selection criteria, 5 deadlines, places per programme
+ [ ] Open the public page (Отворени конкурси) and switch to EN: the конкурс in English
+     (Art. 20(1); a конкурс cannot be published without it, V50)
  [ ] Go back, start a NEW конкурс
  [ ] Click "Рок за пријавување", pick a date
  [ ] Now click "Рок за приговор" -> everything before that date is GREYED OUT

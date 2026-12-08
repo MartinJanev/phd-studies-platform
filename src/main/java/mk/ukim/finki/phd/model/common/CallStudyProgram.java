@@ -84,6 +84,12 @@ public class CallStudyProgram {
     /** Art. 21: the совет's additional conditions for the 7.50 exception; required with it (V48). */
     private String gpaExceptionConditions;
 
+    // Art. 20(1), V50: the English counterparts of this programme's Art. 20(5) texts.
+    private String admissionConditionsEn;
+    private String additionalConditionsEn;
+    private String otherFeesEn;
+    private String gpaExceptionConditionsEn;
+
     @Column(nullable = false, length = 8)
     private String englishLevelMin;
 

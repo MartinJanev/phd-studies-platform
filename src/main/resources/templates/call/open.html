@@ -11,10 +11,10 @@
     </p>
 
     <div th:each="programmes : ${groups}">
-        <h2 th:text="${programmes[0].call.name}">Конкурс</h2>
+        <h2 th:insert="~{fragments :: localized(${programmes[0].call.name}, ${programmes[0].call.nameEn})}">Конкурс</h2>
         <p class="lead">
             <span th:text="${programmes[0].call.academicYear}">2026/2027</span> ·
-            <span th:text="${programmes[0].call.organizerUnit}">ФИНКИ</span>
+            <span th:insert="~{fragments :: localized(${programmes[0].call.organizerUnit}, ${programmes[0].call.organizerUnitEn})}">ФИНКИ</span>
         </p>
 
         <table>
@@ -45,11 +45,11 @@
             </tr>
             <tr th:if="${programmes[0].call.selectionCriteria}">
                 <th th:text="#{calls.selectionCriteria}">Selection criteria</th>
-                <td th:text="${programmes[0].call.selectionCriteria}">…</td>
+                <td th:insert="~{fragments :: localized(${programmes[0].call.selectionCriteria}, ${programmes[0].call.selectionCriteriaEn})}">…</td>
             </tr>
             <tr th:if="${programmes[0].call.otherElements}">
                 <th th:text="#{calls.otherElements}">Other elements</th>
-                <td th:text="${programmes[0].call.otherElements}">…</td>
+                <td th:insert="~{fragments :: localized(${programmes[0].call.otherElements}, ${programmes[0].call.otherElementsEn})}">…</td>
             </tr>
             </tbody>
         </table>
@@ -69,14 +69,14 @@
             <tr th:each="p : ${programmes}">
                 <td>
                     <strong th:text="${p.studyProgram.name}">Информатика</strong>
-                    <div class="hint" th:if="${p.admissionConditions}" th:text="${p.admissionConditions}">…</div>
-                    <div class="hint" th:if="${p.additionalConditions}"
-                         th:text="|#{calls.additionalConditions}: ${p.additionalConditions}|">…</div>
+                    <div class="hint" th:if="${p.admissionConditions}" th:insert="~{fragments :: localized(${p.admissionConditions}, ${p.admissionConditionsEn})}">…</div>
+                    <div class="hint" th:if="${p.additionalConditions}"><span th:text="#{calls.additionalConditions}">Additional</span>:
+                        <span th:replace="~{fragments :: localized(${p.additionalConditions}, ${p.additionalConditionsEn})}">…</span></div>
                     <!-- Art. 21: the 7.50 exception, and the conditions the совет sets for it (V48). -->
-                    <div class="hint" th:if="${p.gpaMinException}"
-                         th:text="|#{calls.gpaException} ${p.gpaMinException}: ${p.gpaExceptionConditions} ?: '—'|">…</div>
-                    <div class="hint" th:if="${p.otherFees}"
-                         th:text="|#{calls.otherFees}: ${p.otherFees}|">…</div>
+                    <div class="hint" th:if="${p.gpaMinException}"><span th:text="|#{calls.gpaException} ${p.gpaMinException}|">7.50</span>:
+                        <span th:replace="~{fragments :: localized(${p.gpaExceptionConditions} ?: '—', ${p.gpaExceptionConditionsEn})}">…</span></div>
+                    <div class="hint" th:if="${p.otherFees}"><span th:text="#{calls.otherFees}">Fees</span>:
+                        <span th:replace="~{fragments :: localized(${p.otherFees}, ${p.otherFeesEn})}">…</span></div>
                 </td>
                 <td th:text="${p.availableSlots}">10</td>
                 <td th:text="${p.effectiveDurationYears()}">3</td>

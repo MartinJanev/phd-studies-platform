@@ -58,6 +58,15 @@ public class Call {
     @Column(columnDefinition = "text")
     private String otherElements;
 
+    // Art. 20(1), V50: the конкурс is published in English too.
+    private String organizerUnitEn;
+
+    @Column(columnDefinition = "text")
+    private String selectionCriteriaEn;
+
+    @Column(columnDefinition = "text")
+    private String otherElementsEn;
+
     /** Optimistic-lock counter (the DB column documented as the version). */
     @Version
     private Integer version;

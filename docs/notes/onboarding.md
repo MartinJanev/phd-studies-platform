@@ -182,6 +182,7 @@ citation and no constraint tests yet.
 | **V47** | the mentor list: no additions after the рок за пријавување, no withdrawal under a pending candidate, confirmed by the Стручен совет before publication (RC.12, Art. 8, 46) |
 | **V48** | the 7.50 exception carries the совет's own conditions, and is granted only when the совет finds them met (RC.8, Art. 21) |
 | **V49** | the administrator leaves a final decision only with a written reason in the audit trail (RC.21, Art. 28(3), 29(3)) |
+| **V50** | the конкурс in English: an `_en` twin of every Art. 20(5) text, required for publication (RC.19, Art. 20(1)) |
 
 **There is no V13.** The number was skipped while numbering and never existed in any branch.
 Nothing is missing; don't go looking for it. **V33–V38 are claimed on `cross-cutting-tasks`**

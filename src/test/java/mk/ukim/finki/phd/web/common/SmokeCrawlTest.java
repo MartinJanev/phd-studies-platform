@@ -65,6 +65,20 @@ class SmokeCrawlTest {
 
     @Autowired MockMvc mvc;
 
+    @Test
+    void the_public_konkurs_reads_in_english_too() throws Exception {
+        // Art. 20(1): the конкурс „треба да биде објавен и на англиски јазик“ (RC.19, V50).
+        String en = mvc.perform(get("/open-calls").param("lang", "en"))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+        String mk = mvc.perform(get("/open-calls").param("lang", "mk"))
+                .andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+
+        assertThat(en).contains("Average grade of the previous studies")
+                .contains("Faculty of Computer Science and Engineering")
+                .doesNotContain("Просечен успех од претходно завршеното образование");
+        assertThat(mk).contains("Просечен успех од претходно завршеното образование");
+    }
+
     @ParameterizedTest
     @ValueSource(strings = {"ana", "sluzba", "koordinator", "sovet", "strucen", "mentor", "dekan", "admin"})
     void every_linked_screen_renders(String username) throws Exception {

@@ -86,6 +86,17 @@ public interface CallService {
                              String additionalConditions);
 
     /**
+     * Art. 20(1): the конкурс in English. DRAFT only, like the Macedonian texts; publication
+     * requires an English counterpart for every text stated in Macedonian (V50).
+     */
+    void updateEnglishVersion(Long callId, String organizerUnitEn, String selectionCriteriaEn,
+                              String otherElementsEn);
+
+    /** Art. 20(1): the English counterparts of one programme's texts. DRAFT only (V50). */
+    void updateProgrammeTextEn(Long callStudyProgramId, String otherFeesEn, String admissionConditionsEn,
+                               String additionalConditionsEn, String gpaExceptionConditionsEn);
+
+    /**
      * Move the конкурс one step along {@code DRAFT → PUBLISHED → ACTIVE → CLOSED → ARCHIVED}.
      * The step's legality is a database rule (V15), as is Art. 20(4)'s five months and
      * Art. 20(3)'s "листа на ментори утврдена пред објавување" — this method sets

@@ -177,6 +177,46 @@ public class CallServiceImpl implements CallService {
 
     @Override
     @Transactional
+    public void updateEnglishVersion(Long callId, String organizerUnitEn, String selectionCriteriaEn,
+                                     String otherElementsEn) {
+        Call c = requireDraft(callId);
+        c.setOrganizerUnitEn(blankToNull(organizerUnitEn));
+        c.setSelectionCriteriaEn(blankToNull(selectionCriteriaEn));
+        c.setOtherElementsEn(blankToNull(otherElementsEn));
+        calls.saveAndFlush(c);
+    }
+
+    @Override
+    @Transactional
+    public void updateProgrammeTextEn(Long callStudyProgramId, String otherFeesEn, String admissionConditionsEn,
+                                      String additionalConditionsEn, String gpaExceptionConditionsEn) {
+        CallStudyProgram csp = callStudyProgram(callStudyProgramId);
+        requireDraft(csp.getCall().getId());
+        csp.setOtherFeesEn(blankToNull(otherFeesEn));
+        csp.setAdmissionConditionsEn(blankToNull(admissionConditionsEn));
+        csp.setAdditionalConditionsEn(blankToNull(additionalConditionsEn));
+        csp.setGpaExceptionConditionsEn(blankToNull(gpaExceptionConditionsEn));
+        callStudyPrograms.saveAndFlush(csp);
+    }
+
+    /** Art. 20(1): every text stated in Macedonian has its English. Mirrors V50. */
+    private boolean englishComplete(Call c) {
+        boolean callDone = !lacksEnglish(c.getOrganizerUnit(), c.getOrganizerUnitEn())
+                && !lacksEnglish(c.getSelectionCriteria(), c.getSelectionCriteriaEn())
+                && !lacksEnglish(c.getOtherElements(), c.getOtherElementsEn());
+        return callDone && callStudyPrograms.findByCallId(c.getId()).stream().noneMatch(csp ->
+                lacksEnglish(csp.getAdmissionConditions(), csp.getAdmissionConditionsEn())
+                        || lacksEnglish(csp.getAdditionalConditions(), csp.getAdditionalConditionsEn())
+                        || lacksEnglish(csp.getOtherFees(), csp.getOtherFeesEn())
+                        || lacksEnglish(csp.getGpaExceptionConditions(), csp.getGpaExceptionConditionsEn()));
+    }
+
+    private static boolean lacksEnglish(String mk, String en) {
+        return mk != null && !mk.isBlank() && (en == null || en.isBlank());
+    }
+
+    @Override
+    @Transactional
     public void advance(Long callId, String toStatus) {
         Call c = call(callId);
         String expected = nextStatus(c.getStatus());
@@ -192,6 +232,10 @@ public class CallServiceImpl implements CallService {
             // Art. 8: and the Стручен совет has confirmed each list — also the DB (V47).
             if (callStudyPrograms.countUnconfirmedMentorLists(callId) > 0) {
                 throw new IllegalStateException("calls.error.mentorListUnconfirmed");
+            }
+            // Art. 20(1): and it is published in English too — also the DB (V50).
+            if (!englishComplete(c)) {
+                throw new IllegalStateException("calls.error.englishMissing");
             }
             c.setPublishedOn(LocalDate.now());
         }

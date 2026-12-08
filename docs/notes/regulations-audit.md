@@ -197,6 +197,8 @@ Each finding gives the article, what the code does, where, and the fix. The task
 - **Code:** `mentor` has only `active`. `professor.title` is free text. Nothing checks either rule. Record the title and accreditation as data and check them when accrediting a mentor for a конкурс.
 
 ### RC.19 The конкурс in English
+> **Fixed 2026-12-08.** `V50__call_english_version.sql` adds `_en` columns for the organizer, criteria, other elements and each programme's four texts. `call_zenglish_version_tg` and `CallServiceImpl.advance` refuse publication while a text stated in Macedonian has no English. The public конкурс shows the English under `?lang=en` (`fragments :: localized`), and Macedonian where an older конкурс has none.
+
 - **Art. 20(1):** on the University's and the units' websites the конкурс *„треба да биде објавен и на англиски јазик“*.
 - **Code:** only `call.name_en` exists. Selection criteria, conditions, fees and other elements are Macedonian only, and `/open-calls` has no English version of them.
 

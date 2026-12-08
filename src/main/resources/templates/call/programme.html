@@ -90,6 +90,27 @@
         </p>
         <button class="btn" type="submit" th:text="#{calls.saveDetails}">Save</button>
     </form>
+
+    <!-- Art. 20(1): the same texts in English; publication needs each one stated above (V50). -->
+    <form th:if="${editable}" method="post"
+          th:action="@{/calls/{id}/programmes/{cspId}/text-en(id=${call.id},cspId=${programme.id})}">
+        <h3 th:text="#{calls.english.heading}">English version</h3>
+        <label for="otherFeesEn" th:text="#{calls.otherFees}">Other fees</label>
+        <textarea id="otherFeesEn" name="otherFeesEn" rows="2" lang="en" th:text="${programme.otherFeesEn}"></textarea>
+
+        <label for="admissionConditionsEn" th:text="#{calls.admissionConditions}">Admission conditions</label>
+        <textarea id="admissionConditionsEn" name="admissionConditionsEn" rows="3" lang="en"
+                  th:text="${programme.admissionConditionsEn}"></textarea>
+
+        <label for="additionalConditionsEn" th:text="#{calls.additionalConditions}">Additional conditions</label>
+        <textarea id="additionalConditionsEn" name="additionalConditionsEn" rows="3" lang="en"
+                  th:text="${programme.additionalConditionsEn}"></textarea>
+
+        <label for="gpaExceptionConditionsEn" th:text="#{calls.gpaExceptionConditions}">Exception conditions</label>
+        <textarea id="gpaExceptionConditionsEn" name="gpaExceptionConditionsEn" rows="2" lang="en"
+                  th:text="${programme.gpaExceptionConditionsEn}"></textarea>
+        <button class="btn" type="submit" th:text="#{calls.saveDetails}">Save</button>
+    </form>
     <p class="hint" th:unless="${editable}" th:text="#{calls.notEditable}">
         A published конкурс can no longer be edited.
     </p>

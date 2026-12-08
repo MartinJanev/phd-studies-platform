@@ -64,5 +64,13 @@
   system administrator see it; every other role sees `fallback`, a name or an internal id.
 -->
 <th:block th:fragment="appCode(code, fallback)"><span sec:authorize="hasAnyRole('CANDIDATE','SP_COUNCIL','SYSTEM_ADMIN')" th:text="${code} ?: '—'">INF-0001</span><span sec:authorize="!hasAnyRole('CANDIDATE','SP_COUNCIL','SYSTEM_ADMIN')" th:text="${fallback}">#1</span></th:block>
+
+<!--
+  A конкурс text in the reader's language. Art. 20(1) has the конкурс published in English too
+  (V50): under ?lang=en the English text is shown, and the Macedonian one wherever no English
+  was written (publication requires it, but older конкурси predate V50).
+-->
+<span th:fragment="localized(mk, en)"
+      th:text="${#locale.language == 'en' and en != null and !#strings.isEmpty(#strings.trim(en))} ? ${en} : ${mk}">text</span>
 </body>
 </html>

@@ -95,7 +95,7 @@ class CallConfigurationTest {
         Long id = draftCall();
         calls.updateArt20Fields(id, "ФИНКИ, УКИМ", "Просек 60%, истражувачки интерес 40%.", null);
         mentors.accredit(addProgramme(id, INF, null), MENTOR, 3);
-        confirmMentorLists(id);
+        readyToPublish(id);
         return id;
     }
 
@@ -268,6 +268,7 @@ class CallConfigurationTest {
     void publicationIsRefusedWithoutStudyProgrammes() {
         Long id = draftCall();
         calls.updateArt20Fields(id, "ФИНКИ, УКИМ", "Критериуми.", null);
+        english(id);
 
         // Art. 20(5): a конкурс with no programmes advertises no places.
         assertThatThrownBy(() -> calls.advance(id, "PUBLISHED"))
@@ -281,6 +282,7 @@ class CallConfigurationTest {
         Long id = draftCall();
         calls.updateArt20Fields(id, "ФИНКИ, УКИМ", "Критериуми.", null);
         addProgramme(id, INF, null);
+        english(id);
 
         assertThatThrownBy(() -> calls.advance(id, "PUBLISHED"))
                 .hasMessageContaining("без акредитирани ментори");
@@ -301,7 +303,7 @@ class CallConfigurationTest {
     void publicationIsRefusedWithoutSelectionCriteria() {
         Long id = draftCall();
         mentors.accredit(addProgramme(id, INF, null), MENTOR, 3);
-        confirmMentorLists(id);
+        readyToPublish(id);
         // Everything else is in place; only the criteria are missing.
         assertThatThrownBy(() -> calls.advance(id, "PUBLISHED"))
                 .hasMessageContaining("call_selection_criteria_required_ck");
@@ -360,7 +362,7 @@ class CallConfigurationTest {
         mentors.accredit(
                 jdbc.queryForObject("SELECT id FROM call_study_program WHERE call_id = ?", Long.class, draft),
                 MENTOR, 3);
-        confirmMentorLists(draft);
+        readyToPublish(draft);
         calls.advance(draft, "PUBLISHED");
         assertThat(calls.openProgrammes()).hasSize(1);
 
@@ -378,7 +380,7 @@ class CallConfigurationTest {
         Long id = draftCall();
         calls.updateArt20Fields(id, "ФИНКИ, УКИМ", "Критериуми.", null);
         mentors.accredit(addProgramme(id, INF, null), MENTOR, 3);
-        confirmMentorLists(id);
+        readyToPublish(id);
         calls.advance(id, "PUBLISHED");
         assertThat(calls.openProgrammes()).hasSize(1);
 
@@ -402,7 +404,7 @@ class CallConfigurationTest {
         Long id = draftCall("2031/2032", LocalDate.now().plusMonths(2));
         calls.updateArt20Fields(id, "ФИНКИ, УКИМ", "Критериуми.", null);
         mentors.accredit(addProgramme(id, INF, null), MENTOR, 3);
-        confirmMentorLists(id);
+        readyToPublish(id);
 
         assertThatThrownBy(() -> calls.advance(id, "PUBLISHED"))
                 .hasMessageContaining("call_published_5_months_ck");
@@ -429,7 +431,7 @@ class CallConfigurationTest {
                 "UPDATE call SET status = 'PUBLISHED', published_on = current_date WHERE id = ?", id))
                 .hasStackTraceContaining("чл. 8");
 
-        confirmMentorLists(id);
+        readyToPublish(id);
         calls.advance(id, "PUBLISHED");
         assertThat(status(id)).isEqualTo("PUBLISHED");
     }
@@ -442,5 +444,59 @@ class CallConfigurationTest {
 
         assertThatThrownBy(() -> calls.advance(id, "PUBLISHED"))
                 .hasMessage("calls.error.mentorListUnconfirmed");
+    }
+
+    // ── Art. 20(1): the конкурс is published in English too (RC.19) ──────────────────────
+
+    /** Art. 20(1): an English counterpart for every text the конкурс states in Macedonian. */
+    private void english(Long callId) {
+        calls.updateEnglishVersion(callId, "FINKI, UKIM", "GPA 60%, research interest 40%.",
+                "Applications are submitted electronically.");
+        jdbc.queryForList("SELECT id FROM call_study_program WHERE call_id = ?", Long.class, callId)
+                .forEach(csp -> calls.updateProgrammeTextEn(csp, "Other fees.", "Admission conditions.",
+                        "Additional conditions.", "Conditions for the GPA exception."));
+    }
+
+    /** Everything publication needs that these tests do not test: Art. 8 and Art. 20(1). */
+    private void readyToPublish(Long callId) {
+        confirmMentorLists(callId);
+        english(callId);
+    }
+
+    @Test
+    void publicationNeedsTheEnglishVersion() {
+        Long id = draftCall();
+        calls.updateArt20Fields(id, "ФИНКИ, УКИМ", "Критериуми.", null);
+        mentors.accredit(addProgramme(id, INF, null), MENTOR, 3);
+        confirmMentorLists(id);   // everything but the English version
+
+        assertThatThrownBy(() -> calls.advance(id, "PUBLISHED"))
+                .hasMessage("calls.error.englishMissing");
+        // call_zenglish_version_tg: the database refuses it too
+        assertThatThrownBy(() -> jdbc.update(
+                "UPDATE call SET status = 'PUBLISHED', published_on = current_date WHERE id = ?", id))
+                .hasStackTraceContaining("чл. 20");
+
+        english(id);
+        calls.advance(id, "PUBLISHED");
+        assertThat(status(id)).isEqualTo("PUBLISHED");
+    }
+
+    @Test
+    void aProgrammeTextInMacedonianNeedsItsEnglishToo() {
+        Long id = draftCall();
+        calls.updateArt20Fields(id, "ФИНКИ, УКИМ", "Критериуми.", null);
+        Long csp = addProgramme(id, INF, null);
+        mentors.accredit(csp, MENTOR, 3);
+        confirmMentorLists(id);
+        calls.updateEnglishVersion(id, "FINKI, UKIM", "Criteria.", null);
+        calls.updateProgrammeText(csp, null, "Услови за запишување.", null);   // no English yet
+
+        assertThatThrownBy(() -> calls.advance(id, "PUBLISHED"))
+                .hasMessage("calls.error.englishMissing");
+
+        calls.updateProgrammeTextEn(csp, null, "Admission conditions.", null, null);
+        calls.advance(id, "PUBLISHED");
+        assertThat(status(id)).isEqualTo("PUBLISHED");
     }
 }

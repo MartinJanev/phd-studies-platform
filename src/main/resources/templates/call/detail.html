@@ -64,6 +64,23 @@
         </p>
         <button class="btn" type="submit" th:text="#{calls.saveDetails}">Save</button>
     </form>
+
+    <!-- Art. 20(1): the конкурс is published in English too; publication needs an English text
+         for every one stated above (V50). -->
+    <form th:if="${editable}" method="post" th:action="@{/calls/{id}/english(id=${call.id})}">
+        <h3 th:text="#{calls.english.heading}">English version</h3>
+        <label for="organizerUnitEn" th:text="#{calls.organizerUnit}">Organizer</label>
+        <input type="text" id="organizerUnitEn" name="organizerUnitEn" lang="en" th:value="${call.organizerUnitEn}">
+
+        <label for="selectionCriteriaEn" th:text="#{calls.selectionCriteria}">Selection criteria</label>
+        <textarea id="selectionCriteriaEn" name="selectionCriteriaEn" rows="3" lang="en"
+                  th:text="${call.selectionCriteriaEn}"></textarea>
+
+        <label for="otherElementsEn" th:text="#{calls.otherElements}">Other elements</label>
+        <textarea id="otherElementsEn" name="otherElementsEn" rows="2" lang="en"
+                  th:text="${call.otherElementsEn}"></textarea>
+        <button class="btn" type="submit" th:text="#{calls.saveDetails}">Save</button>
+    </form>
     <p class="hint" th:unless="${editable}" th:text="#{calls.notEditable}">
         A published конкурс can no longer be edited.
     </p>

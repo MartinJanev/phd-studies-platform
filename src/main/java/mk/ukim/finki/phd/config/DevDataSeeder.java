@@ -101,6 +101,11 @@ public class DevDataSeeder implements CommandLineRunner {
                 Просечен успех од претходно завршеното образование (60%), \
                 релевантност на истражувачкиот интерес за студиската програма (25%), \
                 и претходно истражувачко искуство (15%).""");
+        // Art. 20(1), V50: the конкурс is published in English too.
+        call.setOrganizerUnitEn("Faculty of Computer Science and Engineering, Ss. Cyril and Methodius University");
+        call.setSelectionCriteriaEn("""
+                Average grade of the previous studies (60%), relevance of the research interest \
+                to the study programme (25%), and previous research experience (15%).""");
         call.setTeachingStartsOn(dates.teachingStartsOn());
         call.setSubmissionDeadline(dates.submissionDeadline());
         call.setPreliminaryListDate(dates.preliminaryListDate());
@@ -255,6 +260,8 @@ public class DevDataSeeder implements CommandLineRunner {
         // Art. 21 (V48): the exception comes with the совет's own conditions.
         csp.setGpaExceptionConditions(gpaException == null ? null
                 : "Најмалку еден објавен научен труд од областа на студиската програма.");
+        csp.setGpaExceptionConditionsEn(gpaException == null ? null
+                : "At least one published research paper in the field of the study programme.");
         csp.setEnglishLevelMin("B2");
         // studyDurationYears left null: this конкурс states no duration of its own, so the
         // programme's three years stand (Art. 20(5), V15).
@@ -262,6 +269,9 @@ public class DevDataSeeder implements CommandLineRunner {
                 Завршен втор циклус со најмалку 300 ЕКТС од прв и втор циклус збирно, \
                 просечен успех од најмалку 8.00 (посебно по циклус), и познавање \
                 англиски јазик на ниво Б2.""");
+        csp.setAdmissionConditionsEn("""
+                A completed second cycle with at least 300 ECTS across the first and second \
+                cycles, an average grade of at least 8.00 (per cycle), and English at level B2.""");
         return callStudyPrograms.save(csp);
     }
 
