@@ -23,7 +23,12 @@ import java.util.Set;
  * V25; this is what lets the screen explain them before the mentor hits one.
  *
  * <p>Only elective subjects count. The задолжителни of Табела 6.1 are not chosen
- * by anyone, so counting them would distort every rule.
+ * by anyone, so counting them would distort every rule. Rule 2 narrows further: Art. 38(3)
+ * of the Правилник leaves the generic courses out of the per-teacher limit (RC.4).
+ *
+ * <p>On top of the elaborate's rules, the Правилник's {@link Structure} (Art. 34(1)): the
+ * mandatory courses, one generic elective and five advanced ones. Its numbers come from the
+ * study programme (V41), never from here.
  */
 public final class SelectionRules {
 
@@ -50,6 +55,25 @@ public final class SelectionRules {
         public boolean isFromOtherStudyProgram() {
             return "INF".equals(catalogue);
         }
+
+        /** Art. 34(1) „пет предмети … за стекнување напредни знаења“; rule 2 counts only these. */
+        public boolean isAdvanced() {
+            return "KNI".equals(catalogue) || "INF".equals(catalogue);
+        }
+
+        public boolean isGeneric() {
+            return "GENERIC".equals(catalogue);
+        }
+    }
+
+    /**
+     * What Art. 34(1) requires of the academic training, as the study programme configures it.
+     *
+     * @param mandatoryCourseIds Етика and Методологија — every active mandatory course
+     * @param genericElectives   „еден изборен предмет за стекнување генерички знаења“
+     * @param advancedElectives  „пет предмети … за стекнување напредни знаења“
+     */
+    public record Structure(Set<Long> mandatoryCourseIds, int genericElectives, int advancedElectives) {
     }
 
     /**
@@ -65,7 +89,12 @@ public final class SelectionRules {
                              List<Long> teachersOverLimit,
                              int fromOtherProgram,
                              int electiveCount,
-                             boolean needsCouncilReview) {
+                             boolean needsCouncilReview,
+                             int missingMandatory,
+                             int genericCount,
+                             int advancedCount,
+                             int requiredGeneric,
+                             int requiredAdvanced) {
 
         /** Rule 1. A lower bound, so it is only meaningful once the choice is closed. */
         public boolean hasEnoughTeachers() {
@@ -82,12 +111,20 @@ public final class SelectionRules {
             return fromOtherProgram <= MAX_FROM_OTHER_PROGRAM;
         }
 
+        /** Art. 34(1). A lower bound like rule 1, so it is checked when the mentor signs. */
+        public boolean isComplete() {
+            return missingMandatory == 0
+                    && genericCount == requiredGeneric
+                    && advancedCount == requiredAdvanced;
+        }
+
         /**
-         * Whether the mentor may sign. All three hard rules must hold; rule 4 is a
-         * review obligation on the Совет, not a bar to signing.
+         * Whether the mentor may sign. All three hard rules and the Art. 34(1) structure must
+         * hold; rule 4 is a review obligation on the Совет, not a bar to signing.
          */
         public boolean canSign() {
-            return hasEnoughTeachers() && respectsPerTeacherLimit() && respectsOtherProgramLimit();
+            return hasEnoughTeachers() && respectsPerTeacherLimit() && respectsOtherProgramLimit()
+                    && isComplete();
         }
 
         /** How many more different наставници rule 1 still wants. */
@@ -96,7 +133,7 @@ public final class SelectionRules {
         }
     }
 
-    public static Evaluation evaluate(Collection<ChosenCourse> chosen) {
+    public static Evaluation evaluate(Collection<ChosenCourse> chosen, Structure structure) {
         List<ChosenCourse> electives = chosen.stream().filter(ChosenCourse::isElective).toList();
 
         Map<Long, Integer> perTeacher = new LinkedHashMap<>();
@@ -104,7 +141,9 @@ public final class SelectionRules {
         for (ChosenCourse c : electives) {
             for (Long teacher : c.teacherIds()) {
                 distinct.add(teacher);
-                perTeacher.merge(teacher, 1, Integer::sum);
+                if (c.isAdvanced()) {
+                    perTeacher.merge(teacher, 1, Integer::sum);
+                }
             }
         }
 
@@ -115,21 +154,54 @@ public final class SelectionRules {
 
         int fromOther = (int) electives.stream().filter(ChosenCourse::isFromOtherStudyProgram).count();
 
+        Set<Long> chosenIds = new LinkedHashSet<>();
+        chosen.forEach(c -> chosenIds.add(c.courseId()));
+        int missingMandatory = (int) structure.mandatoryCourseIds().stream()
+                .filter(id -> !chosenIds.contains(id)).count();
+
         return new Evaluation(distinct.size(), Map.copyOf(perTeacher), over,
-                fromOther, electives.size(), fromOther > 0);
+                fromOther, electives.size(), fromOther > 0,
+                missingMandatory,
+                (int) electives.stream().filter(ChosenCourse::isGeneric).count(),
+                (int) electives.stream().filter(ChosenCourse::isAdvanced).count(),
+                structure.genericElectives(), structure.advancedElectives());
+    }
+
+    /** Whether the selection already holds more generic or advanced courses than Art. 34(1) has. */
+    private static boolean exceedsStructure(Evaluation e) {
+        return e.genericCount() > e.requiredGeneric() || e.advancedCount() > e.requiredAdvanced();
     }
 
     /**
      * Whether adding one more subject would break an upper-bound rule. Lets the
      * screen grey out a choice instead of letting the database reject it.
      */
-    public static boolean wouldBreakAnUpperBound(Collection<ChosenCourse> current, ChosenCourse candidate) {
+    public static boolean wouldBreakAnUpperBound(Collection<ChosenCourse> current, ChosenCourse candidate,
+                                                 Structure structure) {
         if (!candidate.isElective()) {
             return false;
         }
         var next = new java.util.ArrayList<>(current);
         next.add(candidate);
-        Evaluation e = evaluate(next);
-        return !e.respectsPerTeacherLimit() || !e.respectsOtherProgramLimit();
+        Evaluation e = evaluate(next, structure);
+        return !e.respectsPerTeacherLimit() || !e.respectsOtherProgramLimit() || exceedsStructure(e);
+    }
+
+    /** Which upper bound adding {@code candidate} would break, as an i18n key; null if none. */
+    public static String brokenUpperBound(Collection<ChosenCourse> current, ChosenCourse candidate,
+                                          Structure structure) {
+        if (!wouldBreakAnUpperBound(current, candidate, structure)) {
+            return null;
+        }
+        var next = new java.util.ArrayList<>(current);
+        next.add(candidate);
+        Evaluation e = evaluate(next, structure);
+        if (!e.respectsOtherProgramLimit()) {
+            return "subject.error.too-many-other-program";
+        }
+        if (exceedsStructure(e)) {
+            return "subject.error.structure-exceeded";
+        }
+        return "subject.error.teacher-over-limit";
     }
 }

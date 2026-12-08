@@ -173,6 +173,7 @@ citation and no constraint tests yet.
 | **V32** | `version` columns on `application` and the annual report: JPA refuses a write from a stale copy instead of silently losing the other edit |
 | **V39** | the совет's acts are the совет's again: V12's `COORDINATOR` copies of T5–T9, T13, T14 deleted (RC.1, Art. 11, 23(1), 27(2), 28) |
 | **V40** | a прелиминарна листа only once the конкурс is CLOSED, when nobody can still apply (RC.6, Art. 26(1)) |
+| **V41** | subject selection per the Правилник: generic courses not counted per teacher (Art. 38(3)), the Art. 34(1) structure on signing, at most 30 ECTS a semester (Art. 74(1)); the numbers on `study_program` (RC.4, RC.5) |
 
 **There is no V13.** The number was skipped while numbering and never existed in any branch.
 Nothing is missing; don't go looking for it. **The next free number is one past the highest

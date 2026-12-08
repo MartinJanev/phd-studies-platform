@@ -31,6 +31,8 @@
                 th:text="#{subject.rules.per-teacher}">At most 2 per teacher</li>
             <li th:classappend="${selection.rules.respectsOtherProgramLimit()} ? 'ok' : 'warn'"
                 th:text="#{subject.rules.other-program(${selection.rules.fromOtherProgram()})}">From other programme</li>
+            <li th:classappend="${selection.rules.isComplete()} ? 'ok' : 'warn'"
+                th:text="#{subject.rules.structure(${selection.rules.missingMandatory()}, ${selection.rules.genericCount()}, ${selection.rules.requiredGeneric()}, ${selection.rules.advancedCount()}, ${selection.rules.requiredAdvanced()})}">Art. 34 structure</li>
             <li th:if="${selection.rules.needsCouncilReview()}" class="warn"
                 th:text="#{subject.rules.council-review}">Council must review</li>
         </ul>

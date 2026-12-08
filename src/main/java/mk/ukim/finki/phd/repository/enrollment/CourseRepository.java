@@ -12,6 +12,9 @@ public interface CourseRepository extends JpaRepository<Course, Long> {
     /** The grouped pickers on the mentor's selection screen are one call each. */
     List<Course> findByCatalogueAndActiveTrueOrderByNameAsc(String catalogue);
 
+    /** Art. 34(1): Етика and Методологија, which every selection must contain. */
+    List<Course> findByMandatoryTrueAndActiveTrue();
+
     /**
      * Courses a candidate may take in the given semester. Semesters III–VI carry
      * activities only, so this returns nothing for them.

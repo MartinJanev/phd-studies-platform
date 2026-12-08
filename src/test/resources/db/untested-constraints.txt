@@ -138,9 +138,7 @@ professor_first_name_ck
 professor_last_name_ck
 sce_application_fk
 sce_course_fk
-sce_min_distinct_teachers_on_sign_trg
 sce_require_final_accepted_trg
-sce_selection_upper_bounds_trg
 sce_signed_is_frozen_trg
 sce_signed_not_deletable_trg
 scs_contract_fk

@@ -58,11 +58,15 @@ Each finding gives the article, what the code does, where, and the fix. The task
 - **Fix:** show the шифра only to `CANDIDATE` (their own) and `SP_COUNCIL`, and to `SYSTEM_ADMIN` if the professor accepts that. Other roles identify an application by name and internal id. Add a `@WebMvcTest` per screen asserting the code is absent.
 
 ### RC.4 The per-teacher subject limit counts generic courses, which Art. 38(3) excludes
+> **Fixed 2026-12-08** (`V41__subject_rules_per_regulation.sql`, `SelectionRules`). Rule 2 counts KNI and INF only. Rule 1 keeps counting the generic elective: the elaborate says „изборните предмети“ there, not „стручни“. That reading is open question #17.
+
 - **Правилник:** Art. 38(3): *„Еден студент … кај еден наставник, може да посетува и да полага најмногу два предмета, при што наставата за предметите за стекнување генерички знаења **не се земаат предвид**.“* Art. 34(1) says both the mandatory courses (Етика, Методологија) and the generic elective are "генерички знаења" courses.
 - **Code:** `SelectionRules.ChosenCourse.isElective()` (`subjects/SelectionRules.java:46`) treats `GENERIC` as counted, and so does V25 (`sce_selection_upper_bounds`, `catalogue IN ('KNI','INF','GENERIC')`). A teacher who teaches a generic course and two advanced ones is wrongly blocked.
 - **Fix:** count only `KNI` and `INF` for rule 2, in Java and in a new migration replacing the V25 function. Check rule 1 (≥ 3 distinct teachers) against the elaborate's wording *„изборните стручни предмети“*; it most likely should exclude `GENERIC` too. Add tests.
 
 ### RC.5 The structure of academic training (Art. 34) and the 30-ECTS semester cap (Art. 74(1)) are not enforced
+> **Fixed 2026-12-08** (`V41`). `study_program.semester_ects_max`, `generic_electives` and `advanced_electives` hold the numbers (defaults 30, 1, 5). The upper bounds are refused on the pick, in Java and in `sce_selection_upper_bounds()`. The full structure is checked on signing (`sce_structure_on_sign_trg`). The mandatory courses are the catalogue's `course.mandatory` rows.
+
 - **Правилник:**
   - Art. 34(1): academic training is exactly **Етика (3) + Методологија (3) + one generic elective from the university list (6) + five advanced courses (6 each)** = 42 ECTS (Art. 33(2)).
   - Art. 74(1): *„Студентите во еден семестар запишуваат до 30 ЕКТС-кредити.“*

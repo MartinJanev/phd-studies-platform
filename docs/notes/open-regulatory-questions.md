@@ -365,6 +365,21 @@ ACTIVE → CLOSED while `now() <= submission_deadline`. It was not added because
 demo applies and forms lists on the same конкурс within minutes. That check belongs in V15's
 successor, together with a way for the demo to move time.
 
+## 17. Does the generic elective count towards „минимум 3 различни наставници“?
+
+**Status: open. Encoded reading (V25, unchanged by V41): yes.**
+
+The elaborate's rule 1 asks for *„минимум 3 (тројца) различни наставници на изборните
+предмети“*; its rule 2 limits a teacher to *„најмногу 2 изборни **стручни** предмети“*. Art.
+38(3) of the Правилник leaves the generic courses out of the per-teacher limit, so V41
+narrowed rule 2 to the advanced (KNI, INF) courses. Rule 1 does not say „стручни“, and the
+generic elective is an изборен предмет, so it still counts there.
+
+**What breaks if wrong:** if rule 1 also means the стручни only, a selection whose third
+teacher teaches only the generic course is signed when it should not be. The fix is one
+word in `SelectionRules.evaluate` (count `isAdvanced()` towards `distinct`) and the same
+`catalogue IN ('KNI','INF')` in `sce_min_distinct_teachers_on_sign()`, in a new migration.
+
 ---
 
 ## Findings that are settled
