@@ -74,6 +74,9 @@ SELECT expect_reject('an unknown signatory role rejected',
 SELECT expect_reject('a duplicate signatory role rejected',
   $$INSERT INTO study_contract_signature (study_contract_id, signatory_role, signed_by)
     SELECT id, 'HEAD', 'again' FROM study_contract WHERE application_id=1$$);
+-- Art. 32(2), V42: a DEAN signature is the dean's own, so its signer is a DEAN account.
+INSERT INTO app_user (username, password_hash, full_name, email, role, active)
+VALUES ('dekan', 'x', 'Декан', 'dekan@e.mk', 'DEAN', TRUE);
 -- add the dean -> 3 of 3
 INSERT INTO study_contract_signature (study_contract_id, signatory_role, signed_by)
   SELECT id, 'DEAN', 'dekan' FROM study_contract WHERE application_id=1;

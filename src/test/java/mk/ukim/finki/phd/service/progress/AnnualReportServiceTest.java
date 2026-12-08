@@ -70,6 +70,8 @@ class AnnualReportServiceTest {
             VALUES (1,'Ana','A','ana@example.mk',DATE '1998-04-12','MK','NATIONAL_ID','120');
             INSERT INTO app_user (username,password_hash,full_name,email,role,candidate_id,active)
             VALUES ('ana','x','Ana A','ana@example.mk','CANDIDATE',1,TRUE);
+            INSERT INTO app_user (username,password_hash,full_name,email,role,active)
+            VALUES ('dekan','x','Декан','dekan@finki.mk','DEAN',TRUE);
             INSERT INTO application (id,candidate_id,call_study_program_id,application_code,status,submitted_at,proposed_mentor_id)
             VALUES (1,1,1,'INF-0001','FINAL_ACCEPTED',now(),1);
             INSERT INTO mentor_consent (application_id,mentor_id,stage,granted) VALUES (1,1,'FINAL',TRUE);
@@ -77,7 +79,7 @@ class AnnualReportServiceTest {
         enrollment.generateContract(1L, "ana", null);
         enrollment.sign(1L, ActorRole.CANDIDATE, "ana");
         enrollment.sign(1L, ActorRole.COORDINATOR, "coordinator");
-        enrollment.sign(1L, ActorRole.ADMIN_OFFICE, "dean-office");
+        enrollment.sign(1L, ActorRole.DEAN, "dekan");
         studentId = enrollment.enroll(1L, "ana", "M-2030-001").getId();
     }
 

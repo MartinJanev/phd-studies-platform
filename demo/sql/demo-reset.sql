@@ -91,6 +91,13 @@ SELECT v.username,
                ('goran@example.mk','goran'), ('marija@example.mk','marija'),
                ('nikola@example.mk','nikola')) AS v(email, username) ON v.email = c.email;
 
+-- The dean signs the договор (Art. 32(2), V42). A database seeded before V42 has no such
+-- account, so make sure it exists; on a fresh one DevDataSeeder already created it.
+INSERT INTO app_user (username, password_hash, full_name, email, role, active)
+SELECT 'dekan', (SELECT password_hash FROM app_user WHERE username = 'ana'),
+       'Декан', 'dekan@finki.ukim.mk', 'DEAN', TRUE
+ WHERE NOT EXISTS (SELECT 1 FROM app_user WHERE username = 'dekan');
+
 -- ---------------------------------------------------------------------------
 -- The candidatures, staged at the point each screen needs
 -- ---------------------------------------------------------------------------

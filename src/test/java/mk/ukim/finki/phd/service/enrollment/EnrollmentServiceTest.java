@@ -75,6 +75,9 @@ class EnrollmentServiceTest {
             INSERT INTO app_user (username,password_hash,full_name,email,role,candidate_id,active)
             VALUES ('ana','x','Ana A','ana@example.mk','CANDIDATE',1,TRUE),
                    ('bojan','x','Bojan B','bojan@example.mk','CANDIDATE',2,TRUE);
+            INSERT INTO app_user (username,password_hash,full_name,email,role,active)
+            VALUES ('dekan','x','Декан','dekan@finki.mk','DEAN',TRUE),
+                   ('sluzba','x','Служба','sluzba@finki.mk','ADMIN_OFFICE',TRUE);
             INSERT INTO application (id,candidate_id,call_study_program_id,application_code,status,submitted_at,proposed_mentor_id)
             VALUES (1,1,1,'INF-0001','FINAL_ACCEPTED',now(),1),
                    (2,2,1,NULL,'DRAFT',NULL,NULL);
@@ -107,7 +110,7 @@ class EnrollmentServiceTest {
         service.generateContract(3L, "vera", null);
         service.sign(3L, ActorRole.CANDIDATE, "vera");
         service.sign(3L, ActorRole.COORDINATOR, "coordinator");
-        service.sign(3L, ActorRole.ADMIN_OFFICE, "dean-office");
+        service.sign(3L, ActorRole.DEAN, "dekan");
     }
 
     @Test
@@ -122,6 +125,34 @@ class EnrollmentServiceTest {
     }
 
     @Test
+    void only_the_dean_signs_as_the_dean() {
+        // Art. 32(2): the договор is signed by the раководител, the декан and the student. A
+        // click by the служба (or the administrator) is not the dean's signature (RC.2).
+        service.generateContract(1L, "ana", null);
+
+        assertThatThrownBy(() -> service.sign(1L, ActorRole.ADMIN_OFFICE, "sluzba"))
+                .isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> service.sign(1L, ActorRole.SYSTEM_ADMIN, "admin"))
+                .isInstanceOf(AccessDeniedException.class);
+
+        // study_contract_signature_dean_tg: nor can anyone write the row by hand
+        assertThatThrownBy(() -> jdbc.update("""
+                INSERT INTO study_contract_signature (study_contract_id, signatory_role, signed_by)
+                SELECT id, 'DEAN', 'sluzba' FROM study_contract WHERE application_id = 1
+                """))
+                .hasStackTraceContaining("чл. 32");
+
+        service.sign(1L, ActorRole.DEAN, "dekan");
+        assertThat(jdbc.queryForObject(
+                """
+                SELECT s.signed_by FROM study_contract_signature s
+                  JOIN study_contract c ON c.id = s.study_contract_id
+                 WHERE c.application_id = 1 AND s.signatory_role = 'DEAN'
+                """, String.class))
+                .isEqualTo("dekan");
+    }
+
+    @Test
     void enrollment_requires_all_three_signatures_then_creates_an_audited_dossier() {
         service.generateContract(1L, "ana", null);
         assertThatThrownBy(() -> service.enroll(1L, "ana", "M-2030-001"))
@@ -129,7 +160,7 @@ class EnrollmentServiceTest {
 
         service.sign(1L, ActorRole.CANDIDATE, "ana");
         service.sign(1L, ActorRole.COORDINATOR, "coordinator");
-        service.sign(1L, ActorRole.ADMIN_OFFICE, "dean-office");
+        service.sign(1L, ActorRole.DEAN, "dekan");
         var student = service.enroll(1L, "ana", "M-2030-001");
 
         assertThat(student.getMatriculationNumber()).isEqualTo("M-2030-001");
@@ -227,7 +258,7 @@ class EnrollmentServiceTest {
         service.generateContract(1L, "ana", null);
         service.sign(1L, ActorRole.CANDIDATE, "ana");
         service.sign(1L, ActorRole.COORDINATOR, "coordinator");
-        service.sign(1L, ActorRole.ADMIN_OFFICE, "dean-office");
+        service.sign(1L, ActorRole.DEAN, "dekan");
         service.enroll(1L, "ana", "M-2030-777");
 
         assertThatThrownBy(() -> service.withdrawSignature(1L, ActorRole.COORDINATOR, "coordinator"))
@@ -243,7 +274,7 @@ class EnrollmentServiceTest {
         service.generateContract(1L, "ana", null);
         service.sign(1L, ActorRole.CANDIDATE, "ana");
         service.sign(1L, ActorRole.COORDINATOR, "coordinator");
-        service.sign(1L, ActorRole.ADMIN_OFFICE, "dean-office");
+        service.sign(1L, ActorRole.DEAN, "dekan");
         service.enroll(1L, "ana", "M-2030-999");
 
         transitions.transition(1L, ApplicationStatus.FINAL_ACCEPTED, ActorRole.SYSTEM_ADMIN, "admin");
@@ -267,7 +298,7 @@ class EnrollmentServiceTest {
         service.generateContract(1L, "ana", null);
         service.sign(1L, ActorRole.CANDIDATE, "ana");
         service.sign(1L, ActorRole.COORDINATOR, "coordinator");
-        service.sign(1L, ActorRole.ADMIN_OFFICE, "dean-office");
+        service.sign(1L, ActorRole.DEAN, "dekan");
         service.enroll(1L, "ana", "M-2030-778");
 
         assertThatThrownBy(() -> jdbc.update("""
@@ -296,7 +327,7 @@ class EnrollmentServiceTest {
         service.generateContract(1L, "ana", null);
         service.sign(1L, ActorRole.CANDIDATE, "ana");
         service.sign(1L, ActorRole.COORDINATOR, "coordinator");
-        service.sign(1L, ActorRole.ADMIN_OFFICE, "dean-office");
+        service.sign(1L, ActorRole.DEAN, "dekan");
         service.enroll(1L, "ana", "M-2030-001");
 
         jdbc.update("DELETE FROM application WHERE id = 2");
@@ -308,7 +339,7 @@ class EnrollmentServiceTest {
         service.generateContract(2L, "bojan", null);
         service.sign(2L, ActorRole.CANDIDATE, "bojan");
         service.sign(2L, ActorRole.COORDINATOR, "coordinator");
-        service.sign(2L, ActorRole.ADMIN_OFFICE, "dean-office");
+        service.sign(2L, ActorRole.DEAN, "dekan");
         service.enroll(2L, "bojan", "M-2030-002");
 
         assertThatThrownBy(() -> jdbc.update(

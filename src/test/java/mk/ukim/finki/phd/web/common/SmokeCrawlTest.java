@@ -66,7 +66,7 @@ class SmokeCrawlTest {
     @Autowired MockMvc mvc;
 
     @ParameterizedTest
-    @ValueSource(strings = {"ana", "sluzba", "koordinator", "sovet", "strucen", "mentor", "admin"})
+    @ValueSource(strings = {"ana", "sluzba", "koordinator", "sovet", "strucen", "mentor", "dekan", "admin"})
     void every_linked_screen_renders(String username) throws Exception {
         MockHttpSession session = (MockHttpSession) mvc
                 .perform(formLogin().user(username).password("lozinka"))

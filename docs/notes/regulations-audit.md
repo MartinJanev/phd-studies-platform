@@ -36,6 +36,8 @@ Each finding gives the article, what the code does, where, and the fix. The task
   - V12's header already predicted this narrowing.
 
 ### RC.2 The dean's signature on the договор is affixed by the служба
+> **Fixed 2026-12-08** (`V42__dean_actor.sql`). A `DEAN` actor role (demo account `dekan`). `SignatoryRole.forActor` maps only `DEAN` to the dean's signature, and `study_contract_signature_dean_tg` refuses a DEAN row signed by any other account, the administrator included.
+
 - **Правилник:** Art. 32(2) says the договор is signed by the раководител, **the декан/директор** and the student.
 - **Code:** `SignatoryRole.forActor` maps `ADMIN_OFFICE` and `SYSTEM_ADMIN` → `DEAN` (`model/enumerations/SignatoryRole.java`). The records then show a dean's signature that the dean never gave, and enrollment (V6 guard 2) accepts it as one.
 - **Fix:** pick one of these:

@@ -139,6 +139,7 @@ Every one uses the password **`lozinka`**:
 | `koordinator` | Координатор | Create and publish конкурси; review annual doctoral reports |
 | `sovet` | Совет на студиската програма | Eligibility, ranking, прелиминарни листи, приговори |
 | `strucen` | Стручен совет за докторски студии | Confirm and publish the конечна листа |
+| `dekan` | Декан | Sign the договор за студирање as the dean (Art. 32(2)) |
 | `mentor` | Ментор | Grant Art. 31 consent; pick and sign an accepted candidate's subjects; review assigned doctoral students' annual reports |
 | `admin` | Систем администратор | Switch into any role, force a status, edit/delete |
 

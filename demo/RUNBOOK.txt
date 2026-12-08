@@ -162,7 +162,8 @@
  [ ] As strucen: Стручен совет -> Утврди конечна листа -> Објави
  [ ] As ana: Запишување -> Генерирај договор
  [ ] Try to confirm enrollment with ONE signature -> REFUSED
- [ ] Collect all three:  ana (студент) | koordinator (раководител) | sluzba (декан)
+ [ ] Collect all three:  ana (студент) | koordinator (раководител) | dekan (декан)
+     (sluzba sees the договор but has no button: only the dean signs as the dean, V42)
  [ ] Confirm enrollment with a матичен број
 
  SAY: "Article 32 wants three signatures — the student, the programme head and the dean.

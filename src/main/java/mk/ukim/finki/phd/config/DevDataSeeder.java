@@ -133,6 +133,8 @@ public class DevDataSeeder implements CommandLineRunner {
         user("koordinator", "Координатор", "koordinator@finki.ukim.mk", "COORDINATOR", null);
         user("sovet", "Совет на студиската програма", "sovet@finki.ukim.mk", "SP_COUNCIL", null);
         user("strucen", "Стручен совет", "strucen@ukim.mk", "DOCTORAL_BOARD", null);
+        // Art. 32(2): the декан signs the договор; the служба no longer stands in (RC.2).
+        user("dekan", "Декан", "dekan@finki.ukim.mk", "DEAN", null);
 
         // A mentor, with an account so they can grant their own consent (Art. 31).
         //

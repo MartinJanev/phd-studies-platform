@@ -124,6 +124,9 @@ SELECT expect_accept('after a withdrawal, app4 can now be accepted (2/2 again)',
 -- advance app3 to FINAL_ACCEPTED (Board), then try to enrol without final consent.
 SET app.actor_role='DOCTORAL_BOARD'; SET app.actor_user='board';
 UPDATE application SET status='FINAL_ACCEPTED' WHERE id=3;
+-- Art. 32(2), V42: a DEAN signature is the dean's own, so its signer is a DEAN account.
+INSERT INTO app_user (username, password_hash, full_name, email, role, active)
+VALUES ('signer', 'x', 'Декан', 'signer@e.mk', 'DEAN', TRUE);
 -- Since V6, ENROLLED also needs a fully signed договор (Art. 32(2)). Sign it first, so that
 -- the check below is rejected for the missing consent and nothing else.
 INSERT INTO study_contract (application_id, contract_number) VALUES (3, 'C-2098-0003');

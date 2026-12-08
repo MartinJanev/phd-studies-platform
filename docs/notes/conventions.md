@@ -144,6 +144,7 @@ refuses anything else. Which edges exist and why: [`transition-map.md`](transiti
 | `MENTOR` | Ментор | Art. 31 consent; performs no status transition of its own |
 | `SP_COUNCIL` | Совет на студиската програма | The legal acts (Art. 23(1)) |
 | `DOCTORAL_BOARD` | Стручен совет за докторски студии | Authors every `FINAL_*` |
+| `DEAN` | Декан/директор | Signs the договор (Art. 32(2)); performs no status transition (V42) |
 | `SYSTEM_ADMIN` | Систем администратор | Unrestricted (V10); still fully audited |
 
 Authorization is enforced **per transition, in the database**. `SecurityConfig`'s URL rules are

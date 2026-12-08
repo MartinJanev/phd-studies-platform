@@ -98,6 +98,37 @@ class EnrollmentControllerTest {
     }
 
     @Test
+    @WithMockUser(username = "sluzba", roles = "ADMIN_OFFICE")
+    void the_sluzba_is_offered_no_signature_only_the_dean_signs() throws Exception {
+        // Art. 32(2): the декан signs. The служба used to affix it (RC.2).
+        StudyContract contract = contract();
+        given(currentUser.role()).willReturn(Optional.of(ActorRole.ADMIN_OFFICE));
+        given(currentUser.requireUsername()).willReturn("sluzba");
+        given(enrollment.contractForDisplay(1L)).willReturn(Optional.of(contract));
+        given(enrollment.signaturesFor(1L)).willReturn(List.of());
+        given(enrollment.dossierForDisplay(1L)).willReturn(Optional.empty());
+
+        mvc.perform(get("/enrollment/1"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("/enrollment/1/sign"))));
+    }
+
+    @Test
+    @WithMockUser(username = "dekan", roles = "DEAN")
+    void the_dean_reaches_the_contract_and_may_sign_it() throws Exception {
+        StudyContract contract = contract();
+        given(currentUser.role()).willReturn(Optional.of(ActorRole.DEAN));
+        given(currentUser.requireUsername()).willReturn("dekan");
+        given(enrollment.contractForDisplay(1L)).willReturn(Optional.of(contract));
+        given(enrollment.signaturesFor(1L)).willReturn(List.of());
+        given(enrollment.dossierForDisplay(1L)).willReturn(Optional.empty());
+
+        mvc.perform(get("/enrollment/1"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("/enrollment/1/sign")));
+    }
+
+    @Test
     @WithMockUser(username = "ana", roles = "CANDIDATE")
     void an_enrolled_student_is_offered_no_way_to_withdraw_a_signature() throws Exception {
         StudyContract contract = contract();
@@ -114,7 +145,7 @@ class EnrollmentControllerTest {
         given(enrollment.signaturesFor(1L)).willReturn(List.of(
                 signature(contract, SignatoryRole.STUDENT, "ana"),
                 signature(contract, SignatoryRole.HEAD, "koordinator"),
-                signature(contract, SignatoryRole.DEAN, "sluzba")));
+                signature(contract, SignatoryRole.DEAN, "dekan")));
         given(enrollment.dossierForDisplay(1L)).willReturn(Optional.of(dossier));
 
         mvc.perform(get("/enrollment/1"))

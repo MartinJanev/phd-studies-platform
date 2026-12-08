@@ -57,11 +57,12 @@ public class SecurityConfig {
                 .requestMatchers("/calls/**").hasAnyRole("COORDINATOR", "SP_COUNCIL")
                 .requestMatchers("/mentor/**").hasRole("MENTOR")
                 .requestMatchers("/reports/**").hasAnyRole("COORDINATOR", "SYSTEM_ADMIN")
-                // Art. 32: the candidate generates/confirms their contract; coordinator and
-                // administrative office provide the other two signatures. The service maps
-                // each acting role to exactly one permitted signatory role.
+                // Art. 32: the candidate generates/confirms their contract; the coordinator
+                // (раководител) and the dean provide the other two signatures, and the служба
+                // follows the contracts. The service maps each acting role to at most one
+                // signatory role (V42: only DEAN signs as the dean).
                 .requestMatchers("/enrollment/**")
-                    .hasAnyRole("CANDIDATE", "COORDINATOR", "ADMIN_OFFICE", "SYSTEM_ADMIN")
+                    .hasAnyRole("CANDIDATE", "COORDINATOR", "DEAN", "ADMIN_OFFICE", "SYSTEM_ADMIN")
                 .requestMatchers("/board/**").hasAnyRole("DOCTORAL_BOARD", "SYSTEM_ADMIN")
                 // Administration/demo tooling
                 .requestMatchers("/admin/**", "/switch-role").hasRole("SYSTEM_ADMIN")
