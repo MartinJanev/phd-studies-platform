@@ -646,6 +646,56 @@ class SubjectEnrolmentTest {
     }
 
     @Nested
+    @DisplayName("Art. 37(3)-(4) — after enrollment a signed choice changes only on request")
+    class FrozenAfterEnrollment {
+
+        /**
+         * Staging only: the real path to ENROLLED (three signatures, an open window, a
+         * досие) is not what this test is about, so the row is moved with triggers off.
+         */
+        private void enrol() {
+            jdbc.execute("""
+                    SET session_replication_role = replica;
+                    UPDATE application SET status = 'ENROLLED' WHERE id = 1;
+                    SET session_replication_role = origin;
+                    """);
+        }
+
+        @Test
+        void the_mentor_cannot_withdraw_a_signature_once_the_student_is_enrolled() {
+            chooseAFullSelection();
+            subjects.signAll(ACCEPTED, MENTOR);
+            enrol();
+
+            assertThatThrownBy(() -> subjects.withdrawSignature(enrolmentId(KNI_A), MENTOR))
+                    .hasMessage("subject.error.enrolled-frozen");
+        }
+
+        @Test
+        void nor_by_hand() {
+            chooseAFullSelection();
+            subjects.signAll(ACCEPTED, MENTOR);
+            enrol();
+
+            // sce_unsign_after_enrollment_tg
+            assertThatThrownBy(() -> jdbc.update(
+                    "UPDATE student_course_enrolment SET signed_by = NULL, signed_at = NULL WHERE id = ?",
+                    enrolmentId(KNI_A)))
+                    .hasMessageContaining("чл. 37");
+        }
+
+        @Test
+        void an_unfinished_selection_can_still_be_completed_after_enrollment() {
+            // Completing the choice is not changing it: nothing was signed yet.
+            subjects.addCourse(ACCEPTED, CORE_1, (short) 1, MENTOR);
+            enrol();
+
+            subjects.addCourse(ACCEPTED, CORE_2, (short) 1, MENTOR);
+            subjects.removeCourse(ACCEPTED, CORE_2, MENTOR);
+        }
+    }
+
+    @Nested
     @DisplayName("What the screen shows")
     class ViewModel {
 

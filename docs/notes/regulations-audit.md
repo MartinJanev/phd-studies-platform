@@ -148,6 +148,8 @@ Each finding gives the article, what the code does, where, and the fix. The task
   - Add a "confirmed by `DOCTORAL_BOARD`" mark required before publication. Confirm with the professor whether to enforce it or only record it.
 
 ### RC.13 Chosen subjects can be changed freely after enrollment
+> **Fixed 2026-12-08.** `V44__subjects_frozen_after_enrollment.sql` (`sce_unsign_after_enrollment_tg`): once ENROLLED, a signature cannot be withdrawn, and V24 already blocks every other change to a signed subject. The молба recorded and decided by `SP_COUNCIL` is follow-up task RC.13b; until it exists, `app.admin_override` carries out a decision taken on paper.
+
 - **Правилник:** Art. 37(3)–(4): a change of chosen subjects needs a **request** (molba) and a fee, and the **Совет decides**.
 - **Code:** `SubjectEnrolmentServiceImpl.withdrawSignature` (`:187`) plus `removeCourse` let the mentor unsign and swap subjects at any time, including after `ENROLLED`. There is no request and no council decision.
 - **Fix:** after `ENROLLED`, withdrawing a signature is possible only through a recorded change request approved by `SP_COUNCIL`. The fee is outside the system; record it as a field if wanted.

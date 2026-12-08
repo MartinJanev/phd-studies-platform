@@ -82,7 +82,8 @@
                                 th:disabled="${!selection.rules.canSign()}"
                                 th:text="#{subject.sign}">Sign</button>
                     </form>
-                    <form th:if="${s.signed}" method="post"
+                    <!-- After enrollment a signed choice changes only on a молба (Art. 37(3)-(4), V44). -->
+                    <form th:if="${s.signed and selection.status != 'ENROLLED'}" method="post"
                           th:action="@{/mentor/candidates/{id}/subjects/{e}/unsign(id=${selection.applicationId},e=${s.enrolmentId})}"
                           class="inline-form">
                         <button class="btn small danger" type="submit"

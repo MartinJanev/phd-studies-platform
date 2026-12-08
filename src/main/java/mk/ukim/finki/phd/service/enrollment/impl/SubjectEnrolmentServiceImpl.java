@@ -200,7 +200,12 @@ public class SubjectEnrolmentServiceImpl implements SubjectEnrolmentService {
     public void withdrawSignature(Long enrolmentId, String mentorUsername) {
         StudentCourseEnrolment enrolment = enrolments.findById(enrolmentId)
                 .orElseThrow(() -> new IllegalArgumentException("no enrolment " + enrolmentId));
-        requireOwnCandidate(enrolment.getApplication().getId(), mentorUsername);
+        Application application = requireOwnCandidate(enrolment.getApplication().getId(), mentorUsername);
+        // Art. 37(3)-(4), V44: after enrollment a signed choice changes only through a молба
+        // the совет decides, and every change to a signed subject starts with this withdrawal.
+        if (enrolment.isSigned() && "ENROLLED".equals(application.getStatus())) {
+            throw new IllegalStateException("subject.error.enrolled-frozen");
+        }
 
         enrolment.setSignedBy(null);
         enrolment.setSignedAt(null);
