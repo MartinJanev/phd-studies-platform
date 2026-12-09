@@ -42,9 +42,18 @@ public class SecurityConfig {
                 .requestMatchers("/my/**").hasRole("CANDIDATE")
                 // Staff areas — coarse; the real check happens per transition
                 .requestMatchers("/review/**").hasAnyRole("ADMIN_OFFICE", "COORDINATOR", "SP_COUNCIL")
+                // Art. 47(1) (TX.21): the mentor's yearly report goes to the совет, not the
+                // координатор — so this one /council screen is the совет's alone. Before the
+                // wider rule below, because the first matching rule wins.
+                .requestMatchers("/council/mentor-reports/**").hasRole("SP_COUNCIL")
+                // Art. 11, 23(1), 27(2): concluding the academic check and forming the листи
+                // are acts of the совет (RC.1, V39). The координатор keeps the queue and
+                // "save" — preparing an assessment — below. Must precede /council/**.
+                .requestMatchers("/council/programmes", "/council/programmes/**",
+                                 "/council/applications/*/decide").hasRole("SP_COUNCIL")
                 .requestMatchers("/council/**").hasAnyRole("COORDINATOR", "SP_COUNCIL")
-                // Приговори: Art. 28(2) addresses them to the совет, and V2 grants T13/T14
-                // to SP_COUNCIL alone — not one of the dual-role cases.
+                // Приговори: Art. 28(2)-(3) addresses them to the совет; V2 grants T13/T14 to
+                // SP_COUNCIL alone since V39 removed V12's copies.
                 .requestMatchers("/appeals/**").hasRole("SP_COUNCIL")
                 // Управување со конкурс. The spec is ambiguous about the owner: the use-case
                 // list gives it to the COORDINATOR, workflow Фаза 1 to the СОВЕТ. Both are
@@ -52,11 +61,15 @@ public class SecurityConfig {
                 .requestMatchers("/calls/**").hasAnyRole("COORDINATOR", "SP_COUNCIL")
                 .requestMatchers("/mentor/**").hasRole("MENTOR")
                 .requestMatchers("/reports/**").hasAnyRole("COORDINATOR", "SYSTEM_ADMIN")
-                // Art. 32: the candidate generates/confirms their contract; coordinator and
-                // administrative office provide the other two signatures. The service maps
-                // each acting role to exactly one permitted signatory role.
+                // Статус на студент (RC.15). Art. 77(3) and 76(3) give the decisions to the
+                // совет; the coordinator is let in on the same footing as for /calls.
+                .requestMatchers("/students/**").hasAnyRole("COORDINATOR", "SP_COUNCIL", "SYSTEM_ADMIN")
+                // Art. 32: the candidate generates/confirms their contract; the coordinator
+                // (раководител) and the dean provide the other two signatures, and the служба
+                // follows the contracts. The service maps each acting role to at most one
+                // signatory role (V42: only DEAN signs as the dean).
                 .requestMatchers("/enrollment/**")
-                    .hasAnyRole("CANDIDATE", "COORDINATOR", "ADMIN_OFFICE", "SYSTEM_ADMIN")
+                    .hasAnyRole("CANDIDATE", "COORDINATOR", "DEAN", "ADMIN_OFFICE", "SYSTEM_ADMIN")
                 .requestMatchers("/board/**").hasAnyRole("DOCTORAL_BOARD", "SYSTEM_ADMIN")
                 // Administration/demo tooling
                 .requestMatchers("/admin/**", "/switch-role").hasRole("SYSTEM_ADMIN")

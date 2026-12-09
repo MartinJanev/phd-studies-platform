@@ -46,7 +46,10 @@ class SubjectEnrolmentTest {
     private static final String OTHER_MENTOR = "goran";
 
     // Courses seeded below, chosen so the teacher sets are known exactly.
-    private static final long CORE_1 = 101L;
+    private static final long CORE_1 = 101L;    // Етика
+    private static final long CORE_2 = 102L;    // Методологија
+    private static final long GENERIC_1 = 111L; // teacher 1
+    private static final long GENERIC_2 = 112L; // teacher 7
     private static final long KNI_A = 201L;   // teacher 1
     private static final long KNI_B = 202L;   // teacher 2
     private static final long KNI_C = 203L;   // teacher 3
@@ -95,8 +98,12 @@ class SubjectEnrolmentTest {
               (7,'Друг','Ментор','p7@finki.mk');
 
             INSERT INTO mentor (id, professor_id, active) VALUES (1,1,TRUE), (2,7,TRUE);
+            -- History: this конкурс's рок за пријавување is over, and V47 closes the list
+            -- then (Art. 46(2)). A fixture writes it with the documented hatch.
+            SET app.admin_override = 'true';
             INSERT INTO call_study_program_mentor (call_study_program_id, mentor_id, slots)
             VALUES (1,1,5), (1,2,5);
+            RESET app.admin_override;
 
             INSERT INTO app_user (username, password_hash, full_name, email, role, active, can_act_as_any_role, mentor_id)
             VALUES ('biljana','x','Ментор','m1@finki.mk','MENTOR',TRUE,FALSE,1),
@@ -117,6 +124,9 @@ class SubjectEnrolmentTest {
             -- Courses with known teacher sets, so each rule can be driven exactly.
             INSERT INTO course (id, code, name, ects, catalogue, mandatory, semester_min, semester_max) VALUES
               (101,'ДОК-Г1','Етика',3,'CORE',TRUE,1,1),
+              (102,'ДОК-Г2','Методологија',3,'CORE',TRUE,1,1),
+              (111,'ДОК-Г3','Генерички А',6,'GENERIC',FALSE,1,1),
+              (112,'ДОК-Г4','Генерички Б',6,'GENERIC',FALSE,1,1),
               (201,'КНИ-А','КНИ А',6,'KNI',FALSE,1,2),
               (202,'КНИ-Б','КНИ Б',6,'KNI',FALSE,1,2),
               (203,'КНИ-В','КНИ В',6,'KNI',FALSE,1,2),
@@ -128,7 +138,7 @@ class SubjectEnrolmentTest {
               (401,'СЕМ2','Само втор семестар',6,'KNI',FALSE,2,2);
 
             INSERT INTO course_teacher (course_id, professor_id, load_pct) VALUES
-              (101,1,100),
+              (101,1,100), (102,2,100), (111,1,100), (112,7,100),
               (201,1,100), (202,2,100), (203,3,100), (204,1,100), (205,1,100),
               (301,4,100), (302,5,100), (303,6,100), (401,2,100);
             """);
@@ -140,11 +150,20 @@ class SubjectEnrolmentTest {
                 Long.class, ACCEPTED, courseId);
     }
 
-    /** Three electives with three different teachers — the minimum legal signable set. */
-    private void chooseThreeDistinctTeachers() {
-        subjects.addCourse(ACCEPTED, KNI_A, (short) 1, MENTOR);
-        subjects.addCourse(ACCEPTED, KNI_B, (short) 1, MENTOR);
-        subjects.addCourse(ACCEPTED, KNI_C, (short) 1, MENTOR);
+    /**
+     * The smallest signable selection. Art. 34(1): both mandatory courses, one generic, five
+     * advanced. Semester I is exactly 30 ECTS (Art. 74(1)), semester II carries the other two.
+     * Teacher 1 has the generic course and two advanced ones, which Art. 38(3) allows.
+     */
+    private void chooseAFullSelection() {
+        subjects.addCourse(ACCEPTED, CORE_1, (short) 1, MENTOR);      // 3
+        subjects.addCourse(ACCEPTED, CORE_2, (short) 1, MENTOR);      // 3
+        subjects.addCourse(ACCEPTED, GENERIC_1, (short) 1, MENTOR);   // 6
+        subjects.addCourse(ACCEPTED, KNI_A, (short) 1, MENTOR);       // 6
+        subjects.addCourse(ACCEPTED, KNI_B, (short) 1, MENTOR);       // 6
+        subjects.addCourse(ACCEPTED, KNI_C, (short) 1, MENTOR);       // 6  = 30
+        subjects.addCourse(ACCEPTED, KNI_D, (short) 2, MENTOR);
+        subjects.addCourse(ACCEPTED, INF_A, (short) 2, MENTOR);
     }
 
     @Nested
@@ -300,7 +319,7 @@ class SubjectEnrolmentTest {
             subjects.addCourse(ACCEPTED, KNI_D, (short) 1, MENTOR);
 
             assertThatThrownBy(() -> subjects.addCourse(ACCEPTED, KNI_E, (short) 1, MENTOR))
-                    .hasMessageContaining("rule-broken");
+                    .hasMessageContaining("teacher-over-limit");
         }
 
         /**
@@ -372,7 +391,7 @@ class SubjectEnrolmentTest {
             subjects.addCourse(ACCEPTED, INF_B, (short) 1, MENTOR);
 
             assertThatThrownBy(() -> subjects.addCourse(ACCEPTED, INF_C, (short) 1, MENTOR))
-                    .hasMessageContaining("rule-broken");
+                    .hasMessageContaining("too-many-other-program");
         }
 
         @Test
@@ -427,7 +446,7 @@ class SubjectEnrolmentTest {
 
         @Test
         void signing_succeeds_once_a_third_teacher_is_present() {
-            chooseThreeDistinctTeachers();
+            chooseAFullSelection();
             subjects.sign(enrolmentId(KNI_A), MENTOR);
 
             var signed = subjects.selectionFor(ACCEPTED, MENTOR).semesters().get(0).subjects().stream()
@@ -439,7 +458,7 @@ class SubjectEnrolmentTest {
         /** Signing touches only the signature; a course retired after it was picked must not block it. */
         @Test
         void a_subject_can_still_be_signed_after_its_course_is_deactivated() {
-            chooseThreeDistinctTeachers();
+            chooseAFullSelection();
             jdbc.update("UPDATE course SET active = FALSE WHERE id = ?", KNI_A);
 
             subjects.sign(enrolmentId(KNI_A), MENTOR);
@@ -461,7 +480,7 @@ class SubjectEnrolmentTest {
 
         @Test
         void sign_all_signs_every_outstanding_subject_at_once() {
-            chooseThreeDistinctTeachers();
+            chooseAFullSelection();
             subjects.signAll(ACCEPTED, MENTOR);
 
             assertThat(subjects.selectionFor(ACCEPTED, MENTOR).anyUnsigned()).isFalse();
@@ -469,7 +488,7 @@ class SubjectEnrolmentTest {
 
         @Test
         void sign_all_refuses_when_there_is_nothing_left_to_sign() {
-            chooseThreeDistinctTeachers();
+            chooseAFullSelection();
             subjects.signAll(ACCEPTED, MENTOR);
 
             assertThatThrownBy(() -> subjects.signAll(ACCEPTED, MENTOR))
@@ -483,7 +502,7 @@ class SubjectEnrolmentTest {
 
         @Test
         void a_signed_subject_cannot_be_removed_through_the_service() {
-            chooseThreeDistinctTeachers();
+            chooseAFullSelection();
             subjects.sign(enrolmentId(KNI_A), MENTOR);
 
             assertThatThrownBy(() -> subjects.removeCourse(ACCEPTED, KNI_A, MENTOR))
@@ -492,7 +511,7 @@ class SubjectEnrolmentTest {
 
         @Test
         void the_database_refuses_to_delete_it_either() {
-            chooseThreeDistinctTeachers();
+            chooseAFullSelection();
             subjects.sign(enrolmentId(KNI_A), MENTOR);
 
             assertThatThrownBy(() -> jdbc.update(
@@ -502,7 +521,7 @@ class SubjectEnrolmentTest {
 
         @Test
         void the_database_refuses_to_move_a_signed_subject() {
-            chooseThreeDistinctTeachers();
+            chooseAFullSelection();
             subjects.sign(enrolmentId(KNI_A), MENTOR);
 
             assertThatThrownBy(() -> jdbc.update(
@@ -512,7 +531,7 @@ class SubjectEnrolmentTest {
 
         @Test
         void withdrawing_the_signature_unfreezes_it() {
-            chooseThreeDistinctTeachers();
+            chooseAFullSelection();
             long id = enrolmentId(KNI_A);
             subjects.sign(id, MENTOR);
             subjects.withdrawSignature(id, MENTOR);
@@ -528,6 +547,155 @@ class SubjectEnrolmentTest {
             assertThatThrownBy(() -> jdbc.update(
                     "UPDATE student_course_enrolment SET signed_by='biljana' WHERE id=?", enrolmentId(KNI_A)))
                     .hasMessageContaining("sce_signature_ck");
+        }
+    }
+
+    @Nested
+    @DisplayName("Art. 38(3) — generic courses are not counted per teacher")
+    class GenericCoursesPerTeacher {
+
+        @Test
+        void a_teacher_may_carry_the_generic_course_and_two_advanced_ones() {
+            subjects.addCourse(ACCEPTED, GENERIC_1, (short) 1, MENTOR);   // teacher 1
+            subjects.addCourse(ACCEPTED, KNI_A, (short) 1, MENTOR);       // teacher 1
+            subjects.addCourse(ACCEPTED, KNI_D, (short) 1, MENTOR);       // teacher 1
+
+            assertThat(subjects.selectionFor(ACCEPTED, MENTOR).rules().respectsPerTeacherLimit()).isTrue();
+        }
+
+        @Test
+        void the_database_counts_them_the_same_way() {
+            // sce_selection_upper_bounds_trg, as V41 replaced its function
+            jdbc.update("""
+                    INSERT INTO student_course_enrolment (application_id, course_id, semester, academic_year, selected_by)
+                    VALUES (?,?,1,'2026/2027','biljana'), (?,?,1,'2026/2027','biljana'), (?,?,1,'2026/2027','biljana')
+                    """, ACCEPTED, GENERIC_1, ACCEPTED, KNI_A, ACCEPTED, KNI_D);
+
+            assertThat(jdbc.queryForObject(
+                    "SELECT count(*) FROM student_course_enrolment WHERE application_id = ?",
+                    Integer.class, ACCEPTED)).isEqualTo(3);
+        }
+    }
+
+    @Nested
+    @DisplayName("Art. 34(1) and Art. 74(1) — the structure and the semester cap")
+    class StructureAndSemesterCap {
+
+        @Test
+        void a_semester_cannot_go_above_thirty_ects() {
+            chooseAFullSelection();   // semester I is at 30
+
+            assertThatThrownBy(() -> subjects.addCourse(ACCEPTED, KNI_E, (short) 1, MENTOR))
+                    .hasMessage("subject.error.semester-cap");
+        }
+
+        @Test
+        void the_database_refuses_it_too() {
+            chooseAFullSelection();
+
+            assertThatThrownBy(() -> jdbc.update("""
+                    INSERT INTO student_course_enrolment (application_id, course_id, semester, academic_year, selected_by)
+                    VALUES (?,?,1,'2026/2027','biljana')
+                    """, ACCEPTED, KNI_E))
+                    .hasMessageContaining("чл. 74");
+        }
+
+        @Test
+        void a_second_generic_course_is_refused() {
+            subjects.addCourse(ACCEPTED, GENERIC_1, (short) 1, MENTOR);
+
+            assertThatThrownBy(() -> subjects.addCourse(ACCEPTED, GENERIC_2, (short) 1, MENTOR))
+                    .hasMessage("subject.error.structure-exceeded");
+            assertThatThrownBy(() -> jdbc.update("""
+                    INSERT INTO student_course_enrolment (application_id, course_id, semester, academic_year, selected_by)
+                    VALUES (?,?,1,'2026/2027','biljana')
+                    """, ACCEPTED, GENERIC_2))
+                    .hasMessageContaining("генерички");
+        }
+
+        @Test
+        void a_selection_without_the_full_structure_cannot_be_signed() {
+            // Three teachers, so rule 1 holds — but no Методологија, no generic course, and
+            // only three advanced ones.
+            subjects.addCourse(ACCEPTED, CORE_1, (short) 1, MENTOR);
+            subjects.addCourse(ACCEPTED, KNI_A, (short) 1, MENTOR);
+            subjects.addCourse(ACCEPTED, KNI_B, (short) 1, MENTOR);
+            subjects.addCourse(ACCEPTED, KNI_C, (short) 1, MENTOR);
+
+            assertThatThrownBy(() -> subjects.signAll(ACCEPTED, MENTOR))
+                    .hasMessage("subject.error.incomplete");
+        }
+
+        @Test
+        void the_database_refuses_that_signature_too() {
+            subjects.addCourse(ACCEPTED, CORE_1, (short) 1, MENTOR);
+            subjects.addCourse(ACCEPTED, KNI_A, (short) 1, MENTOR);
+            subjects.addCourse(ACCEPTED, KNI_B, (short) 1, MENTOR);
+            subjects.addCourse(ACCEPTED, KNI_C, (short) 1, MENTOR);
+
+            // sce_structure_on_sign_trg
+            assertThatThrownBy(() -> jdbc.update(
+                    "UPDATE student_course_enrolment SET signed_by='biljana', signed_at=now() WHERE id=?",
+                    enrolmentId(KNI_A)))
+                    .hasMessageContaining("чл. 34");
+        }
+
+        @Test
+        void the_full_structure_signs() {
+            chooseAFullSelection();
+            subjects.signAll(ACCEPTED, MENTOR);
+
+            assertThat(subjects.selectionFor(ACCEPTED, MENTOR).anyUnsigned()).isFalse();
+        }
+    }
+
+    @Nested
+    @DisplayName("Art. 37(3)-(4) — after enrollment a signed choice changes only on request")
+    class FrozenAfterEnrollment {
+
+        /**
+         * Staging only: the real path to ENROLLED (three signatures, an open window, a
+         * досие) is not what this test is about, so the row is moved with triggers off.
+         */
+        private void enrol() {
+            jdbc.execute("""
+                    SET session_replication_role = replica;
+                    UPDATE application SET status = 'ENROLLED' WHERE id = 1;
+                    SET session_replication_role = origin;
+                    """);
+        }
+
+        @Test
+        void the_mentor_cannot_withdraw_a_signature_once_the_student_is_enrolled() {
+            chooseAFullSelection();
+            subjects.signAll(ACCEPTED, MENTOR);
+            enrol();
+
+            assertThatThrownBy(() -> subjects.withdrawSignature(enrolmentId(KNI_A), MENTOR))
+                    .hasMessage("subject.error.enrolled-frozen");
+        }
+
+        @Test
+        void nor_by_hand() {
+            chooseAFullSelection();
+            subjects.signAll(ACCEPTED, MENTOR);
+            enrol();
+
+            // sce_unsign_after_enrollment_tg
+            assertThatThrownBy(() -> jdbc.update(
+                    "UPDATE student_course_enrolment SET signed_by = NULL, signed_at = NULL WHERE id = ?",
+                    enrolmentId(KNI_A)))
+                    .hasMessageContaining("чл. 37");
+        }
+
+        @Test
+        void an_unfinished_selection_can_still_be_completed_after_enrollment() {
+            // Completing the choice is not changing it: nothing was signed yet.
+            subjects.addCourse(ACCEPTED, CORE_1, (short) 1, MENTOR);
+            enrol();
+
+            subjects.addCourse(ACCEPTED, CORE_2, (short) 1, MENTOR);
+            subjects.removeCourse(ACCEPTED, CORE_2, MENTOR);
         }
     }
 
@@ -571,8 +739,8 @@ class SubjectEnrolmentTest {
 
             var selection = subjects.selectionFor(ACCEPTED, MENTOR);
             assertThat(selection.rules().needsCouncilReview()).isTrue();
-            // Rule 4 obliges the Совет to review; it does not block signing.
-            assertThat(selection.rules().canSign()).isTrue();
+            // Rule 4 obliges the Совет to review; it is not among what blocks signing.
+            assertThat(selection.rules().respectsOtherProgramLimit()).isTrue();
         }
 
         @Test

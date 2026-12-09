@@ -14,7 +14,7 @@
         <thead><tr><th th:text="#{enrollment.application}">Application</th><th th:unless="${candidate}" th:text="#{enrollment.candidate}">Candidate</th><th th:text="#{enrollment.programme}">Programme</th><th th:text="#{enrollment.status}">Status</th><th></th></tr></thead>
         <tbody>
         <tr th:each="item : ${applications}">
-            <td th:text="${candidate ? item.applicationCode : item.application.applicationCode}">INF-1</td>
+            <td th:insert="~{fragments :: appCode(${candidate ? item.applicationCode : item.application.applicationCode}, '#' + ${candidate ? item.id : item.application.id})}">INF-1</td>
             <td th:unless="${candidate}"
                 th:text="|${item.application.candidate.firstName} ${item.application.candidate.lastName}|">Ана Стојанова</td>
             <td th:text="${candidate ? item.callStudyProgram.studyProgram.name : item.application.callStudyProgram.studyProgram.name}">Informatics</td>

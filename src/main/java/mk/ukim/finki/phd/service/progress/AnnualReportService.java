@@ -24,9 +24,15 @@ public interface AnnualReportService {
     List<StudentConferenceParticipation> conferencesForMentor(Long reportId, String username);
     void reviewByMentor(Long reportId, String username, boolean approve, String feedback);
 
-    List<DoctoralAnnualReport> reportsForCoordinator(String academicYear, ActorRole actingRole);
-    DoctoralAnnualReport reportForCoordinator(Long reportId, ActorRole actingRole);
-    List<StudentConferenceParticipation> conferencesForCoordinator(Long reportId, ActorRole actingRole);
+    /**
+     * The coordinator's side. A координатор is bound to the programmes assigned to the account
+     * (V36): the list holds only their students' reports, and a single report of another
+     * programme is refused with {@code AccessDeniedException} — reading it included.
+     */
+    List<DoctoralAnnualReport> reportsForCoordinator(String academicYear, ActorRole actingRole, String username);
+    DoctoralAnnualReport reportForCoordinator(Long reportId, ActorRole actingRole, String username);
+    List<StudentConferenceParticipation> conferencesForCoordinator(Long reportId, ActorRole actingRole,
+                                                                   String username);
     void reviewByCoordinator(Long reportId, String username, ActorRole actingRole,
                              boolean approve, String feedback);
 }

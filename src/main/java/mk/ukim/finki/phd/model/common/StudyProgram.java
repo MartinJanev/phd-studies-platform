@@ -49,6 +49,21 @@ public class StudyProgram {
     @Column(nullable = false)
     private Boolean active;
 
+    // Art. 74(1) and Art. 34(1), V41. Read-only here: no screen sets them, and Hibernate names
+    // every column in its INSERT, which would replace the database's defaults with NULL.
+
+    /** Art. 74(1): „во еден семестар запишуваат до 30 ЕКТС-кредити“. */
+    @Column(insertable = false, updatable = false)
+    private BigDecimal semesterEctsMax;
+
+    /** Art. 34(1): one generic elective. */
+    @Column(insertable = false, updatable = false)
+    private Short genericElectives;
+
+    /** Art. 34(1): five advanced courses. */
+    @Column(insertable = false, updatable = false)
+    private Short advancedElectives;
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;

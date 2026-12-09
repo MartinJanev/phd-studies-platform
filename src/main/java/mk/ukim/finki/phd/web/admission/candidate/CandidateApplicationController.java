@@ -86,6 +86,7 @@ public class CandidateApplicationController {
         // NOTE: not "application" — that is a reserved Thymeleaf implicit variable
         // (the servlet context), which silently shadows a model attribute of that name.
         model.addAttribute("app", service.myApplication(id, username));
+        model.addAttribute("history", service.statusHistory(id, username));
         model.addAttribute("priorEducation", service.priorEducation(id, username));
         model.addAttribute("documents", service.documents(id, username));
         model.addAttribute("requiredDocuments", service.requiredDocuments(id, username));

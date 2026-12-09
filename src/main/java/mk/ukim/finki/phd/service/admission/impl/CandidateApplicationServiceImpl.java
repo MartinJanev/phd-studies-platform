@@ -9,6 +9,7 @@ import mk.ukim.finki.phd.model.admission.PriorEducation;
 import mk.ukim.finki.phd.repository.common.AppUserRepository;
 import mk.ukim.finki.phd.repository.admission.ApplicationDocumentRepository;
 import mk.ukim.finki.phd.repository.common.ApplicationRepository;
+import mk.ukim.finki.phd.repository.common.ApplicationStatusChangeRepository;
 import mk.ukim.finki.phd.repository.common.CallStudyProgramRepository;
 import mk.ukim.finki.phd.repository.common.CallStudyProgramRequiredDocumentRepository;
 import mk.ukim.finki.phd.repository.admission.PriorEducationRepository;
@@ -47,6 +48,7 @@ public class CandidateApplicationServiceImpl implements CandidateApplicationServ
     private final mk.ukim.finki.phd.repository.common.DocumentTypeRepository documentTypes;
     private final mk.ukim.finki.phd.repository.common.CallStudyProgramMentorRepository accreditedMentors;
     private final DocumentStorage storage;
+    private final ApplicationStatusChangeRepository statusChanges;
 
     public CandidateApplicationServiceImpl(ApplicationRepository applications,
                                            PriorEducationRepository priorEducations,
@@ -57,7 +59,8 @@ public class CandidateApplicationServiceImpl implements CandidateApplicationServ
                                            CallStudyProgramRequiredDocumentRepository requiredDocuments,
                                            mk.ukim.finki.phd.repository.common.DocumentTypeRepository documentTypes,
                                            mk.ukim.finki.phd.repository.common.CallStudyProgramMentorRepository accreditedMentors,
-                                           DocumentStorage storage) {
+                                           DocumentStorage storage,
+                                           ApplicationStatusChangeRepository statusChanges) {
         this.applications = applications;
         this.priorEducations = priorEducations;
         this.callStudyPrograms = callStudyPrograms;
@@ -68,6 +71,7 @@ public class CandidateApplicationServiceImpl implements CandidateApplicationServ
         this.documentTypes = documentTypes;
         this.accreditedMentors = accreditedMentors;
         this.storage = storage;
+        this.statusChanges = statusChanges;
     }
 
     @Override
@@ -219,6 +223,18 @@ public class CandidateApplicationServiceImpl implements CandidateApplicationServ
                 .forEach(d -> storage.delete(d.getStorageRef()));
 
         applications.delete(a);
+    }
+
+    // ---- status history (TX.4) -------------------------------------------
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<StatusStep> statusHistory(Long applicationId, String username) {
+        requireOwned(applicationId, username);
+        return statusChanges.findByApplicationIdOrderByChangedAtAscIdAsc(applicationId).stream()
+                .map(c -> new StatusStep(c.getFromStatus(), c.getToStatus(), c.getActorRole(),
+                        c.getReasonCode(), c.getChangedAt()))
+                .toList();
     }
 
     // ---- proposed mentor ---------------------------------------------------

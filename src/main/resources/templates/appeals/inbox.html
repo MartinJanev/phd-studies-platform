@@ -24,6 +24,7 @@
             <th th:text="#{my.appeal.rationale}">Rationale</th>
             <th th:text="#{appeals.evidenceCount}">Evidence</th>
             <th th:text="#{my.appeal.submittedAt}">Filed on</th>
+            <th th:text="#{calls.appealDecisionDeadline}">Decide by</th>
         </tr>
         </thead>
         <tbody>
@@ -40,6 +41,12 @@
             <td th:text="${#strings.abbreviate(a.rationale, 80)}">Просекот е пресметан погрешно.</td>
             <td th:text="${evidenceCounts.getOrDefault(a.id, 0)}">2</td>
             <td th:text="${#temporals.format(a.submittedAt, 'dd.MM.yyyy')}">25.01.2027</td>
+            <!-- Art. 30, V46 (TX.20/RC.9): soft — deciding late stays possible, but the совет sees
+                 it is late. Without a stated рок, the конечна листа bounds it. -->
+            <td th:with="due=${a.application.callStudyProgram.call.effectiveAppealDecisionDeadline()}">
+                <span th:text="${#temporals.format(due, 'dd.MM.yyyy')}">05.02.2027</span>
+                <strong th:if="${due.isBefore(now)}" class="overdue" th:text="#{appeals.overdue}">overdue</strong>
+            </td>
         </tr>
         </tbody>
     </table>

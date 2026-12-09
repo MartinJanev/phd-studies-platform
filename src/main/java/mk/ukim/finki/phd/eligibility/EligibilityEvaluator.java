@@ -72,11 +72,19 @@ public final class EligibilityEvaluator {
         if (atLeast(worst, in.thresholds().gpaMin())) {
             return ConditionResult.met(ConditionCode.U2);
         }
-        boolean byException = in.thresholds().gpaMinException()
+        boolean inTheBand = in.thresholds().gpaMinException()
                 .map(floor -> atLeast(worst, floor))
                 .orElse(false);
-        return byException ? ConditionResult.metWithException(ConditionCode.U2)
-                           : ConditionResult.notMet(ConditionCode.U2, RejectionReason.INSUFFICIENT_GPA);
+        if (!inTheBand) {
+            return ConditionResult.notMet(ConditionCode.U2, RejectionReason.INSUFFICIENT_GPA);
+        }
+        // Art. 21: „само по исклучок, доколку се исполнети дополнителните услови утврдени од
+        // советот“ — the floor only opens the question; the совет answers it (RC.8).
+        return switch (in.gpaException()) {
+            case APPROVED -> ConditionResult.metWithException(ConditionCode.U2);
+            case REJECTED -> ConditionResult.notMet(ConditionCode.U2, RejectionReason.INSUFFICIENT_GPA);
+            case PENDING -> ConditionResult.pending(ConditionCode.U2);
+        };
     }
 
     /**

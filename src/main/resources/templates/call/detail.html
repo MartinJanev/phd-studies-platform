@@ -28,7 +28,101 @@
             Publication needs every programme to have accredited mentors, and at least five months before teaching starts.
         </p>
     </form>
+    <!-- TX.19: Art. 20(1) — what still has no English version, before the button refuses. -->
+    <div th:if="${!missingEnglish.isEmpty()}" class="error" id="missing-english">
+        <span th:text="#{calls.englishMissingList}">No English version yet:</span>
+        <ul>
+            <li th:each="m : ${missingEnglish}"
+                th:text="${m.programmeCode != null} ? |${m.programmeCode}: #{${m.fieldKey}}| : #{${m.fieldKey}}">Selection criteria</li>
+        </ul>
+    </div>
     <p class="hint" th:unless="${nextStatus}" th:text="#{calls.archivedHint}">This конкурс is archived.</p>
+
+    <!-- TX.6. The рокови are shown at every status and editable at one: DRAFT. From
+         publication they are part of the public act (Art. 20(5), Art. 30) and V33 refuses
+         the change — so past DRAFT the page says so and offers no form. -->
+    <h2 id="schedule" th:text="#{calls.scheduleHeading}">Deadlines</h2>
+    <table>
+        <tbody>
+        <tr>
+            <th th:text="#{calls.submissionDeadline}">Submission deadline</th>
+            <td th:text="${#temporals.format(call.submissionDeadline, 'dd.MM.yyyy')}">01.01.2030</td>
+        </tr>
+        <tr>
+            <th th:text="#{calls.preliminaryListDate}">Preliminary list</th>
+            <td th:text="${#temporals.format(call.preliminaryListDate, 'dd.MM.yyyy')}">01.01.2030</td>
+        </tr>
+        <tr>
+            <th th:text="#{calls.appealDeadline}">Appeal deadline</th>
+            <td th:text="${#temporals.format(call.appealDeadline, 'dd.MM.yyyy')}">01.01.2030</td>
+        </tr>
+        <tr>
+            <th th:text="#{calls.appealDecisionDeadline}">Appeal decision deadline</th>
+            <td>
+                <span th:text="${#temporals.format(call.effectiveAppealDecisionDeadline(), 'dd.MM.yyyy')}">01.01.2030</span>
+                <!-- A конкурс from before V46 states none; the конечна листа bounds it. -->
+                <span class="hint" th:if="${call.appealDecisionDeadline == null}"
+                      th:text="#{calls.appealDecisionDeadline.implicit}">(the final list date)</span>
+            </td>
+        </tr>
+        <tr>
+            <th th:text="#{calls.finalListDate}">Final list</th>
+            <td th:text="${#temporals.format(call.finalListDate, 'dd.MM.yyyy')}">01.01.2030</td>
+        </tr>
+        <tr>
+            <th th:text="#{calls.enrollmentDeadline}">Enrollment deadline</th>
+            <td th:text="${#temporals.format(call.enrollmentDeadline, 'dd.MM.yyyy')}">01.01.2030</td>
+        </tr>
+        <tr>
+            <th th:text="#{calls.teachingStarts}">Teaching starts</th>
+            <td th:text="${#temporals.format(call.teachingStartsOn, 'dd.MM.yyyy')}">01.10.2030</td>
+        </tr>
+        </tbody>
+    </table>
+
+    <form th:if="${editable}" method="post" th:action="@{/calls/{id}/schedule(id=${call.id})}">
+        <label for="submissionDeadline" th:text="#{calls.submissionDeadline}">Submission deadline</label>
+        <input id="submissionDeadline" name="submissionDeadline" required
+               th:value="${#temporals.format(call.submissionDeadline, 'dd.MM.yyyy')}"
+               type="text" class="datefield" data-datepicker autocomplete="off" inputmode="numeric" th:placeholder="#{date.placeholder}" th:data-months="#{date.months}" th:data-weekdays="#{date.weekdays}" th:data-today-label="#{date.today}" th:data-clear-label="#{date.clear}" th:data-out-of-range-label="#{date.outOfRange}" data-chain="submissionDeadline|preliminaryListDate|appealDeadline|appealDecisionDeadline|finalListDate|enrollmentDeadline|teachingStartsOn">
+
+        <label for="preliminaryListDate" th:text="#{calls.preliminaryListDate}">Preliminary list</label>
+        <input id="preliminaryListDate" name="preliminaryListDate" required
+               th:value="${#temporals.format(call.preliminaryListDate, 'dd.MM.yyyy')}"
+               type="text" class="datefield" data-datepicker autocomplete="off" inputmode="numeric" th:placeholder="#{date.placeholder}" th:data-months="#{date.months}" th:data-weekdays="#{date.weekdays}" th:data-today-label="#{date.today}" th:data-clear-label="#{date.clear}" th:data-out-of-range-label="#{date.outOfRange}" data-chain="submissionDeadline|preliminaryListDate|appealDeadline|appealDecisionDeadline|finalListDate|enrollmentDeadline|teachingStartsOn">
+
+        <label for="appealDeadline" th:text="#{calls.appealDeadline}">Appeal deadline</label>
+        <input id="appealDeadline" name="appealDeadline" required
+               th:value="${#temporals.format(call.appealDeadline, 'dd.MM.yyyy')}"
+               type="text" class="datefield" data-datepicker autocomplete="off" inputmode="numeric" th:placeholder="#{date.placeholder}" th:data-months="#{date.months}" th:data-weekdays="#{date.weekdays}" th:data-today-label="#{date.today}" th:data-clear-label="#{date.clear}" th:data-out-of-range-label="#{date.outOfRange}" data-chain="submissionDeadline|preliminaryListDate|appealDeadline|appealDecisionDeadline|finalListDate|enrollmentDeadline|teachingStartsOn">
+
+        <!-- Art. 30: the рок за одлучување по приговори (V46, TX.20/RC.9). -->
+        <label for="appealDecisionDeadline" th:text="#{calls.appealDecisionDeadline}">Appeal decision deadline</label>
+        <input id="appealDecisionDeadline" name="appealDecisionDeadline" required
+               th:value="${call.appealDecisionDeadline != null} ? ${#temporals.format(call.appealDecisionDeadline, 'dd.MM.yyyy')} : ''"
+               type="text" class="datefield" data-datepicker autocomplete="off" inputmode="numeric" th:placeholder="#{date.placeholder}" th:data-months="#{date.months}" th:data-weekdays="#{date.weekdays}" th:data-today-label="#{date.today}" th:data-clear-label="#{date.clear}" th:data-out-of-range-label="#{date.outOfRange}" data-chain="submissionDeadline|preliminaryListDate|appealDeadline|appealDecisionDeadline|finalListDate|enrollmentDeadline|teachingStartsOn">
+
+        <label for="finalListDate" th:text="#{calls.finalListDate}">Final list</label>
+        <input id="finalListDate" name="finalListDate" required
+               th:value="${#temporals.format(call.finalListDate, 'dd.MM.yyyy')}"
+               type="text" class="datefield" data-datepicker autocomplete="off" inputmode="numeric" th:placeholder="#{date.placeholder}" th:data-months="#{date.months}" th:data-weekdays="#{date.weekdays}" th:data-today-label="#{date.today}" th:data-clear-label="#{date.clear}" th:data-out-of-range-label="#{date.outOfRange}" data-chain="submissionDeadline|preliminaryListDate|appealDeadline|appealDecisionDeadline|finalListDate|enrollmentDeadline|teachingStartsOn">
+
+        <label for="enrollmentDeadline" th:text="#{calls.enrollmentDeadline}">Enrollment deadline</label>
+        <input id="enrollmentDeadline" name="enrollmentDeadline" required
+               th:value="${#temporals.format(call.enrollmentDeadline, 'dd.MM.yyyy')}"
+               type="text" class="datefield" data-datepicker autocomplete="off" inputmode="numeric" th:placeholder="#{date.placeholder}" th:data-months="#{date.months}" th:data-weekdays="#{date.weekdays}" th:data-today-label="#{date.today}" th:data-clear-label="#{date.clear}" th:data-out-of-range-label="#{date.outOfRange}" data-chain="submissionDeadline|preliminaryListDate|appealDeadline|appealDecisionDeadline|finalListDate|enrollmentDeadline|teachingStartsOn">
+
+        <label for="teachingStartsOn" th:text="#{calls.teachingStarts}">Teaching starts</label>
+        <input id="teachingStartsOn" name="teachingStartsOn" required
+               th:value="${#temporals.format(call.teachingStartsOn, 'dd.MM.yyyy')}"
+               type="text" class="datefield" data-datepicker autocomplete="off" inputmode="numeric" th:placeholder="#{date.placeholder}" th:data-months="#{date.months}" th:data-weekdays="#{date.weekdays}" th:data-today-label="#{date.today}" th:data-clear-label="#{date.clear}" th:data-out-of-range-label="#{date.outOfRange}" data-chain="submissionDeadline|preliminaryListDate|appealDeadline|appealDecisionDeadline|finalListDate|enrollmentDeadline|teachingStartsOn">
+
+        <p class="hint" th:text="#{calls.rules}">Deadlines must be in order.</p>
+        <button class="btn" type="submit" th:text="#{calls.saveSchedule}">Save deadlines</button>
+    </form>
+    <p class="hint" th:unless="${editable}" th:text="#{calls.scheduleFrozen}">
+        The deadlines of a published call no longer change.
+    </p>
 
     <h2 th:text="#{calls.detailsHeading}">Конкурс details</h2>
     <table>
@@ -64,9 +158,53 @@
         </p>
         <button class="btn" type="submit" th:text="#{calls.saveDetails}">Save</button>
     </form>
+
     <p class="hint" th:unless="${editable}" th:text="#{calls.notEditable}">
         A published конкурс can no longer be edited.
     </p>
+
+    <!-- TX.19. Art. 20(1): „Конкурсот треба да биде објавен и на англиски јазик“. Every text
+         filled in Macedonian needs its English version before publication (V50, V52). -->
+    <h2 id="english" th:text="#{calls.englishHeading}">English version</h2>
+    <table>
+        <tbody>
+        <tr>
+            <th th:text="#{calls.name}">Name</th>
+            <td th:text="${call.nameEn}">Call</td>
+        </tr>
+        <tr>
+            <th th:text="#{calls.organizerUnit}">Organizer</th>
+            <td th:text="${call.organizerUnitEn} ?: '—'">FCSE</td>
+        </tr>
+        <tr>
+            <th th:text="#{calls.selectionCriteria}">Selection criteria</th>
+            <td class="prewrap" th:text="${call.selectionCriteriaEn} ?: '—'">…</td>
+        </tr>
+        <tr>
+            <th th:text="#{calls.otherElements}">Other elements</th>
+            <td class="prewrap" th:text="${call.otherElementsEn} ?: '—'">—</td>
+        </tr>
+        </tbody>
+    </table>
+
+    <form th:if="${editable}" method="post" th:action="@{/calls/{id}/english(id=${call.id})}">
+        <label for="nameEn" th:text="#{calls.name}">Name</label>
+        <input type="text" id="nameEn" name="nameEn" lang="en" th:value="${call.nameEn}" required>
+
+        <label for="organizerUnitEn" th:text="#{calls.organizerUnit}">Organizer</label>
+        <input type="text" id="organizerUnitEn" name="organizerUnitEn" lang="en" th:value="${call.organizerUnitEn}">
+
+        <label for="selectionCriteriaEn" th:text="#{calls.selectionCriteria}">Selection criteria</label>
+        <textarea id="selectionCriteriaEn" name="selectionCriteriaEn" lang="en" rows="3"
+                  th:text="${call.selectionCriteriaEn}"></textarea>
+
+        <label for="otherElementsEn" th:text="#{calls.otherElements}">Other elements</label>
+        <textarea id="otherElementsEn" name="otherElementsEn" lang="en" rows="2"
+                  th:text="${call.otherElementsEn}"></textarea>
+
+        <p class="hint" th:text="#{calls.englishHint}">Required before publication for every text filled in Macedonian.</p>
+        <button class="btn" type="submit" th:text="#{calls.saveDetails}">Save</button>
+    </form>
 
     <h2 th:text="#{calls.programmes}">Study programmes</h2>
     <p th:if="${programmes.isEmpty()}" th:text="#{calls.noProgrammes}">None added.</p>
@@ -125,6 +263,10 @@
 
         <label for="gpaMinException" th:text="#{calls.gpaException}">Exception floor (blank = none)</label>
         <input type="text" id="gpaMinException" name="gpaMinException" placeholder="7.50">
+
+        <!-- Art. 21, V48: the exception is granted only on the совет's own conditions. -->
+        <label for="gpaExceptionConditions" th:text="#{calls.gpaExceptionConditions}">Conditions for the exception</label>
+        <textarea id="gpaExceptionConditions" name="gpaExceptionConditions" rows="2"></textarea>
 
         <p class="hint" th:text="#{calls.thresholdHint}">Thresholds are per programme (Art. 23(2)); leave the exception blank if this programme grants none.</p>
         <button class="btn" type="submit" th:text="#{calls.add}">Add</button>

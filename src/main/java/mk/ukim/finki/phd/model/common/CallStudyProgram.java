@@ -46,6 +46,21 @@ public class CallStudyProgram {
     @Column(nullable = false)
     private Integer availableSlots;
 
+    /**
+     * Art. 8: the Стручен совет confirmed this programme's list of mentors (V47). Read-only
+     * here: written only by {@code CallStudyProgramRepository.confirmMentorList}, and cleared
+     * by the database when a DRAFT's list changes, so a stale copy must never write it back.
+     */
+    @Column(insertable = false, updatable = false)
+    private java.time.Instant mentorListConfirmedAt;
+
+    @Column(insertable = false, updatable = false)
+    private String mentorListConfirmedBy;
+
+    public boolean isMentorListConfirmed() {
+        return mentorListConfirmedAt != null;
+    }
+
     @Column(nullable = false, precision = 10, scale = 2)
     private BigDecimal tuitionAmount;
 
@@ -65,6 +80,13 @@ public class CallStudyProgram {
     /** Art. 21 exception floor; null when the programme grants no exception. */
     @Column(precision = 4, scale = 2)
     private BigDecimal gpaMinException;
+
+    /** Art. 21: the совет's additional conditions for the 7.50 exception; required with it (V48). */
+    private String gpaExceptionConditions;
+
+    /** Art. 20(1), V50: the English counterpart of {@link #gpaExceptionConditions}. */
+    @Column(columnDefinition = "text")
+    private String gpaExceptionConditionsEn;
 
     @Column(nullable = false, length = 8)
     private String englishLevelMin;
@@ -93,6 +115,17 @@ public class CallStudyProgram {
     /** Art. 23(2) / U5 дополнителни услови — the text the U5 decision is taken against. */
     @Column(columnDefinition = "text")
     private String additionalConditions;
+
+    // ---- the English version of the three texts above (Art. 20(1), V50, TX.19) --
+
+    @Column(columnDefinition = "text")
+    private String otherFeesEn;
+
+    @Column(columnDefinition = "text")
+    private String admissionConditionsEn;
+
+    @Column(columnDefinition = "text")
+    private String additionalConditionsEn;
 
     /**
      * The duration this конкурс advertises for the programme (Art. 20(5)): its own value

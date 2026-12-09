@@ -31,11 +31,14 @@ public class BoardController {
     private final FinalListService finalListService;
     private final ApplicationRepository applicationRepository;
     private final CurrentUser currentUser;
+    private final mk.ukim.finki.phd.service.admission.MentorService mentorService;
 
     public BoardController(CallService callService,
                            FinalListService finalListService,
                            ApplicationRepository applicationRepository,
-                           CurrentUser currentUser) {
+                           CurrentUser currentUser,
+                           mk.ukim.finki.phd.service.admission.MentorService mentorService) {
+        this.mentorService = mentorService;
         this.callService = callService;
         this.finalListService = finalListService;
         this.applicationRepository = applicationRepository;
@@ -59,6 +62,8 @@ public class BoardController {
     public String detail(@PathVariable Long id, Model model) {
         CallStudyProgram csp = callService.callStudyProgram(id);
         model.addAttribute("csp", csp);
+        // Art. 8: the board confirms the list of mentors before the конкурс is published (V47).
+        model.addAttribute("mentorList", mentorService.accreditedFor(id));
 
         Optional<AdmissionList> finalList = finalListService.getFinalList(id);
         model.addAttribute("finalList", finalList.orElse(null));
@@ -81,6 +86,13 @@ public class BoardController {
         }
 
         return "board/detail";
+    }
+
+    @PostMapping("/programmes/{id}/confirm-mentors")
+    public String confirmMentorList(@PathVariable Long id, RedirectAttributes redirect) {
+        mentorService.confirmMentorList(id, currentUser.requireUsername());
+        redirect.addFlashAttribute("noticeKey", "board.mentorList.done");
+        return "redirect:/board/programmes/" + id;
     }
 
     @PostMapping("/programmes/{id}/confirm")

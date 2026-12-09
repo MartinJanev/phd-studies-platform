@@ -63,9 +63,10 @@ VALUES (1, '2026/2027',
 
 -- Информатика grants the Art. 21 exception; КНИ does not.
 INSERT INTO call_study_program (id, call_id, study_program_id, available_slots, tuition_amount,
-                                ects_min, ects_min_integrated, gpa_min, gpa_min_exception, english_level_min)
-VALUES (1, 1, 1, 10, 60000.00, 300, 360, 8.00, 7.50, 'B2'),
-       (2, 1, 2, 15, 60000.00, 300, 360, 8.00, NULL, 'B2');
+                                ects_min, ects_min_integrated, gpa_min, gpa_min_exception, english_level_min,
+                                gpa_exception_conditions)
+VALUES (1, 1, 1, 10, 60000.00, 300, 360, 8.00, 7.50, 'B2', 'Објавен научен труд од областа.'),
+       (2, 1, 2, 15, 60000.00, 300, 360, 8.00, NULL, 'B2', NULL);
 
 INSERT INTO candidate (id, first_name, last_name, email, date_of_birth, citizenship,
                        identity_document_type, identity_document_number)
@@ -140,6 +141,13 @@ SELECT expect_reject('gpa exception STRICTER than rule rejected (8.50 > 8.00)',
   $$UPDATE call_study_program SET gpa_min_exception = 8.50 WHERE id = 1$$);
 SELECT expect_accept('gpa exception looser than rule accepted (7.50 <= 8.00)',
   $$UPDATE call_study_program SET gpa_min_exception = 7.50 WHERE id = 1$$);
+-- V48, Art. 21: the exception comes with the совет's conditions, stated
+SELECT expect_reject('an exception floor without its conditions rejected (csp_gpa_exception_conditions_ck)',
+  $$UPDATE call_study_program SET gpa_min_exception = 7.50, gpa_exception_conditions = NULL WHERE id = 1$$);
+SELECT expect_reject('nor with blank conditions',
+  $$UPDATE call_study_program SET gpa_exception_conditions = '   ' WHERE id = 1$$);
+SELECT expect_accept('no floor needs no conditions',
+  $$UPDATE call_study_program SET gpa_min_exception = NULL, gpa_exception_conditions = NULL WHERE id = 2$$);
 SELECT expect_reject('gpa_min out of 5..10 scale rejected',
   $$UPDATE call_study_program SET gpa_min = 11.00 WHERE id = 1$$);
 SELECT expect_reject('slots for a deleted конкурс: FK enforced',

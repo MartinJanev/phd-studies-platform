@@ -30,7 +30,9 @@ import java.util.Set;
 
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyCollection;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.BDDMockito.given;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
@@ -65,7 +67,7 @@ class EnrollmentControllerTest {
         given(currentUser.role()).willReturn(Optional.of(ActorRole.CANDIDATE));
         given(currentUser.requireUsername()).willReturn("ana");
         given(enrollment.acceptedApplicationsForCandidate("ana")).willReturn(List.of(contract.getApplication()));
-        given(enrollment.contractForDisplay(1L)).willReturn(Optional.of(contract));
+        given(enrollment.contractForDisplay(eq(1L), any(), any())).willReturn(Optional.of(contract));
         given(enrollment.signaturesFor(1L)).willReturn(List.of(signature(contract, SignatoryRole.STUDENT, "ana")));
         given(enrollment.dossierForDisplay(1L)).willReturn(Optional.empty());
 
@@ -86,7 +88,7 @@ class EnrollmentControllerTest {
         given(currentUser.role()).willReturn(Optional.of(ActorRole.CANDIDATE));
         given(currentUser.requireUsername()).willReturn("ana");
         given(enrollment.acceptedApplicationsForCandidate("ana")).willReturn(List.of(contract.getApplication()));
-        given(enrollment.contractForDisplay(1L)).willReturn(Optional.of(contract));
+        given(enrollment.contractForDisplay(eq(1L), any(), any())).willReturn(Optional.of(contract));
         given(enrollment.signaturesFor(1L)).willReturn(List.of(signature(contract, SignatoryRole.STUDENT, "ana")));
         given(enrollment.dossierForDisplay(1L)).willReturn(Optional.empty());
 
@@ -95,6 +97,37 @@ class EnrollmentControllerTest {
                 .andExpect(content().string(containsString("/enrollment/1/unsign")))
                 // already signed as студент, so nothing left to sign
                 .andExpect(content().string(not(containsString("/enrollment/1/sign"))));
+    }
+
+    @Test
+    @WithMockUser(username = "sluzba", roles = "ADMIN_OFFICE")
+    void the_sluzba_is_offered_no_signature_only_the_dean_signs() throws Exception {
+        // Art. 32(2): the декан signs. The служба used to affix it (RC.2).
+        StudyContract contract = contract();
+        given(currentUser.role()).willReturn(Optional.of(ActorRole.ADMIN_OFFICE));
+        given(currentUser.requireUsername()).willReturn("sluzba");
+        given(enrollment.contractForDisplay(eq(1L), any(), any())).willReturn(Optional.of(contract));
+        given(enrollment.signaturesFor(1L)).willReturn(List.of());
+        given(enrollment.dossierForDisplay(1L)).willReturn(Optional.empty());
+
+        mvc.perform(get("/enrollment/1"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("/enrollment/1/sign"))));
+    }
+
+    @Test
+    @WithMockUser(username = "dekan", roles = "DEAN")
+    void the_dean_reaches_the_contract_and_may_sign_it() throws Exception {
+        StudyContract contract = contract();
+        given(currentUser.role()).willReturn(Optional.of(ActorRole.DEAN));
+        given(currentUser.requireUsername()).willReturn("dekan");
+        given(enrollment.contractForDisplay(eq(1L), any(), any())).willReturn(Optional.of(contract));
+        given(enrollment.signaturesFor(1L)).willReturn(List.of());
+        given(enrollment.dossierForDisplay(1L)).willReturn(Optional.empty());
+
+        mvc.perform(get("/enrollment/1"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("/enrollment/1/sign")));
     }
 
     @Test
@@ -110,11 +143,11 @@ class EnrollmentControllerTest {
         given(currentUser.role()).willReturn(Optional.of(ActorRole.CANDIDATE));
         given(currentUser.requireUsername()).willReturn("ana");
         given(enrollment.acceptedApplicationsForCandidate("ana")).willReturn(List.of(contract.getApplication()));
-        given(enrollment.contractForDisplay(1L)).willReturn(Optional.of(contract));
+        given(enrollment.contractForDisplay(eq(1L), any(), any())).willReturn(Optional.of(contract));
         given(enrollment.signaturesFor(1L)).willReturn(List.of(
                 signature(contract, SignatoryRole.STUDENT, "ana"),
                 signature(contract, SignatoryRole.HEAD, "koordinator"),
-                signature(contract, SignatoryRole.DEAN, "sluzba")));
+                signature(contract, SignatoryRole.DEAN, "dekan")));
         given(enrollment.dossierForDisplay(1L)).willReturn(Optional.of(dossier));
 
         mvc.perform(get("/enrollment/1"))
@@ -125,26 +158,27 @@ class EnrollmentControllerTest {
 
     @Test
     @WithMockUser(username = "koordinator", roles = "COORDINATOR")
-    void staff_see_who_they_are_contracting_with_not_only_a_code() throws Exception {
+    void staff_see_who_they_are_contracting_with_but_never_the_code() throws Exception {
         StudyContract contract = contract();
         given(currentUser.role()).willReturn(Optional.of(ActorRole.COORDINATOR));
         given(currentUser.requireUsername()).willReturn("koordinator");
-        given(enrollment.contractsAwaitingEnrollment()).willReturn(List.of(contract));
+        given(enrollment.contractsAwaitingEnrollment(ActorRole.COORDINATOR, "koordinator")).willReturn(List.of(contract));
 
-        // Art. 32(2) makes the раководител a signatory; a signature page identified only by
-        // шифра does not say whose договор it is. Art. 26(3) anonymises the published листи,
-        // not this screen.
+        // Art. 32(2) makes the раководител a signatory, so the screen names the candidate.
+        // Art. 26(3) makes the шифра known only to the candidate and the совет: shown beside
+        // the name it would de-anonymise the published листи (RC.3).
         mvc.perform(get("/enrollment"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("INF-0001")))
+                .andExpect(content().string(not(containsString("INF-0001"))))
                 .andExpect(content().string(containsString("Ана Стојанова")));
 
-        given(enrollment.contractForDisplay(1L)).willReturn(Optional.of(contract));
+        given(enrollment.contractForDisplay(eq(1L), any(), any())).willReturn(Optional.of(contract));
         given(enrollment.signaturesFor(1L)).willReturn(List.of());
         given(enrollment.dossierForDisplay(1L)).willReturn(Optional.empty());
 
         mvc.perform(get("/enrollment/1"))
                 .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("INF-0001"))))
                 .andExpect(content().string(containsString("Ана Стојанова")));
     }
 
@@ -169,7 +203,7 @@ class EnrollmentControllerTest {
         given(currentUser.role()).willReturn(Optional.of(ActorRole.CANDIDATE));
         given(currentUser.requireUsername()).willReturn("ana");
         given(enrollment.acceptedApplicationsForCandidate("ana")).willReturn(List.of(contract.getApplication()));
-        given(enrollment.contractForDisplay(1L)).willReturn(Optional.empty());
+        given(enrollment.contractForDisplay(eq(1L), any(), any())).willReturn(Optional.empty());
 
         mvc.perform(get("/enrollment/1"))
                 .andExpect(status().is3xxRedirection())

@@ -25,21 +25,26 @@ import java.util.Optional;
  * academic check to the координатор in one place and to the совет in another, so V12 grants
  * the transitions to both. Callers pass the role from {@code CurrentUser}; nothing in this
  * service names one.
+ *
+ * <p><strong>Every method takes the actor</strong>, the reading ones included. A role bound
+ * to a study programme (V36 — today the координатор) sees and decides only the candidatures
+ * of its own programmes: the lists are filtered, and a single case outside them is refused
+ * with {@code AccessDeniedException}.
  */
 public interface AcademicReviewService {
 
-    /** Applications waiting at the academic gate, oldest first. */
-    List<Application> awaitingAcademicReview();
+    /** Applications waiting at the academic gate, oldest first — those this actor may review. */
+    List<Application> awaitingAcademicReview(ActorRole role, String actorUser);
 
     /**
      * Applications this gate has already ruled on, most recently decided first. Once decided
      * an application leaves the queue, and without this there is no way back to read the
      * reasoning — only the URL.
      */
-    List<Application> decidedApplications();
+    List<Application> decidedApplications(ActorRole role, String actorUser);
 
     /** Everything the eligibility screen renders for one application. */
-    EligibilityCase caseFor(Long applicationId);
+    EligibilityCase caseFor(Long applicationId, ActorRole role, String actorUser);
 
     /**
      * Record what has been assessed so far, and leave the application at the gate.
@@ -58,6 +63,8 @@ public interface AcademicReviewService {
                                          EnglishProofStatus englishProof,
                                          HumanDecision appropriateness,
                                          HumanDecision additionalConditions,
+                                         HumanDecision gpaException,
+                                         ActorRole role,
                                          String actorUser);
 
     /**
@@ -78,6 +85,7 @@ public interface AcademicReviewService {
                                  EnglishProofStatus englishProof,
                                  HumanDecision appropriateness,
                                  HumanDecision additionalConditions,
+                                 HumanDecision gpaException,
                                  ActorRole role,
                                  String actorUser);
 
@@ -118,6 +126,7 @@ public interface AcademicReviewService {
                            boolean decisionRecorded,
                            EnglishProofStatus recordedEnglishProof,
                            HumanDecision recordedAppropriateness,
-                           HumanDecision recordedAdditionalConditions) {
+                           HumanDecision recordedAdditionalConditions,
+                           HumanDecision recordedGpaException) {
     }
 }

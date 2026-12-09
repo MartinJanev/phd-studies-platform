@@ -355,8 +355,8 @@ export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
         <li>As <b>strucen</b>: <b>Стручен совет</b> → утврди and објави the конечна листа.</li>
         <li>As <b>ana</b>: <b>Запишување</b> → generate the договор. Try to confirm enrollment
           with <b>one</b> signature — refused.</li>
-        <li>Collect all three signatures (ana, koordinator, sluzba), then enrol with a матичен
-          број.</li>
+        <li>Collect all three signatures (ana, koordinator, dekan), then enrol; the матичен
+          број is assigned, not typed (Art. 89).</li>
       </ol>
       <div class="say">"Article 32 wants three signatures — the student, the programme head and
         the dean. The refusal at one signature is a trigger counting them at the moment of
@@ -413,7 +413,8 @@ export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
     <thead><tr><th>Login</th><th>Role</th><th>Where they appear</th></tr></thead>
     <tbody>
       <tr><td class="code-col">ana</td><td>Кандидат</td><td>Steps 02, 07 — has a draft ready</td></tr>
-      <tr><td class="code-col">sluzba</td><td>Административна служба</td><td>Step 03, and a dean signature in 07</td></tr>
+      <tr><td class="code-col">sluzba</td><td>Административна служба</td><td>Step 03</td></tr>
+      <tr><td class="code-col">dekan</td><td>Декан</td><td>The dean's signature in 07 (Art. 32(2))</td></tr>
       <tr><td class="code-col">sovet</td><td>Совет на студиската програма</td><td>Steps 04, 05, 06</td></tr>
       <tr><td class="code-col">koordinator</td><td>Координатор</td><td>Step 01, and a head signature in 07</td></tr>
       <tr><td class="code-col">strucen</td><td>Стручен совет</td><td>Step 07 — the конечна листа</td></tr>
@@ -484,11 +485,12 @@ export JAVA_HOME="$(/usr/libexec/java_home -v 17)"
 
   <div class="panel warn" style="margin-top:1rem">
     <p style="margin-top:0"><b>If he asks what's left:</b> all five slices are built and on
-      <code>main</code>. What remains is twelve cross-cutting items — and four of them
-      (TX.8, TX.10, TX.11, TX.12) are the same defect wearing different hats: a guard that checks
+      <code>main</code>. Of the cross-cutting items, four
+      (TX.8, TX.10, TX.11, TX.12) were the same defect wearing different hats: a guard that checks
       at write time and never again, so <code>application.status</code> can drift from a record
-      written beside it. Answering #5–#7 collapses those four into roughly one migration, plus a
-      status-history table for <code>call</code>, which doesn't exist yet.</p>
+      written beside it. TX.8 and TX.10 are closed (V34, V38): the drift is refused and undone only
+      explicitly. TX.11 still waits on #7 and on a status-history table for <code>call</code>,
+      which doesn't exist yet.</p>
   </div>
 </section>
 

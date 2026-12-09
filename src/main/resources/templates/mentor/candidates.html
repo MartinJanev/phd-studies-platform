@@ -13,59 +13,29 @@
     <p class="notice" th:if="${notAMentor}" th:text="#{mentor.notAMentor}">
         This account is not a mentor.</p>
 
-    <p th:if="${applications.isEmpty() and !notAMentor}" th:text="#{mentor.empty}">Nobody has proposed you yet.</p>
+    <th:block th:unless="${notAMentor}">
+        <p th:if="${awaiting.isEmpty() and decided.isEmpty()}" th:text="#{mentor.empty}">Nobody has proposed you yet.</p>
 
-    <table th:unless="${applications.isEmpty()}">
-        <thead>
-        <tr>
-            <th th:text="#{my.applications.code}">Code</th>
-            <th th:text="#{admin.candidate}">Candidate</th>
-            <th th:text="#{my.applications.status}">Status</th>
-            <th th:text="#{mentor.consent}">Consent</th>
-            <th th:text="#{mentor.subjects}">Subjects</th>
-        </tr>
-        </thead>
-        <tbody>
-        <tr th:each="a : ${applications}">
-            <td th:text="${a.applicationCode} ?: '—'">INF-…</td>
-            <td th:text="|${a.candidate.firstName} ${a.candidate.lastName}|">Ана</td>
-            <td th:text="#{'status.' + ${a.status}}">SUBMITTED</td>
-            <td class="actions">
-                <form method="post" th:action="@{/mentor/candidates/{id}/consent(id=${a.id})}" class="inline-form">
-                    <!-- Opens on the stage last recorded for this candidate, so submitting
-                         does not drop every row back to INITIAL. -->
-                    <select name="stage">
-                        <option value="INITIAL" th:text="#{mentor.initial}"
-                                th:selected="${lastStage[a.id] != 'FINAL'}">Initial</option>
-                        <option value="FINAL"   th:text="#{mentor.final}"
-                                th:selected="${lastStage[a.id] == 'FINAL'}">Final</option>
-                    </select>
-                    <button class="btn small" name="granted" value="true"  type="submit" th:text="#{mentor.grant}">Grant</button>
-                    <button class="btn small danger" name="granted" value="false" type="submit" th:text="#{mentor.refuse}">Refuse</button>
-                </form>
-            </td>
-            <td class="actions">
-                <!-- Subject selection opens on the конечна листа; before that the service
-                     would refuse, so the link is not offered. -->
-                <a th:if="${a.status == 'FINAL_ACCEPTED' or a.status == 'ENROLLED'}"
-                   class="btn small"
-                   th:href="@{/mentor/candidates/{id}/subjects(id=${a.id})}"
-                   th:text="#{mentor.subjects}">Subjects</a>
-                <span th:unless="${a.status == 'FINAL_ACCEPTED' or a.status == 'ENROLLED'}">—</span>
-            </td>
-        </tr>
-        </tbody>
-    </table>
+        <th:block th:unless="${awaiting.isEmpty() and decided.isEmpty()}">
+            <!-- TX.7: grouped by whether this mentor still owes an answer. The stage is not
+                 chosen here — it follows from the application's status (MentorCandidateRow). -->
+            <section id="awaiting">
+                <h2 th:text="#{mentor.awaiting}">Awaiting your consent</h2>
+                <p th:if="${awaiting.isEmpty()}" th:text="#{mentor.awaiting.empty}">Nothing is waiting on you.</p>
+                <table th:unless="${awaiting.isEmpty()}"
+                       th:insert="~{mentor/fragments :: candidateTable(rows=${awaiting})}"></table>
+            </section>
 
-    <h2 th:text="#{mentor.recorded}">Recorded consents</h2>
-    <p th:if="${consents.isEmpty()}" th:text="#{mentor.noConsents}">None yet.</p>
-    <table th:unless="${consents.isEmpty()}">
-        <tr th:each="c : ${consents}">
-            <td th:text="#{'mentor.' + ${c.stage}}">INITIAL</td>
-            <td th:text="${c.granted} ? #{mentor.granted} : #{mentor.refused}">granted</td>
-            <td th:text="${#temporals.format(c.decidedAt, 'dd.MM.yyyy')}">01.01.2026</td>
-        </tr>
-    </table>
+            <section id="decided">
+                <h2 th:text="#{mentor.decided}">Other candidates</h2>
+                <p class="hint" th:text="#{mentor.decided.hint}">Decided, or nothing due at this stage.</p>
+                <p th:if="${decided.isEmpty()}" th:text="#{mentor.decided.empty}">None.</p>
+                <table th:unless="${decided.isEmpty()}"
+                       th:insert="~{mentor/fragments :: candidateTable(rows=${decided})}"></table>
+            </section>
+        </th:block>
+    </th:block>
 </main>
+
 </body>
 </html>

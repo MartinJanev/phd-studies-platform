@@ -4,6 +4,11 @@
 <body>
 <nav th:replace="~{fragments :: nav}"></nav>
 <main class="container">
+    <p class="backlink">
+        <strong th:text="#{admin.nav.applications}">Applications</strong>
+        · <a th:href="@{/admin/calls}" th:text="#{admin.nav.calls}">Calls</a>
+        · <a th:href="@{/admin/coordinators}" th:text="#{admin.nav.coordinators}">Coordinators</a>
+    </p>
     <h1 th:text="#{admin.heading}">Administration</h1>
     <p class="lead" th:text="#{admin.intro}">Demo and administration tools.</p>
 
@@ -35,16 +40,58 @@
                         <option th:each="s : ${statuses}" th:if="${s.name() != 'DRAFT'}" th:value="${s}"
                                 th:text="#{'status.' + ${s}}" th:selected="${s.name() == a.status}">X</option>
                     </select>
+                    <!-- Art. 28(3), 29(3): leaving a final status needs a written reason (V49). -->
+                    <input type="text" name="note" maxlength="500" th:placeholder="#{admin.reason}">
                     <button class="btn small" type="submit" th:text="#{admin.setStatus}">Set</button>
                 </form>
                 <form method="post" th:action="@{/admin/applications/{id}/delete(id=${a.id})}" class="inline-form"
                       th:attr="onsubmit=|return confirm('#{admin.confirmDelete}')|">
                     <button class="btn small danger" type="submit" th:text="#{admin.delete}">Delete</button>
                 </form>
+                <!-- TX.8: an enrolled application leaves ENROLLED only this way (V34). -->
+                <button type="button" class="btn small danger"
+                        th:if="${a.status == 'ENROLLED' and matriculation.containsKey(a.id)}"
+                        th:attr="onclick=|document.getElementById('undo-${a.id}').showModal()|"
+                        th:text="#{admin.undo.button}">Undo enrollment</button>
+                <!-- TX.10: the совет's recorded decision is withdrawn only this way (V38). -->
+                <button type="button" class="btn small danger"
+                        th:if="${a.eligibilityOutcome != null and !matriculation.containsKey(a.id)}"
+                        th:attr="onclick=|document.getElementById('reopen-${a.id}').showModal()|"
+                        th:text="#{admin.reopen.button}">Reopen academic review</button>
             </td>
         </tr>
         </tbody>
     </table>
+
+    <dialog th:each="a : ${applications}" th:if="${a.eligibilityOutcome != null and !matriculation.containsKey(a.id)}"
+            th:id="|reopen-${a.id}|" class="modal">
+        <form method="post" th:action="@{/admin/applications/{id}/reopen-review(id=${a.id})}">
+            <h3 th:text="#{admin.reopen.heading}">Reopen academic review</h3>
+            <p th:text="#{admin.reopen.warning(${a.candidate.firstName + ' ' + a.candidate.lastName}, #{'eligibilityOutcome.' + ${a.eligibilityOutcome}})}">warning</p>
+            <label th:for="|rr${a.id}|" th:text="#{admin.undo.reason}">Reason</label>
+            <textarea th:id="|rr${a.id}|" name="reason" rows="2" required></textarea>
+            <div class="modal-actions">
+                <button type="button" class="btn ghost" onclick="this.closest('dialog').close()"
+                        th:text="#{admin.calls.cancel}">Cancel</button>
+                <button class="btn danger" type="submit" th:text="#{admin.reopen.confirm}">Reopen</button>
+            </div>
+        </form>
+    </dialog>
+
+    <dialog th:each="a : ${applications}" th:if="${a.status == 'ENROLLED' and matriculation.containsKey(a.id)}"
+            th:id="|undo-${a.id}|" class="modal">
+        <form method="post" th:action="@{/admin/applications/{id}/undo-enrollment(id=${a.id})}">
+            <h3 th:text="#{admin.undo.heading}">Undo enrollment</h3>
+            <p th:text="#{admin.undo.warning(${a.candidate.firstName + ' ' + a.candidate.lastName}, ${matriculation.get(a.id)})}">warning</p>
+            <label th:for="|ur${a.id}|" th:text="#{admin.undo.reason}">Reason</label>
+            <textarea th:id="|ur${a.id}|" name="reason" rows="2" required></textarea>
+            <div class="modal-actions">
+                <button type="button" class="btn ghost" onclick="this.closest('dialog').close()"
+                        th:text="#{admin.calls.cancel}">Cancel</button>
+                <button class="btn danger" type="submit" th:text="#{admin.undo.confirm}">Undo</button>
+            </div>
+        </form>
+    </dialog>
 
     <p class="hint" th:text="#{admin.note}">Forced changes are recorded in the audit trail as SYSTEM_ADMIN.</p>
 </main>

@@ -37,13 +37,17 @@ SET LOCAL app.admin_override = 'true';
 SET LOCAL app.actor_role = 'SYSTEM_ADMIN';
 SET LOCAL app.actor_user = 'demo-reset';
 SET LOCAL app.transition_note = 'demo reset';
+-- The досие goes first: an application cannot leave ENROLLED while it has one (V34).
+DELETE FROM doctoral_student_status_change;
+DELETE FROM doctoral_student_deadline_extension;
+DELETE FROM doctoral_student_hold;
+DELETE FROM doctoral_student;
 UPDATE application SET status = 'FINAL_ACCEPTED' WHERE status = 'ENROLLED';
 
 DELETE FROM admission_list_entry;
 DELETE FROM admission_list;
 DELETE FROM study_contract_signature;
 DELETE FROM study_contract;
-DELETE FROM doctoral_student;
 DELETE FROM appeal_document;
 DELETE FROM appeal;
 DELETE FROM application_condition_result;
@@ -58,6 +62,15 @@ DELETE FROM app_user WHERE email IN
     ('bojan@example.mk', 'vera@example.mk', 'goran@example.mk', 'marija@example.mk', 'nikola@example.mk');
 DELETE FROM candidate WHERE email IN
     ('bojan@example.mk', 'vera@example.mk', 'goran@example.mk', 'marija@example.mk', 'nikola@example.mk');
+
+-- Step 05 closes the конкурс before forming the листи (Art. 26(1), V40), and V15 lets a
+-- конкурс's lifecycle move only forwards, on purpose. A reset is the one place that needs it
+-- backwards, so it lifts that one trigger for this one statement, inside this transaction,
+-- and only for the демо конкурс, which DevDataSeeder created PUBLISHED. Before the inserts
+-- below: a closed конкурс accepts no submission (V27).
+ALTER TABLE call DISABLE TRIGGER call_lifecycle_tg;
+UPDATE call SET status = 'PUBLISHED' WHERE status IN ('ACTIVE', 'CLOSED');
+ALTER TABLE call ENABLE TRIGGER call_lifecycle_tg;
 
 -- Two places, three eligible candidates: the capacity line becomes visible.
 UPDATE call_study_program SET available_slots = 2 WHERE id = 1;   -- ИНФ 2026/2027
@@ -81,6 +94,13 @@ SELECT v.username,
   JOIN (VALUES ('bojan@example.mk','bojan'), ('vera@example.mk','vera'),
                ('goran@example.mk','goran'), ('marija@example.mk','marija'),
                ('nikola@example.mk','nikola')) AS v(email, username) ON v.email = c.email;
+
+-- The dean signs the договор (Art. 32(2), V42). A database seeded before V42 has no such
+-- account, so make sure it exists; on a fresh one DevDataSeeder already created it.
+INSERT INTO app_user (username, password_hash, full_name, email, role, active)
+SELECT 'dekan', (SELECT password_hash FROM app_user WHERE username = 'ana'),
+       'Декан', 'dekan@finki.ukim.mk', 'DEAN', TRUE
+ WHERE NOT EXISTS (SELECT 1 FROM app_user WHERE username = 'dekan');
 
 -- ---------------------------------------------------------------------------
 -- The candidatures, staged at the point each screen needs
@@ -154,13 +174,28 @@ UPDATE application a SET status = 'UNDER_ACADEMIC_REVIEW',
        application_code = 'KNI-2026-GORAN1', submitted_at = now()
   FROM candidate c WHERE c.id = a.candidate_id AND c.email = 'goran@example.mk';
 
-UPDATE application a SET status = 'ELIGIBLE',
+-- Марија and Никола are staged as DECIDED, not merely as ELIGIBLE: since V38 a status of
+-- ELIGIBLE needs the совет's recorded decision behind it, and the decision is written at the
+-- gate. So: to the gate, the five conditions, then the decision with the move away from it.
+UPDATE application a SET status = 'UNDER_ACADEMIC_REVIEW',
        application_code = 'INF-2026-MARIJA', submitted_at = now()
   FROM candidate c WHERE c.id = a.candidate_id AND c.email = 'marija@example.mk';
 
-UPDATE application a SET status = 'ELIGIBLE',
+UPDATE application a SET status = 'UNDER_ACADEMIC_REVIEW',
        application_code = 'INF-2026-NIKOLA', submitted_at = now()
   FROM candidate c WHERE c.id = a.candidate_id AND c.email = 'nikola@example.mk';
+
+INSERT INTO application_condition_result (application_id, condition_code, outcome, evaluated_by, evaluated_at)
+SELECT a.id, u.code, 'MET', 'demo-reset', now()
+  FROM application a
+  JOIN candidate c ON c.id = a.candidate_id
+ CROSS JOIN (VALUES ('U1'), ('U2'), ('U3'), ('U4'), ('U5')) AS u(code)
+ WHERE c.email IN ('marija@example.mk', 'nikola@example.mk');
+
+UPDATE application a SET status = 'ELIGIBLE', eligibility_outcome = 'ELIGIBLE',
+       eligibility_evaluated_by = 'demo-reset', eligibility_evaluated_at = now()
+  FROM candidate c WHERE c.id = a.candidate_id
+   AND c.email IN ('marija@example.mk', 'nikola@example.mk');
 
 COMMIT;
 

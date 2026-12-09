@@ -18,6 +18,12 @@ public enum ActorRole {
 
     SP_COUNCIL,
     DOCTORAL_BOARD,
+    /**
+     * Декан/директор. Signs the договор за студирање (Art. 32(2)), and nothing else: like the
+     * mentor, performs no status transition. Added by V42 (RC.2), because the служба used to
+     * affix the dean's signature.
+     */
+    DEAN,
 
     /**
      * Unrestricted: may perform any transition (V10). For administration and demos —

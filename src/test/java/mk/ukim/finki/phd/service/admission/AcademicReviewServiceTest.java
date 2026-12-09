@@ -53,12 +53,15 @@ class AcademicReviewServiceTest {
 
     @Autowired AcademicReviewService service;
     @Autowired JdbcTemplate jdbc;
+    @Autowired mk.ukim.finki.phd.service.common.AdminService admin;
+    @Autowired mk.ukim.finki.phd.service.common.ApplicationTransitionService transitions;
+    @Autowired org.springframework.transaction.PlatformTransactionManager txManager;
 
     @BeforeEach
     void seed() {
         jdbc.execute("""
             TRUNCATE application_condition_result, application_status_change, prior_education,
-                     application, call_study_program, candidate, call, study_program
+                     application, app_user, call_study_program, candidate, call, study_program
             RESTART IDENTITY CASCADE
             """);
         jdbc.execute("""
@@ -80,9 +83,9 @@ class AcademicReviewServiceTest {
             -- on КНИ and eligible-with-exception on Информатика, and neither number is in code.
             INSERT INTO call_study_program (id, call_id, study_program_id, available_slots, tuition_amount,
                                             ects_min, ects_min_integrated, gpa_min, gpa_min_exception,
-                                            english_level_min)
-            VALUES (1,1,1,10,60000,300,360,8.00,7.50,'B2'),
-                   (2,1,2,10,60000,300,360,8.00,NULL,'B2');
+                                            english_level_min, gpa_exception_conditions)
+            VALUES (1,1,1,10,60000,300,360,8.00,7.50,'B2','Објавен научен труд од областа.'),
+                   (2,1,2,10,60000,300,360,8.00,NULL,'B2',NULL);
 
             INSERT INTO candidate (id, first_name, last_name, email, date_of_birth, citizenship,
                                    identity_document_type, identity_document_number)
@@ -91,6 +94,13 @@ class AcademicReviewServiceTest {
                    (3,'Вера','Илиева','vera@example.mk', DATE '1996-02-11','MK','NATIONAL_ID','1102996455013'),
                    (4,'Горан','Наумов','goran@example.mk', DATE '1995-03-12','MK','NATIONAL_ID','1203995455014'),
                    (5,'Дарко','Ристов','darko@example.mk', DATE '1994-05-13','MK','NATIONAL_ID','1305994455015');
+
+            -- V36: a координатор acts only on the programmes assigned to them — here КНИ, where
+            -- applications 1, 2, 4 and 5 are. Application 3 is on Информатика and is not theirs.
+            INSERT INTO app_user (id, username, password_hash, full_name, email, role, active)
+            VALUES (1,'koordinator','x','Координатор','k@finki.mk','COORDINATOR',TRUE);
+            INSERT INTO app_user_study_program (app_user_id, study_program_id, assigned_by)
+            VALUES (1,2,'test');
 
             INSERT INTO application (id, candidate_id, call_study_program_id, application_code, status, submitted_at)
             VALUES (1,1,2,'INF-0001','UNDER_ACADEMIC_REVIEW', TIMESTAMPTZ '2030-04-20 10:00Z'),
@@ -124,7 +134,7 @@ class AcademicReviewServiceTest {
 
     @Test
     void the_queue_holds_everyone_at_the_academic_gate_and_is_renderable_after_the_transaction() {
-        var queue = service.awaitingAcademicReview();
+        var queue = service.awaitingAcademicReview(ActorRole.SP_COUNCIL, "sovet");
 
         assertThat(queue).hasSize(5);
         // The queue screen walks these after the transaction closes (open-in-view=false).
@@ -140,7 +150,7 @@ class AcademicReviewServiceTest {
 
     @Test
     void ects_is_summed_across_cycles_but_the_gpa_shown_is_the_lowest_never_the_average() {
-        var c = service.caseFor(1L);
+        var c = service.caseFor(1L, ActorRole.SP_COUNCIL, "sovet");
 
         // «збирно» — 180 + 120
         assertThat(c.totalEcts()).isEqualByComparingTo(new BigDecimal("300"));
@@ -152,7 +162,7 @@ class AcademicReviewServiceTest {
 
     @Test
     void an_unsaved_case_previews_u1_to_u3_instead_of_five_blank_rows() {
-        var c = service.caseFor(1L);
+        var c = service.caseFor(1L, ActorRole.SP_COUNCIL, "sovet");
 
         assertThat(c.decisionRecorded()).isFalse();
         assertThat(c.conditions()).hasSize(5);
@@ -173,7 +183,7 @@ class AcademicReviewServiceTest {
     void a_failed_condition_carries_its_reason_onto_the_screen() {
         decide(1L, EnglishProofStatus.PROVEN, HumanDecision.APPROVED, HumanDecision.APPROVED, ActorRole.SP_COUNCIL);
 
-        var c = service.caseFor(1L);
+        var c = service.caseFor(1L, ActorRole.SP_COUNCIL, "sovet");
         assertThat(c.decisionRecorded()).isTrue();
         var u2 = c.conditions().stream().filter(r -> r.condition() == ConditionCode.U2).findFirst().orElseThrow();
         assertThat(u2.outcome()).isEqualTo(ConditionOutcome.NOT_MET);
@@ -195,7 +205,7 @@ class AcademicReviewServiceTest {
                     UPDATE prior_education SET gpa = 9.50 WHERE application_id = 1 AND kind = 'FIRST_CYCLE';
                 END $$""");
 
-        var c = service.caseFor(1L);
+        var c = service.caseFor(1L, ActorRole.SP_COUNCIL, "sovet");
         var u2 = c.conditions().stream().filter(r -> r.condition() == ConditionCode.U2).findFirst().orElseThrow();
         assertThat(u2.outcome()).isEqualTo(ConditionOutcome.NOT_MET);
         assertThat(u2.reason()).isEqualTo(RejectionReason.INSUFFICIENT_GPA);
@@ -205,8 +215,8 @@ class AcademicReviewServiceTest {
     void decided_applications_can_be_found_again_after_they_leave_the_queue() {
         decide(2L, EnglishProofStatus.PROVEN, HumanDecision.APPROVED, HumanDecision.APPROVED, ActorRole.SP_COUNCIL);
 
-        assertThat(service.awaitingAcademicReview()).extracting(a -> a.getId()).doesNotContain(2L);
-        var decided = service.decidedApplications();
+        assertThat(service.awaitingAcademicReview(ActorRole.SP_COUNCIL, "sovet")).extracting(a -> a.getId()).doesNotContain(2L);
+        var decided = service.decidedApplications(ActorRole.SP_COUNCIL, "sovet");
         assertThat(decided).extracting(a -> a.getId()).contains(2L);
         // renderable after the transaction closes, same rule as the queue
         decided.forEach(a -> assertThat(a.getCandidate().getFirstName()).isNotBlank());
@@ -221,6 +231,23 @@ class AcademicReviewServiceTest {
 
         assertThat(evaluation.outcome()).contains(EligibilityOutcome.ELIGIBLE);
         assertThat(status(2L)).isEqualTo("ELIGIBLE");
+    }
+
+    @Test
+    void the_exception_waits_for_the_council_to_judge_its_conditions() {
+        // Art. 21: below 8 but at least 7.5 „само по исклучок, доколку се исполнети
+        // дополнителните услови утврдени од советот“. Clearing the floor is not enough (RC.8).
+        EligibilityEvaluation pending = service.decide(3L, EnglishProofStatus.PROVEN,
+                HumanDecision.APPROVED, HumanDecision.APPROVED, HumanDecision.PENDING,
+                ActorRole.SP_COUNCIL, "sovet");
+        assertThat(pending.outcome()).isEmpty();
+        assertThat(status(3L)).isEqualTo("UNDER_ACADEMIC_REVIEW");
+
+        EligibilityEvaluation refused = service.decide(3L, EnglishProofStatus.PROVEN,
+                HumanDecision.APPROVED, HumanDecision.APPROVED, HumanDecision.REJECTED,
+                ActorRole.SP_COUNCIL, "sovet");
+        assertThat(refused.outcome()).contains(EligibilityOutcome.INELIGIBLE);
+        assertThat(status(3L)).isEqualTo("INELIGIBLE");
     }
 
     @Test
@@ -288,7 +315,7 @@ class AcademicReviewServiceTest {
         // should still be able to put U3, U4 and U5 on the record first — under a single
         // save-and-conclude button the first save closed the gate and froze them at PENDING.
         service.saveAssessment(1L, EnglishProofStatus.UNVERIFIED, HumanDecision.PENDING,
-                HumanDecision.PENDING, "sovet");
+                HumanDecision.PENDING, HumanDecision.PENDING, ActorRole.SP_COUNCIL, "sovet");
 
         assertThat(status(1L)).isEqualTo("UNDER_ACADEMIC_REVIEW");
         // no overall outcome yet — a partial assessment must not make it look decided
@@ -297,12 +324,12 @@ class AcademicReviewServiceTest {
 
         // come back and complete the rest, as many times as needed
         service.saveAssessment(1L, EnglishProofStatus.PROVEN, HumanDecision.APPROVED,
-                HumanDecision.PENDING, "sovet");
+                HumanDecision.PENDING, HumanDecision.PENDING, ActorRole.SP_COUNCIL, "sovet");
         service.saveAssessment(1L, EnglishProofStatus.PROVEN, HumanDecision.APPROVED,
-                HumanDecision.APPROVED, "sovet");
+                HumanDecision.APPROVED, HumanDecision.PENDING, ActorRole.SP_COUNCIL, "sovet");
         assertThat(status(1L)).isEqualTo("UNDER_ACADEMIC_REVIEW");
 
-        var c = service.caseFor(1L);
+        var c = service.caseFor(1L, ActorRole.SP_COUNCIL, "sovet");
         assertThat(outcome(c.conditions(), ConditionCode.U3)).isEqualTo(ConditionOutcome.MET);
         assertThat(outcome(c.conditions(), ConditionCode.U4)).isEqualTo(ConditionOutcome.MET);
         assertThat(outcome(c.conditions(), ConditionCode.U5)).isEqualTo(ConditionOutcome.MET);
@@ -320,11 +347,11 @@ class AcademicReviewServiceTest {
     void saving_an_assessment_never_transitions_even_when_the_outcome_is_conclusive() {
         // Everything passes for application 2, but saving is not concluding.
         service.saveAssessment(2L, EnglishProofStatus.PROVEN, HumanDecision.APPROVED,
-                HumanDecision.APPROVED, "sovet");
+                HumanDecision.APPROVED, HumanDecision.PENDING, ActorRole.SP_COUNCIL, "sovet");
 
         assertThat(status(2L)).isEqualTo("UNDER_ACADEMIC_REVIEW");
-        assertThat(service.awaitingAcademicReview()).extracting(a -> a.getId()).contains(2L);
-        assertThat(service.decidedApplications()).extracting(a -> a.getId()).doesNotContain(2L);
+        assertThat(service.awaitingAcademicReview(ActorRole.SP_COUNCIL, "sovet")).extracting(a -> a.getId()).contains(2L);
+        assertThat(service.decidedApplications(ActorRole.SP_COUNCIL, "sovet")).extracting(a -> a.getId()).doesNotContain(2L);
     }
 
     // ── the outcome that is NOT a verdict ───────────────────────────────────────────────
@@ -337,10 +364,10 @@ class AcademicReviewServiceTest {
         assertThat(evaluation.outcome()).isEmpty();
         // Still at the gate. A question nobody has answered is not a rejection.
         assertThat(status(2L)).isEqualTo("UNDER_ACADEMIC_REVIEW");
-        assertThat(service.awaitingAcademicReview()).extracting(a -> a.getId()).contains(2L);
+        assertThat(service.awaitingAcademicReview(ActorRole.SP_COUNCIL, "sovet")).extracting(a -> a.getId()).contains(2L);
 
         // and the screen re-opens on what was decided, so the reviewer can finish later
-        var c = service.caseFor(2L);
+        var c = service.caseFor(2L, ActorRole.SP_COUNCIL, "sovet");
         assertThat(c.recordedAppropriateness()).isEqualTo(HumanDecision.PENDING);
         assertThat(c.recordedEnglishProof()).isEqualTo(EnglishProofStatus.PROVEN);
     }
@@ -372,24 +399,21 @@ class AcademicReviewServiceTest {
                  WHERE application_id = 2 AND condition_code = 'U4'
                 """, String.class)).isEqualTo("MET");
         assertThat(status(2L)).isEqualTo("ELIGIBLE");
-        assertThat(service.caseFor(2L).open()).isFalse();
+        assertThat(service.caseFor(2L, ActorRole.SP_COUNCIL, "sovet").open()).isFalse();
     }
 
     // ── who may act ─────────────────────────────────────────────────────────────────────
 
     @Test
-    void the_coordinator_may_perform_the_academic_check_as_well_as_the_council() {
-        // The specification gives this check to the координатор in one place and the совет in
-        // another, so V12 grants both. Neither is hardcoded anywhere; if the professor settles
-        // it, one row leaves allowed_transition and this test changes with it.
-        decide(2L, EnglishProofStatus.PROVEN, HumanDecision.APPROVED, HumanDecision.APPROVED,
-                ActorRole.COORDINATOR);
+    void the_coordinator_cannot_conclude_the_academic_check() {
+        // Art. 23(1): the совет decides whether prior studies are appropriate. The координатор
+        // may prepare the assessment, but concluding it is the совет's act; V39 took back the
+        // rows V12 had copied (RC.1).
+        assertThatThrownBy(() -> decide(2L, EnglishProofStatus.PROVEN,
+                HumanDecision.APPROVED, HumanDecision.APPROVED, ActorRole.COORDINATOR))
+                .isInstanceOf(TransitionNotAllowedException.class);
 
-        assertThat(status(2L)).isEqualTo("ELIGIBLE");
-        assertThat(jdbc.queryForObject("""
-                SELECT actor_role FROM application_status_change
-                 WHERE application_id = 2 AND to_status = 'ELIGIBLE'
-                """, String.class)).isEqualTo("COORDINATOR");
+        assertThat(status(2L)).isEqualTo("UNDER_ACADEMIC_REVIEW");
     }
 
     @Test
@@ -401,11 +425,151 @@ class AcademicReviewServiceTest {
         assertThat(status(2L)).isEqualTo("UNDER_ACADEMIC_REVIEW");
     }
 
+    // ── TX.10 / V38: the status and the recorded decision cannot disagree ───────────────
+    // Application 2 meets every condition; the tests below decide it, then try to pull the
+    // status and the outcome apart the way the SYSTEM_ADMIN override used to.
+
+    private void decideTwoEligible() {
+        decide(2L, EnglishProofStatus.NOT_PROVEN, HumanDecision.APPROVED, HumanDecision.APPROVED,
+                ActorRole.SP_COUNCIL);
+        assertThat(status(2L)).isEqualTo("ELIGIBLE");
+    }
+
+    private String outcomeOf(Long id) {
+        return jdbc.queryForObject("SELECT eligibility_outcome FROM application WHERE id = ?", String.class, id);
+    }
+
+    private boolean inQueue(Long id) {
+        return service.awaitingAcademicReview(ActorRole.SP_COUNCIL, "sovet").stream()
+                .anyMatch(a -> a.getId().equals(id));
+    }
+
+    private boolean inDecided(Long id) {
+        return service.decidedApplications(ActorRole.SP_COUNCIL, "sovet").stream()
+                .anyMatch(a -> a.getId().equals(id));
+    }
+
+    /** Raw SQL as SYSTEM_ADMIN, committed — what the override, or psql, would do. */
+    private void asAdmin(String sql) {
+        new org.springframework.transaction.support.TransactionTemplate(txManager).executeWithoutResult(tx -> {
+            jdbc.queryForObject("SELECT set_config('app.actor_role', 'SYSTEM_ADMIN', true)", String.class);
+            jdbc.queryForObject("SELECT set_config('app.actor_user', 'admin', true)", String.class);
+            jdbc.update(sql);
+        });
+    }
+
+    /** V38 {@code application_status_outcome_tg}: it used to stand in the queue AND the decided list. */
+    @Test
+    void a_decided_application_cannot_be_moved_back_to_the_gate_with_its_decision() {
+        decideTwoEligible();
+
+        assertThatThrownBy(() -> transitions.transition(2L, mk.ukim.finki.phd.model.enumerations.ApplicationStatus.UNDER_ACADEMIC_REVIEW,
+                ActorRole.SYSTEM_ADMIN, "admin"))
+                .hasStackTraceContaining("still carries the academic decision ELIGIBLE");
+        assertThatThrownBy(() -> asAdmin("UPDATE application SET status = 'SUBMITTED' WHERE id = 2"))
+                .hasStackTraceContaining("still carries the academic decision ELIGIBLE");
+        // The admin screen's path says which way out there is, as a message key.
+        assertThatThrownBy(() -> admin.forceStatus(2L, mk.ukim.finki.phd.model.enumerations.ApplicationStatus.UNDER_ACADEMIC_REVIEW, "admin", null))
+                .isInstanceOf(IllegalStateException.class).hasMessage("admin.error.decidedNeedsReopen");
+
+        assertThat(status(2L)).isEqualTo("ELIGIBLE");
+        assertThat(inQueue(2L)).isFalse();
+        assertThat(inDecided(2L)).isTrue();
+    }
+
+    /** V38 {@code application_status_outcome_tg}: it used to be in NEITHER list. */
+    @Test
+    void an_application_cannot_be_made_eligible_without_the_councils_decision() {
+        for (String to : new String[]{"ELIGIBLE", "RANKED"}) {
+            assertThatThrownBy(() -> asAdmin("UPDATE application SET status = '" + to + "' WHERE id = 2"))
+                    .hasStackTraceContaining("recorded no such decision");
+        }
+        assertThatThrownBy(() -> admin.forceStatus(2L, mk.ukim.finki.phd.model.enumerations.ApplicationStatus.ELIGIBLE, "admin", null))
+                .isInstanceOf(IllegalStateException.class).hasMessage("admin.error.outcomeDisagrees");
+        assertThat(status(2L)).isEqualTo("UNDER_ACADEMIC_REVIEW");
+
+        // ...nor against it: decided ELIGIBLE, then forced INELIGIBLE.
+        decideTwoEligible();
+        assertThatThrownBy(() -> asAdmin("UPDATE application SET status = 'INELIGIBLE' WHERE id = 2"))
+                .hasStackTraceContaining("is INELIGIBLE but");
+        assertThatThrownBy(() -> admin.forceStatus(2L, mk.ukim.finki.phd.model.enumerations.ApplicationStatus.INELIGIBLE, "admin", null))
+                .hasMessage("admin.error.outcomeDisagrees");
+        assertThat(status(2L)).isEqualTo("ELIGIBLE");
+    }
+
+    /** V38 {@code application_outcome_at_gate_tg}: the decision is written at the gate and nowhere else. */
+    @Test
+    void a_recorded_decision_cannot_be_cleared_or_rewritten_under_a_later_status() {
+        decideTwoEligible();
+
+        assertThatThrownBy(() -> jdbc.update(
+                "UPDATE application SET eligibility_outcome = NULL, eligibility_evaluated_by = NULL, "
+                        + "eligibility_evaluated_at = NULL WHERE id = 2"))
+                .hasStackTraceContaining("is decided at the academic gate and may not be changed");
+
+        assertThat(outcomeOf(2L)).isEqualTo("ELIGIBLE");
+        assertThat(inDecided(2L)).isTrue();
+    }
+
+    /** A saved decision that the status never followed would also be "in both". */
+    @Test
+    void a_decision_recorded_at_the_gate_must_leave_it_in_the_same_transaction() {
+        jdbc.update("INSERT INTO application_condition_result "
+                + "(application_id, condition_code, outcome, evaluated_by, evaluated_at) "
+                + "SELECT 2, c, 'MET', 'sovet', now() FROM unnest(ARRAY['U1','U2','U3','U4','U5']) AS c");
+
+        assertThatThrownBy(() -> jdbc.update(
+                "UPDATE application SET eligibility_outcome = 'ELIGIBLE', eligibility_evaluated_by = 'sovet', "
+                        + "eligibility_evaluated_at = now() WHERE id = 2"))
+                .hasStackTraceContaining("still carries the academic decision ELIGIBLE");
+        assertThat(outcomeOf(2L)).isNull();
+    }
+
+    @Test
+    void reopening_the_academic_review_withdraws_the_decision_and_returns_the_status_and_records_both() {
+        decideTwoEligible();
+
+        admin.reopenAcademicReview(2L, "admin", "  decided on the wrong transcript  ");
+
+        assertThat(status(2L)).isEqualTo("UNDER_ACADEMIC_REVIEW");
+        assertThat(outcomeOf(2L)).isNull();
+        assertThat(inQueue(2L)).isTrue();
+        assertThat(inDecided(2L)).isFalse();
+        var audit = jdbc.queryForMap("SELECT from_status, to_status, actor_role, actor_user, note "
+                + "FROM application_status_change WHERE application_id = 2 ORDER BY id DESC LIMIT 1");
+        assertThat(audit.get("from_status")).isEqualTo("ELIGIBLE");
+        assertThat(audit.get("to_status")).isEqualTo("UNDER_ACADEMIC_REVIEW");
+        assertThat(audit.get("actor_role")).isEqualTo("SYSTEM_ADMIN");
+        assertThat(audit.get("actor_user")).isEqualTo("admin");
+        assertThat((String) audit.get("note")).contains("was ELIGIBLE, recorded by sovet")
+                .endsWith("decided on the wrong transcript");
+        // The working assessment stays, and the совет decides again from the gate.
+        assertThat(jdbc.queryForObject(
+                "SELECT count(*) FROM application_condition_result WHERE application_id = 2", Integer.class))
+                .isEqualTo(5);
+        decideTwoEligible();
+        assertThat(inDecided(2L)).isTrue();
+    }
+
+    @Test
+    void a_reopen_needs_a_reason_and_a_decision_to_withdraw() {
+        assertThatThrownBy(() -> admin.reopenAcademicReview(2L, "admin", "mistake"))
+                .isInstanceOf(IllegalStateException.class).hasMessage("admin.reopen.error.notDecided");
+
+        decideTwoEligible();
+        assertThatThrownBy(() -> admin.reopenAcademicReview(2L, "admin", "   "))
+                .isInstanceOf(IllegalArgumentException.class).hasMessage("admin.reopen.error.reason");
+        assertThat(status(2L)).isEqualTo("ELIGIBLE");
+        assertThat(outcomeOf(2L)).isEqualTo("ELIGIBLE");
+    }
+
     // ── helpers ─────────────────────────────────────────────────────────────────────────
 
+    /** The existing scenarios: where the GPA falls in the exception band, the совет grants it. */
     private EligibilityEvaluation decide(Long id, EnglishProofStatus english,
                                          HumanDecision u4, HumanDecision u5, ActorRole role) {
-        return service.decide(id, english, u4, u5, role, "sovet");
+        return service.decide(id, english, u4, u5, HumanDecision.APPROVED, role,
+                role == ActorRole.COORDINATOR ? "koordinator" : "sovet");
     }
 
     private static ConditionOutcome outcome(java.util.List<mk.ukim.finki.phd.eligibility.ConditionResult> rs,

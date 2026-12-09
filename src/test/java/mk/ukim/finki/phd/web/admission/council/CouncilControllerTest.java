@@ -52,7 +52,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /** The council's screens, rendered for real — a broken expression fails these at render time. */
 @WebMvcTest(CouncilController.class)
-@Import(SecurityConfig.class)
+@Import({SecurityConfig.class, mk.ukim.finki.phd.web.common.ErrorKeys.class})
 class CouncilControllerTest {
 
     @Autowired MockMvc mvc;
@@ -62,10 +62,17 @@ class CouncilControllerTest {
     @MockBean mk.ukim.finki.phd.service.common.CallService calls;
     @MockBean CurrentUser currentUser;
 
+    /** Every call now carries the actor (V36); a test that cares who it is overrides this. */
+    @org.junit.jupiter.api.BeforeEach
+    void actingAsTheCouncil() {
+        given(currentUser.role()).willReturn(Optional.of(ActorRole.SP_COUNCIL));
+        given(currentUser.requireUsername()).willReturn("sovet");
+    }
+
     @Test
     @WithMockUser(username = "sovet", roles = "SP_COUNCIL")
     void the_queue_lists_who_is_waiting_at_the_academic_gate() throws Exception {
-        given(academicReview.awaitingAcademicReview()).willReturn(List.of(application()));
+        given(academicReview.awaitingAcademicReview(any(), any())).willReturn(List.of(application()));
 
         mvc.perform(get("/council/queue"))
                 .andExpect(status().isOk())
@@ -78,7 +85,7 @@ class CouncilControllerTest {
     @Test
     @WithMockUser(username = "sovet", roles = "SP_COUNCIL")
     void the_eligibility_screen_shows_the_summed_ects_and_the_lowest_gpa() throws Exception {
-        given(academicReview.caseFor(1L)).willReturn(eligibilityCase());
+        given(academicReview.caseFor(eq(1L), any(), any())).willReturn(eligibilityCase());
 
         String html = mvc.perform(get("/council/applications/1"))
                 .andExpect(status().isOk())
@@ -97,7 +104,7 @@ class CouncilControllerTest {
     @Test
     @WithMockUser(username = "sovet", roles = "SP_COUNCIL")
     void a_failed_condition_renders_its_reason_not_just_the_word_not_met() throws Exception {
-        given(academicReview.caseFor(1L)).willReturn(eligibilityCase());
+        given(academicReview.caseFor(eq(1L), any(), any())).willReturn(eligibilityCase());
 
         mvc.perform(get("/council/applications/1"))
                 .andExpect(status().isOk())
@@ -108,7 +115,7 @@ class CouncilControllerTest {
     @Test
     @WithMockUser(username = "sovet", roles = "SP_COUNCIL")
     void an_open_case_offers_saving_and_concluding_as_two_separate_acts() throws Exception {
-        given(academicReview.caseFor(1L)).willReturn(eligibilityCase());
+        given(academicReview.caseFor(eq(1L), any(), any())).willReturn(eligibilityCase());
 
         mvc.perform(get("/council/applications/1"))
                 .andExpect(status().isOk())
@@ -129,7 +136,7 @@ class CouncilControllerTest {
                 .andExpect(flash().attribute("noticeKey", "council.saved.assessment"));
 
         then(academicReview).should().saveAssessment(1L, EnglishProofStatus.UNVERIFIED,
-                HumanDecision.PENDING, HumanDecision.APPROVED, "sovet");
+                HumanDecision.PENDING, HumanDecision.APPROVED, HumanDecision.PENDING, ActorRole.SP_COUNCIL, "sovet");
     }
 
     @Test
@@ -140,7 +147,7 @@ class CouncilControllerTest {
         decided.setEligibilityOutcome("INELIGIBLE");
         decided.setEligibilityEvaluatedBy("sovet");
         decided.setEligibilityEvaluatedAt(Instant.parse("2030-05-01T10:00:00Z"));
-        given(academicReview.caseFor(1L)).willReturn(eligibilityCase(false, decided));
+        given(academicReview.caseFor(eq(1L), any(), any())).willReturn(eligibilityCase(false, decided));
 
         mvc.perform(get("/council/applications/1"))
                 .andExpect(status().isOk())
@@ -158,7 +165,7 @@ class CouncilControllerTest {
         Application decided = application();
         decided.setStatus("INELIGIBLE");
         decided.setEligibilityOutcome("INELIGIBLE");
-        given(academicReview.decidedApplications()).willReturn(List.of(decided));
+        given(academicReview.decidedApplications(any(), any())).willReturn(List.of(decided));
 
         mvc.perform(get("/council/decided"))
                 .andExpect(status().isOk())
@@ -173,7 +180,7 @@ class CouncilControllerTest {
     void deciding_conclusively_returns_the_reviewer_to_the_queue() throws Exception {
         given(currentUser.role()).willReturn(Optional.of(ActorRole.SP_COUNCIL));
         given(currentUser.requireUsername()).willReturn("sovet");
-        given(academicReview.decide(eq(1L), any(), any(), any(), any(), any()))
+        given(academicReview.decide(eq(1L), any(), any(), any(), any(), any(), any()))
                 .willReturn(new EligibilityEvaluation(List.of(
                         ConditionResult.met(ConditionCode.U1), ConditionResult.met(ConditionCode.U2),
                         ConditionResult.met(ConditionCode.U3), ConditionResult.met(ConditionCode.U4),
@@ -193,7 +200,7 @@ class CouncilControllerTest {
         given(currentUser.role()).willReturn(Optional.of(ActorRole.SP_COUNCIL));
         given(currentUser.requireUsername()).willReturn("sovet");
         // U4 still open — the one outcome where there is more for this reviewer to do here.
-        given(academicReview.decide(eq(1L), any(), any(), any(), any(), any()))
+        given(academicReview.decide(eq(1L), any(), any(), any(), any(), any(), any()))
                 .willReturn(new EligibilityEvaluation(List.of(
                         ConditionResult.met(ConditionCode.U1), ConditionResult.met(ConditionCode.U2),
                         ConditionResult.met(ConditionCode.U3), ConditionResult.pending(ConditionCode.U4),
@@ -209,11 +216,81 @@ class CouncilControllerTest {
 
     @Test
     @WithMockUser(username = "koordinator", roles = "COORDINATOR")
-    void the_coordinator_reaches_the_same_screens_as_the_council() throws Exception {
-        // V12 grants both, because the specification names both. SecurityConfig must agree.
-        given(academicReview.awaitingAcademicReview()).willReturn(List.of(application()));
+    void the_coordinator_sees_the_queue_but_not_the_code() throws Exception {
+        given(academicReview.awaitingAcademicReview(any(), any())).willReturn(List.of(application()));
+
+        // Art. 26(3): the шифра is known only to the candidate and the совет (RC.3).
+        mvc.perform(get("/council/queue"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Ана Стојанова")))
+                .andExpect(content().string(not(containsString("INF-0001"))));
+    }
+
+    @Test
+    @WithMockUser(username = "koordinator", roles = "COORDINATOR")
+    void the_coordinator_prepares_an_assessment_but_the_council_concludes_it() throws Exception {
+        // Art. 11, 23(1), 27(2): concluding the check and forming the листи are acts of the
+        // совет (RC.1). The координатор keeps the queue and "save", nothing that decides.
+        given(currentUser.requireUsername()).willReturn("koordinator");
+
+        mvc.perform(post("/council/applications/1/save").with(csrf())
+                        .param("englishProof", "PROVEN")
+                        .param("appropriateness", "PENDING")
+                        .param("additionalConditions", "APPROVED"))
+                .andExpect(redirectedUrl("/council/applications/1"));
+        mvc.perform(post("/council/applications/1/decide").with(csrf())
+                        .param("englishProof", "PROVEN")
+                        .param("appropriateness", "APPROVED")
+                        .param("additionalConditions", "APPROVED"))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/council/programmes")).andExpect(status().isForbidden());
+        mvc.perform(get("/council/programmes/1")).andExpect(status().isForbidden());
+        mvc.perform(post("/council/programmes/1/form").with(csrf())).andExpect(status().isForbidden());
+        mvc.perform(post("/council/programmes/1/publish").with(csrf())).andExpect(status().isForbidden());
+    }
+
+    // ── TX.9: a координатор is bound to their own programmes ────────────────────────────
+
+    @Test
+    @WithMockUser(username = "koordinator", roles = "COORDINATOR")
+    void the_services_are_asked_as_the_person_acting_not_only_as_a_role() throws Exception {
+        // The scoping lives in the services (V36), so what this screen owes them is the
+        // actor on every call — the reading ones included.
+        given(currentUser.role()).willReturn(Optional.of(ActorRole.COORDINATOR));
+        given(currentUser.requireUsername()).willReturn("koordinator");
+        given(calls.allCalls()).willReturn(List.of(application().getCallStudyProgram().getCall()));
 
         mvc.perform(get("/council/queue")).andExpect(status().isOk());
+        mvc.perform(get("/council/decided")).andExpect(status().isOk());
+        // The list screens are the совет's alone since RC.1 (V39).
+
+        then(academicReview).should().awaitingAcademicReview(ActorRole.COORDINATOR, "koordinator");
+        then(academicReview).should().decidedApplications(ActorRole.COORDINATOR, "koordinator");
+    }
+
+    @Test
+    @WithMockUser(username = "koordinator", roles = "COORDINATOR")
+    void a_case_on_another_programme_is_forbidden_not_shown() throws Exception {
+        given(academicReview.caseFor(eq(1L), any(), any()))
+                .willThrow(new org.springframework.security.access.AccessDeniedException("other programme"));
+        given(admissionLists.preliminary(eq(1L), any(), any()))
+                .willThrow(new org.springframework.security.access.AccessDeniedException("other programme"));
+
+        mvc.perform(get("/council/applications/1")).andExpect(status().isForbidden());
+        mvc.perform(get("/council/programmes/1")).andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(username = "koordinator", roles = "COORDINATOR")
+    void deciding_a_case_on_another_programme_is_forbidden() throws Exception {
+        given(academicReview.decide(eq(1L), any(), any(), any(), any(), any(), any()))
+                .willThrow(new org.springframework.security.access.AccessDeniedException("other programme"));
+
+        mvc.perform(post("/council/applications/1/decide").with(csrf())
+                        .param("englishProof", "PROVEN")
+                        .param("appropriateness", "APPROVED")
+                        .param("additionalConditions", "APPROVED"))
+                .andExpect(status().isForbidden());
     }
 
     @Test
@@ -227,7 +304,7 @@ class CouncilControllerTest {
     void the_ranking_screen_shows_the_places_the_criteria_and_a_place_box_per_candidate() throws Exception {
         Application a = application();
         given(calls.callStudyProgram(1L)).willReturn(a.getCallStudyProgram());
-        given(admissionLists.preliminary(1L)).willReturn(new AdmissionListService.PreliminaryView(
+        given(admissionLists.preliminary(eq(1L), any(), any())).willReturn(new AdmissionListService.PreliminaryView(
                 Optional.empty(), Optional.empty(), List.of(), List.of(),
                 List.of(new AdmissionListService.Candidate(a, new java.math.BigDecimal("300"),
                         new java.math.BigDecimal("8.50"), false)),
@@ -266,7 +343,7 @@ class CouncilControllerTest {
         entry.setApplication(a);
         entry.setRank(1);
         given(calls.callStudyProgram(1L)).willReturn(a.getCallStudyProgram());
-        given(admissionLists.preliminary(1L)).willReturn(new AdmissionListService.PreliminaryView(
+        given(admissionLists.preliminary(eq(1L), any(), any())).willReturn(new AdmissionListService.PreliminaryView(
                 Optional.of(admitted), Optional.empty(), List.of(entry), List.of(),
                 List.of(), List.of(), 3, Map.of()));
 
@@ -341,7 +418,8 @@ class CouncilControllerTest {
                 true,
                 EnglishProofStatus.PROVEN,
                 HumanDecision.APPROVED,
-                HumanDecision.APPROVED);
+                HumanDecision.APPROVED,
+                HumanDecision.REJECTED);
     }
 
     private PriorEducation priorStudy(String kind, String ects, String gpa) {

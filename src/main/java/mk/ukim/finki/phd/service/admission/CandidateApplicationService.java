@@ -55,6 +55,14 @@ public interface CandidateApplicationService {
      */
     void deleteDraft(Long applicationId, String username);
 
+    // ---- status history (TX.4) -------------------------------------------
+
+    /**
+     * Every status change this application has been through, oldest first. Empty for a
+     * draft: the trail records changes, and a draft has not changed yet.
+     */
+    List<StatusStep> statusHistory(Long applicationId, String username);
+
     // ---- proposed mentor (spec: "избор/предлог на ментор") ------------------
 
     /** Mentors accredited for this application's конкурс/programme — the only valid choices. */
@@ -80,6 +88,15 @@ public interface CandidateApplicationService {
 
     /** Open a document for download, checking it belongs to this candidate. */
     Download download(Long documentId, String username);
+
+    /**
+     * One step of the timeline, as the candidate may see it: which body acted, never which
+     * person. {@code application_status_change} also holds the acting username and a
+     * free-text note written by staff for staff; neither is carried here, so a template
+     * cannot print them by accident.
+     */
+    record StatusStep(String fromStatus, String toStatus, String actorRole, String reasonCode,
+                      java.time.Instant changedAt) {}
 
     /** One row of the checklist. */
     record RequiredDocumentStatus(String documentTypeCode, boolean mandatory, boolean attached) {}

@@ -54,6 +54,7 @@ public class DevDataSeeder implements CommandLineRunner {
     private final mk.ukim.finki.phd.repository.common.CallStudyProgramRequiredDocumentRepository requiredDocuments;
     private final mk.ukim.finki.phd.repository.common.ProfessorRepository professors;
     private final ApplicationRepository applications;
+    private final mk.ukim.finki.phd.repository.common.AppUserStudyProgramRepository programmeAssignments;
     private final PasswordEncoder encoder;
 
     public DevDataSeeder(StudyProgramRepository studyPrograms, CallRepository calls,
@@ -62,7 +63,9 @@ public class DevDataSeeder implements CommandLineRunner {
                          mk.ukim.finki.phd.repository.common.CallStudyProgramRequiredDocumentRepository requiredDocuments,
                          mk.ukim.finki.phd.repository.common.CallStudyProgramMentorRepository accreditedMentors,
                          mk.ukim.finki.phd.repository.common.ProfessorRepository professors,
-                         ApplicationRepository applications) {
+                         ApplicationRepository applications,
+                         mk.ukim.finki.phd.repository.common.AppUserStudyProgramRepository programmeAssignments) {
+        this.programmeAssignments = programmeAssignments;
         this.professors = professors;
         this.applications = applications;
         this.studyPrograms = studyPrograms;
@@ -101,10 +104,17 @@ public class DevDataSeeder implements CommandLineRunner {
                 Просечен успех од претходно завршеното образование (60%), \
                 релевантност на истражувачкиот интерес за студиската програма (25%), \
                 и претходно истражувачко искуство (15%).""");
+        // Art. 20(1): published in English as well — V50/V52 refuse publication without it.
+        call.setOrganizerUnitEn("Faculty of Computer Science and Engineering, Ss. Cyril and Methodius University in Skopje");
+        call.setSelectionCriteriaEn("""
+                Grade point average in prior studies (60%), \
+                relevance of the research interest to the study programme (25%), \
+                and prior research experience (15%).""");
         call.setTeachingStartsOn(dates.teachingStartsOn());
         call.setSubmissionDeadline(dates.submissionDeadline());
         call.setPreliminaryListDate(dates.preliminaryListDate());
         call.setAppealDeadline(dates.appealDeadline());
+        call.setAppealDecisionDeadline(dates.appealDecisionDeadline());
         call.setFinalListDate(dates.finalListDate());
         call.setEnrollmentDeadline(dates.enrollmentDeadline());
         call = calls.save(call);
@@ -130,9 +140,17 @@ public class DevDataSeeder implements CommandLineRunner {
 
         user("ana", "Ана Стојанова", "ana@example.mk", "CANDIDATE", ana);
         user("sluzba", "Студентска служба", "sluzba@finki.ukim.mk", "ADMIN_OFFICE", null);
-        user("koordinator", "Координатор", "koordinator@finki.ukim.mk", "COORDINATOR", null);
+        AppUser koordinator =
+                user("koordinator", "Координатор", "koordinator@finki.ukim.mk", "COORDINATOR", null);
+        // A координатор acts only on the programmes assigned to them (V36) — with none, on
+        // nothing. The demo has one coordinator account, so it gets both programmes;
+        // /admin/coordinators takes one away again to see the scoping at work.
+        programmeAssignments.save(new mk.ukim.finki.phd.model.common.AppUserStudyProgram(koordinator, inf, "seed"));
+        programmeAssignments.save(new mk.ukim.finki.phd.model.common.AppUserStudyProgram(koordinator, kni, "seed"));
         user("sovet", "Совет на студиската програма", "sovet@finki.ukim.mk", "SP_COUNCIL", null);
         user("strucen", "Стручен совет", "strucen@ukim.mk", "DOCTORAL_BOARD", null);
+        // Art. 32(2): the декан signs the договор; the служба no longer stands in (RC.2).
+        user("dekan", "Декан", "dekan@finki.ukim.mk", "DEAN", null);
 
         // A mentor, with an account so they can grant their own consent (Art. 31).
         //
@@ -159,6 +177,9 @@ public class DevDataSeeder implements CommandLineRunner {
         // (Art. 20(3): the конкурс is tied to a list of accredited mentors with places).
         accredit(infCsp, biljana, 3);
         accredit(kniCsp, biljana, 3);
+        // Art. 8 (V47): the Стручен совет confirms each list before the конкурс is published.
+        callStudyPrograms.confirmMentorList(infCsp.getId(), Instant.now(), "strucen");
+        callStudyPrograms.confirmMentorList(kniCsp.getId(), Instant.now(), "strucen");
 
         // Now the конкурс can go out (V15). The publication date is set explicitly rather
         // than via CallService.advance(): Art. 20(4) wants five months' notice, and a demo
@@ -246,6 +267,11 @@ public class DevDataSeeder implements CommandLineRunner {
         csp.setEctsMinIntegrated(new BigDecimal("360"));
         csp.setGpaMin(new BigDecimal("8.00"));
         csp.setGpaMinException(gpaException);
+        // Art. 21 (V48): the exception comes with the совет's own conditions.
+        csp.setGpaExceptionConditions(gpaException == null ? null
+                : "Најмалку еден објавен научен труд од областа на студиската програма.");
+        csp.setGpaExceptionConditionsEn(gpaException == null ? null
+                : "At least one published research paper in the field of the study programme.");
         csp.setEnglishLevelMin("B2");
         // studyDurationYears left null: this конкурс states no duration of its own, so the
         // programme's three years stand (Art. 20(5), V15).
@@ -253,6 +279,10 @@ public class DevDataSeeder implements CommandLineRunner {
                 Завршен втор циклус со најмалку 300 ЕКТС од прв и втор циклус збирно, \
                 просечен успех од најмалку 8.00 (посебно по циклус), и познавање \
                 англиски јазик на ниво Б2.""");
+        csp.setAdmissionConditionsEn("""
+                Completed second cycle with at least 300 ECTS across the first and second \
+                cycles combined, a grade point average of at least 8.00 (in each cycle), and \
+                English at level B2.""");
         return callStudyPrograms.save(csp);
     }
 
@@ -278,12 +308,12 @@ public class DevDataSeeder implements CommandLineRunner {
         users.save(u);
     }
 
-    private void user(String username, String fullName, String email, String role, Candidate candidate) {
-        user(username, fullName, email, role, candidate, false);
+    private AppUser user(String username, String fullName, String email, String role, Candidate candidate) {
+        return user(username, fullName, email, role, candidate, false);
     }
 
-    private void user(String username, String fullName, String email, String role,
-                      Candidate candidate, boolean canActAsAnyRole) {
+    private AppUser user(String username, String fullName, String email, String role,
+                         Candidate candidate, boolean canActAsAnyRole) {
         AppUser u = new AppUser();
         u.setUsername(username);
         u.setPasswordHash(encoder.encode(DEMO_PASSWORD));
@@ -293,13 +323,14 @@ public class DevDataSeeder implements CommandLineRunner {
         u.setCandidate(candidate);
         u.setActive(true);
         u.setCanActAsAnyRole(canActAsAnyRole);
-        users.save(u);
+        return users.save(u);
     }
 
     /** The demo конкурс's dates. */
     record Timeline(String academicYear, LocalDate publishedOn, LocalDate teachingStartsOn,
                     Instant submissionDeadline, Instant preliminaryListDate, Instant appealDeadline,
-                    Instant finalListDate, Instant enrollmentDeadline, Instant submittedAt) {
+                    Instant appealDecisionDeadline, Instant finalListDate, Instant enrollmentDeadline,
+                    Instant submittedAt) {
     }
 
     /**
@@ -315,6 +346,7 @@ public class DevDataSeeder implements CommandLineRunner {
                 submissionDeadline,
                 submissionDeadline.plus(Duration.ofDays(15)),
                 submissionDeadline.plus(Duration.ofDays(25)),
+                submissionDeadline.plus(Duration.ofDays(38)),   // Art. 30: the совет decides the приговори
                 submissionDeadline.plus(Duration.ofDays(41)),
                 submissionDeadline.plus(Duration.ofDays(74)),
                 today.atStartOfDay(ZoneOffset.UTC).toInstant());

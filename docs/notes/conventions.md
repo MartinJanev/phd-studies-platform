@@ -105,6 +105,25 @@ wherever a constraint can express them, in the database.
 7. **Configuration over code.** Conditions, criteria, required documents, slot counts and
    deadlines are configured per `Call` / `StudyProgram`.
 
+   **The one deliberate exception: Art. 20(4)'s five months** (`call_published_5_months_ck`,
+   V1, `INTERVAL '5 months'` in the CHECK). It stays in the schema, for three reasons:
+   - **It is not a condition the конкурс publishes; it is a rule the конкурс must obey.**
+     ECTS, GPA, the English level and the U5 conditions are configured per
+     `call_study_program` because Art. 20(5) puts the *услови за запишување* in each конкурс
+     and the Правилник lets them differ by programme (the 7.50 exception, 360 ECTS for
+     integrated studies, Art. 22's additional conditions). Art. 20(4) binds the faculty's
+     publication of every конкурс alike and has no per-конкурс or per-programme value.
+   - **Configuring it could only weaken it.** A per-конкурс value would still need a floor of
+     five months to stay lawful, so it could never be anything but five months or more — and
+     "more" is already allowed, since publishing earlier satisfies the CHECK. The setting
+     would only add a way to undercut the law.
+   - **It changes only when the Правилник does,** and an amended Правилник is a migration,
+     like every other rule encoded from it (the lifecycle, the transition matrix).
+
+   This applies to universal Правилник rules only. A number the Правилник lets a programme
+   or a конкурс set belongs in configuration. If a later Правилник lets the notice period
+   vary, move it then, onto `call`, with five months as the default.
+
 ### Eligibility conditions
 
 | | Condition | Computed? |
@@ -140,15 +159,22 @@ refuses anything else. Which edges exist and why: [`transition-map.md`](transiti
 |---|---|---|
 | `CANDIDATE` | Кандидат | Acts only on their own application |
 | `ADMIN_OFFICE` | Административна служба | Document completeness |
-| `COORDINATOR` | Координатор | Конкурс setup; **also** academic review — see §6 |
+| `COORDINATOR` | Координатор | Конкурс setup; may *prepare* an academic assessment, never conclude it (V39). Bound to the programmes assigned to the account (V36): ask `ProgrammeAccess`, never assume "any coordinator" |
 | `MENTOR` | Ментор | Art. 31 consent; performs no status transition of its own |
 | `SP_COUNCIL` | Совет на студиската програма | The legal acts (Art. 23(1)) |
 | `DOCTORAL_BOARD` | Стручен совет за докторски студии | Authors every `FINAL_*` |
+| `DEAN` | Декан/директор | Signs the договор (Art. 32(2)); performs no status transition (V42) |
 | `SYSTEM_ADMIN` | Систем администратор | Unrestricted (V10); still fully audited |
 
 Authorization is enforced **per transition, in the database**. `SecurityConfig`'s URL rules are
 only a coarse outer gate — they cannot express "this role may make this transition from this
 state".
+
+**A role can also be bound to a study programme** (V36). Which roles are is a column,
+`actor_role.programme_scoped`; who holds which programme is `app_user_study_program`. A service
+that reads or writes something belonging to a programme takes `(role, username)` — on its
+reading methods too — and asks `ProgrammeAccess`: `scopeOf(...)` to filter a list,
+`require(...)` to refuse a single record. Do not test for a particular role.
 
 ---
 
@@ -158,18 +184,12 @@ state".
 contradict each other in places. Where they do, both readings are encoded and the question is
 left open. That duplication is a decision; removing it is a regression.
 
-- **Who performs the academic review — координатор or совет?** The spec's validation section
-  says координатор, its use-case list says совет, its workflow says "Совет/комисија".
-  `V12__coordinator_academic_review.sql` grants the transitions to **both**. The same applies to
-  who creates a конкурс. It will be settled from real use, not by re-reading the document —
-  every transition records the role that made it:
-
-  ```sql
-  SELECT actor_role, to_status, count(*) FROM application_status_change GROUP BY 1, 2;
-  ```
-
-  Settling it then costs one migration deleting `allowed_transition` rows and one line in
-  `SecurityConfig` — **only while nobody hardcodes a role.**
+- **Who creates a конкурс — координатор or совет?** The spec's use-case list says
+  координатор, its workflow Фаза 1 says совет, and `/calls/**` admits both. It will be settled
+  from real use. *Settled since:* who performs the academic review. The spec contradicted
+  itself and V12 granted both, but the Правилник makes it the совет's act (Art. 11, 23(1),
+  27(2), 28(2)–(3)), so V39 removed the координатор's rows — one migration and one
+  `SecurityConfig` line, as predicted, because nobody had hardcoded a role (RC.1).
 - **The unanswered regulatory questions** — one конкурс per year, which list is appealable,
   what "верзионирање" means, раководител vs координатор, the досие after a reversed enrollment,
   and more — are each in [`open-regulatory-questions.md`](open-regulatory-questions.md) with the

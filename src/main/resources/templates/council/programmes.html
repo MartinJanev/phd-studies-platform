@@ -10,8 +10,8 @@
 
     <div th:each="c : ${calls}" class="call-section">
         <h2 th:text="${c.name} + ' (' + ${c.academicYear} + ')'">Конкурс</h2>
-        <p th:if="${callService.programmesOf(c.id).isEmpty()}" th:text="#{calls.noProgrammes}">No programmes.</p>
-        <table th:unless="${callService.programmesOf(c.id).isEmpty()}">
+        <p th:if="${programmes[c.id].isEmpty()}" th:text="#{calls.noProgrammes}">No programmes.</p>
+        <table th:unless="${programmes[c.id].isEmpty()}">
             <thead>
             <tr>
                 <th th:text="#{board.program}">Programme</th>
@@ -20,7 +20,7 @@
             </tr>
             </thead>
             <tbody>
-            <tr th:each="csp : ${callService.programmesOf(c.id)}">
+            <tr th:each="csp : ${programmes[c.id]}">
                 <td th:text="${csp.studyProgram.name}">Информатика</td>
                 <td th:text="${csp.availableSlots}">10</td>
                 <td class="actions">

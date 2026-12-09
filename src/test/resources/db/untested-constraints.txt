@@ -22,7 +22,6 @@ admission_list_csp_fk
 admission_list_csp_type_uq
 admission_list_final_readiness_tg
 admission_list_immutable_tg
-admission_list_preliminary_readiness_tg
 admission_list_published_shape_ck
 ale_application_fk
 ale_immutable_tg
@@ -79,7 +78,6 @@ asc_no_self_ck
 call_academic_year_fmt_ck
 call_academic_year_uq
 call_draft_only_delete_tg
-call_lifecycle_tg
 call_published_on_required_ck
 call_status_ck
 call_study_program_touch_tg
@@ -120,7 +118,6 @@ doctoral_student_application_fk
 doctoral_student_application_uq
 doctoral_student_for_enrolled_tg
 doctoral_student_matnum_uq
-doctoral_student_status_ck
 document_type_sort_order_uq
 eligibility_condition_reason_fk
 mentor_consent_app_stage_uq
@@ -139,9 +136,7 @@ professor_first_name_ck
 professor_last_name_ck
 sce_application_fk
 sce_course_fk
-sce_min_distinct_teachers_on_sign_trg
 sce_require_final_accepted_trg
-sce_selection_upper_bounds_trg
 sce_signed_is_frozen_trg
 sce_signed_not_deletable_trg
 scs_contract_fk

@@ -6,20 +6,27 @@ import mk.ukim.finki.phd.model.enumerations.ActorRole;
 
 import java.util.List;
 
-/** Administrative-office paperwork gate for submitted applications. */
+/**
+ * Administrative-office paperwork gate for submitted applications.
+ *
+ * <p>Every method takes the actor. {@code /review/**} admits the служба, the совет and the
+ * координатор; the first two see every programme, while a координатор is bound to the
+ * programmes assigned to the account (V36) — the queue is filtered, and an application or a
+ * document of another programme is refused with {@code AccessDeniedException}.
+ */
 public interface AdministrativeReviewService {
 
     /** Applications waiting for the administrative-office paperwork gate, newest first. */
-    List<Application> submittedApplications();
+    List<Application> submittedApplications(ActorRole role, String actorUser);
 
     /**
      * One application with the associations the detail screen renders. No ownership check:
      * unlike the candidate's own screens, this is reached only through {@code /review/**},
      * already role-gated to ADMIN_OFFICE/COORDINATOR/SP_COUNCIL in SecurityConfig.
      */
-    Application applicationDetail(Long applicationId);
+    Application applicationDetail(Long applicationId, ActorRole role, String actorUser);
 
-    List<PriorEducation> priorEducation(Long applicationId);
+    List<PriorEducation> priorEducation(Long applicationId, ActorRole role, String actorUser);
 
     /**
      * What this конкурс requires, and whether each is attached — the same comparison
@@ -27,7 +34,7 @@ public interface AdministrativeReviewService {
      * separate copy here because that one is owner-gated to a candidate account and
      * ADMIN_OFFICE is not one.
      */
-    List<DocumentStatus> requiredDocuments(Long applicationId);
+    List<DocumentStatus> requiredDocuments(Long applicationId, ActorRole role, String actorUser);
 
     /** Documentation is complete: SUBMITTED -> UNDER_ADMINISTRATIVE_REVIEW -> UNDER_ACADEMIC_REVIEW. */
     void passToAcademicReview(Long applicationId, ActorRole role, String actorUser);
@@ -46,7 +53,7 @@ public interface AdministrativeReviewService {
      * precisely this gate's job (Art. 25). The candidate's endpoint cannot be reused because
      * it refuses anyone who is not the owner.
      */
-    Download download(Long documentId);
+    Download download(Long documentId, ActorRole role, String actorUser);
 
     /**
      * One row of the document checklist. {@code documentId} is null when nothing is

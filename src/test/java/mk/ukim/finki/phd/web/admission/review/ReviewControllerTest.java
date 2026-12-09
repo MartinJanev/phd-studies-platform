@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Optional;
 
 import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
@@ -51,17 +52,43 @@ class ReviewControllerTest {
     @MockBean AdministrativeReviewService review;
     @MockBean CurrentUser currentUser;
 
+    /** Every call carries the actor (V36, TX.22); a test that cares who it is overrides this. */
+    @org.junit.jupiter.api.BeforeEach
+    void actingAsTheOffice() {
+        given(currentUser.role()).willReturn(Optional.of(ActorRole.ADMIN_OFFICE));
+        given(currentUser.requireUsername()).willReturn("sluzba");
+    }
+
+    @Test
+    @WithMockUser(username = "koordinator", roles = "COORDINATOR")
+    void an_application_or_document_of_another_programme_is_forbidden_not_shown() throws Exception {
+        given(currentUser.role()).willReturn(Optional.of(ActorRole.COORDINATOR));
+        given(currentUser.requireUsername()).willReturn("koordinator");
+        given(review.applicationDetail(eq(1L), any(), any()))
+                .willThrow(new org.springframework.security.access.AccessDeniedException("other programme"));
+        given(review.download(eq(9L), any(), any()))
+                .willThrow(new org.springframework.security.access.AccessDeniedException("other programme"));
+
+        mvc.perform(get("/review/applications/1")).andExpect(status().isForbidden());
+        mvc.perform(get("/review/documents/9")).andExpect(status().isForbidden());
+
+        mvc.perform(get("/review/queue")).andExpect(status().isOk());
+        then(review).should().submittedApplications(ActorRole.COORDINATOR, "koordinator");
+    }
+
     @Test
     @WithMockUser(username = "sluzba", roles = "ADMIN_OFFICE")
     void queue_lists_submitted_applications() throws Exception {
         given(currentUser.role()).willReturn(Optional.of(ActorRole.ADMIN_OFFICE));
-        given(review.submittedApplications()).willReturn(List.of(application()));
+        given(review.submittedApplications(any(), any())).willReturn(List.of(application()));
 
         mvc.perform(get("/review/queue"))
                 .andExpect(status().isOk())
                 .andExpect(view().name("review/queue"))
                 .andExpect(model().attributeExists("applications"))
-                .andExpect(content().string(containsString("INF-0001")))
+                // Art. 26(3): the служба is not among those who may know the шифра (RC.3).
+                .andExpect(content().string(not(containsString("INF-0001"))))
+                .andExpect(content().string(containsString("Ана Стојанова")))
                 .andExpect(content().string(containsString("Информатика")))
                 .andExpect(content().string(containsString("/review/applications/1")));
     }
@@ -76,9 +103,9 @@ class ReviewControllerTest {
     @Test
     @WithMockUser(username = "sluzba", roles = "ADMIN_OFFICE")
     void detail_shows_candidate_prior_education_and_document_checklist() throws Exception {
-        given(review.applicationDetail(1L)).willReturn(application());
-        given(review.priorEducation(1L)).willReturn(List.of());
-        given(review.requiredDocuments(1L)).willReturn(List.of(
+        given(review.applicationDetail(eq(1L), any(), any())).willReturn(application());
+        given(review.priorEducation(eq(1L), any(), any())).willReturn(List.of());
+        given(review.requiredDocuments(eq(1L), any(), any())).willReturn(List.of(
                 new AdministrativeReviewService.DocumentStatus("CV", true, false, 9L, "CV.pdf")));
 
         mvc.perform(get("/review/applications/1"))
@@ -185,9 +212,9 @@ class ReviewControllerTest {
     @WithMockUser(username = "sluzba", roles = "ADMIN_OFFICE")
     void an_attached_document_is_a_link_to_the_file() throws Exception {
         given(currentUser.role()).willReturn(Optional.of(ActorRole.ADMIN_OFFICE));
-        given(review.applicationDetail(1L)).willReturn(application());
-        given(review.priorEducation(1L)).willReturn(List.of());
-        given(review.requiredDocuments(1L)).willReturn(List.of(
+        given(review.applicationDetail(eq(1L), any(), any())).willReturn(application());
+        given(review.priorEducation(eq(1L), any(), any())).willReturn(List.of());
+        given(review.requiredDocuments(eq(1L), any(), any())).willReturn(List.of(
                 new AdministrativeReviewService.DocumentStatus("CV", true, true, 9L, "biografija.pdf"),
                 new AdministrativeReviewService.DocumentStatus("DIPLOMA", true, false, null, null)));
 
@@ -204,7 +231,7 @@ class ReviewControllerTest {
     @WithMockUser(username = "sluzba", roles = "ADMIN_OFFICE")
     void the_reviewer_can_open_a_document_without_owning_it() throws Exception {
         // The candidate's own endpoint refuses anyone but the owner, so the gate needs its own.
-        given(review.download(9L)).willReturn(new AdministrativeReviewService.Download(
+        given(review.download(eq(9L), any(), any())).willReturn(new AdministrativeReviewService.Download(
                 "biografija.pdf", "application/pdf",
                 new java.io.ByteArrayInputStream("hello".getBytes())));
 

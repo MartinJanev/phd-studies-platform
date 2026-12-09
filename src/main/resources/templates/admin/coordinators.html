@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="mk">
+<head th:replace="~{fragments :: head}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container">
+    <p class="backlink">
+        <a th:href="@{/admin/applications}" th:text="#{admin.nav.applications}">Applications</a>
+        · <a th:href="@{/admin/calls}" th:text="#{admin.nav.calls}">Calls</a>
+        · <strong th:text="#{admin.nav.coordinators}">Coordinators</strong>
+    </p>
+    <h1 th:text="#{admin.coordinators.heading}">Coordinators — study programmes</h1>
+    <p class="lead" th:text="#{admin.coordinators.intro}">Which study programmes each coordinator may act on.</p>
+
+    <p class="notice" th:if="${noticeKey}" th:text="#{${noticeKey}}"></p>
+    <p class="error"  th:if="${errorKey}" th:text="#{${errorKey}}"></p>
+
+    <p th:if="${accounts.isEmpty()}" th:text="#{admin.coordinators.empty}">No such accounts.</p>
+
+    <table th:unless="${accounts.isEmpty()}">
+        <thead>
+        <tr>
+            <th th:text="#{admin.coordinators.account}">Account</th>
+            <th th:text="#{admin.coordinators.programmes}">Study programmes</th>
+            <th th:text="#{admin.actions}">Actions</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="acc : ${accounts}">
+            <td>
+                <span th:text="${acc.user.fullName}">Координатор</span>
+                <span class="hint" th:text="'(' + ${acc.user.username} + ' · ' + #{'role.' + ${acc.user.role}} + ')'">(koordinator)</span>
+            </td>
+            <td>
+                <!-- The state that matters most: with nothing assigned the account can do nothing. -->
+                <p class="error" th:if="${acc.assignments.isEmpty()}"
+                   th:text="#{admin.coordinators.none}">No programme assigned.</p>
+                <form th:each="a : ${acc.assignments}" method="post" class="inline"
+                      th:action="@{/admin/coordinators/{id}/unassign(id=${acc.user.id})}">
+                    <input type="hidden" name="studyProgramId" th:value="${a.studyProgram.id}">
+                    <span th:text="${a.studyProgram.name}">Информатика</span>
+                    <span class="hint" th:text="#{admin.coordinators.assignedBy(${a.assignedBy}, ${#temporals.format(a.assignedAt, 'dd.MM.yyyy')})}">assigned by admin</span>
+                    <button class="btn small ghost" type="submit" th:text="#{admin.coordinators.remove}">Remove</button>
+                    <br>
+                </form>
+            </td>
+            <td class="actions">
+                <form method="post" th:action="@{/admin/coordinators/{id}/assign(id=${acc.user.id})}"
+                      th:if="${#lists.size(acc.assignments) < #lists.size(studyProgrammes)}">
+                    <select name="studyProgramId" required th:attr="aria-label=#{admin.coordinators.programmes}">
+                        <option th:each="sp : ${studyProgrammes}" th:unless="${acc.has(sp.id)}"
+                                th:value="${sp.id}" th:text="${sp.name}">Информатика</option>
+                    </select>
+                    <button class="btn small" type="submit" th:text="#{admin.coordinators.assign}">Assign</button>
+                </form>
+                <span class="hint" th:unless="${#lists.size(acc.assignments) < #lists.size(studyProgrammes)}"
+                      th:text="#{admin.coordinators.allAssigned}">All programmes assigned.</span>
+            </td>
+        </tr>
+        </tbody>
+    </table>
+
+    <p class="hint" th:text="#{admin.coordinators.note}">A coordinator acts only on assigned programmes.</p>
+</main>
+</body>
+</html>

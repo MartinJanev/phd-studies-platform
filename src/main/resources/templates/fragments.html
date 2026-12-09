@@ -40,11 +40,14 @@
         <a sec:authorize="hasAnyRole('COORDINATOR','SP_COUNCIL')" th:href="@{/calls}" th:text="#{nav.calls}">Calls</a>
         <a sec:authorize="hasRole('SP_COUNCIL')" th:href="@{/appeals}" th:text="#{nav.appeals}">Appeals</a>
         <a sec:authorize="hasAnyRole('COORDINATOR','SP_COUNCIL')" th:href="@{/council/queue}" th:text="#{nav.council}">Academic review</a>
-        <a sec:authorize="hasAnyRole('COORDINATOR','SP_COUNCIL')" th:href="@{/council/programmes}" th:text="#{nav.councilLists}">Preliminary lists</a>
+        <a sec:authorize="hasRole('SP_COUNCIL')" th:href="@{/council/programmes}" th:text="#{nav.councilLists}">Preliminary lists</a>
         <a sec:authorize="hasRole('MENTOR')" th:href="@{/mentor/candidates}" th:text="#{nav.mentorCandidates}">My candidates</a>
         <a sec:authorize="hasRole('MENTOR')" th:href="@{/mentor/progress}" th:text="#{nav.mentorReports}">Progress reports</a>
+        <a sec:authorize="hasRole('MENTOR')" th:href="@{/mentor/yearly-reports}" th:text="#{nav.mentorYearlyReports}">Reports to the council</a>
+        <a sec:authorize="hasRole('SP_COUNCIL')" th:href="@{/council/mentor-reports}" th:text="#{nav.councilMentorReports}">Mentors' reports</a>
         <a th:if="${actingRoleNow == 'COORDINATOR'}" th:href="@{/reports}" th:text="#{nav.coordinatorReports}">Annual reports</a>
-        <a sec:authorize="hasAnyRole('CANDIDATE','COORDINATOR','ADMIN_OFFICE','SYSTEM_ADMIN')" th:href="@{/enrollment}" th:text="#{nav.enrollment}">Enrollment</a>
+        <a sec:authorize="hasAnyRole('COORDINATOR','SP_COUNCIL','SYSTEM_ADMIN')" th:href="@{/students}" th:text="#{nav.students}">Students</a>
+        <a sec:authorize="hasAnyRole('CANDIDATE','COORDINATOR','DEAN','ADMIN_OFFICE','SYSTEM_ADMIN')" th:href="@{/enrollment}" th:text="#{nav.enrollment}">Enrollment</a>
         <a sec:authorize="hasRole('SYSTEM_ADMIN')" th:href="@{/admin/applications}" th:text="#{nav.admin}">Admin</a>
         <a sec:authorize="hasAnyRole('DOCTORAL_BOARD','SYSTEM_ADMIN')" th:href="@{/board/programmes}" th:text="#{nav.board}">Board</a>
         <span sec:authorize="isAuthenticated()" class="whoami">
@@ -55,5 +58,22 @@
         </span>
     </span>
 </nav>
+
+<!--
+  The шифра of an application. Art. 26(3): it is „позната само на кандидатот и на советот на
+  студиската програма“, and the published листи carry nothing else — so shown beside a name to
+  anyone else, it de-anonymises them (RC.3). Every staff screen that names the candidate shows
+  the code through this one fragment: the candidate (only ever their own), the совет and the
+  system administrator see it; every other role sees `fallback`, a name or an internal id.
+-->
+<th:block th:fragment="appCode(code, fallback)"><span sec:authorize="hasAnyRole('CANDIDATE','SP_COUNCIL','SYSTEM_ADMIN')" th:text="${code} ?: '—'">INF-0001</span><span sec:authorize="!hasAnyRole('CANDIDATE','SP_COUNCIL','SYSTEM_ADMIN')" th:text="${fallback}">#1</span></th:block>
+
+<!--
+  A конкурс text in the reader's language. Art. 20(1) has the конкурс published in English too
+  (V50): under ?lang=en the English text is shown, and the Macedonian one wherever no English
+  was written (publication requires it, but older конкурси predate V50).
+-->
+<span th:fragment="localized(mk, en)"
+      th:text="${#locale.language == 'en' and en != null and !#strings.isEmpty(#strings.trim(en))} ? ${en} : ${mk}">text</span>
 </body>
 </html>

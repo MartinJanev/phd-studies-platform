@@ -62,6 +62,23 @@ appeal later — worth getting right before building.
 **Encoded:** a `version` integer on `call` for optimistic locking (Hibernate
 `@Version`) — concurrent-edit safety only.
 
+**Also encoded since TX.6 (V33) — two assumptions, on opposite sides of the question:**
+
+- *The рокови of a published конкурс never change.* `call_deadlines_draft_only_tg` refuses
+  it for every writer, `SYSTEM_ADMIN` included, with no override. Editable only while
+  `DRAFT`.
+- *The text of a published конкурс may be corrected by `SYSTEM_ADMIN`*, at `/admin/calls`:
+  назив (both languages), организатор/единица, критериуми за селекција, други елементи.
+  Each changed field writes a `call_correction` row holding the superseded text, the actor
+  and the конкурс's status at the time, so the wording a candidate applied under stays
+  recoverable. The coordinator's own screen remains `DRAFT`-only.
+
+  This is the part that guesses. It treats a correction as a typo fix, not an amendment —
+  but nothing stops an administrator rewriting the критериуми за селекција of a конкурс
+  candidates have already applied to, and the system cannot tell the two apart. If the
+  answer below is "yes, the published version binds", this should become `DRAFT`-only too
+  (one `if` in `AdminServiceImpl.correctCall`), or the критериуми should be excluded.
+
 **Why unclear:** the spec says *"Системот треба да поддржи верзионирање на конкурсот со
 следните статуси: draft, published, active, closed, archived"*, which reads as though
 the statuses *are* the versioning. But the project conventions list the lifecycle and versioning as
@@ -77,8 +94,26 @@ column is the wrong mechanism entirely.
 
 ## 4. раководител vs координатор — one role or two?
 
-**Encoded:** nothing. `study_program` has no head/coordinator FK yet (deferred with the
-mentor tables).
+**Encoded since TX.9 (V36): a link, but not an answer.** `app_user_study_program` binds an
+account to the study programmes it may act on, and `actor_role.programme_scoped` says which
+roles are bound at all — today `COORDINATOR` only. A координатор signs as `HEAD`, reviews and
+ranks **only on the assigned programmes**; with none assigned, on nothing.
+
+This deliberately does **not** decide the question below. The link is many-to-many and holds
+accounts, not offices: if раководител and координатор are one person, they are one row; if
+they are two, both are rows and `SignatoryRole.forActor` is still the one place that says
+which of them stands behind `HEAD`. Nothing here would need to be undone either way.
+
+Four assumptions ride on it, all reversible:
+
+- *Many-to-many.* Neither source says a programme has exactly one, or that a person has
+  exactly one programme. If it is one-to-one, add a `UNIQUE` on each column.
+- *Deny by default, no backfill.* An unassigned координатор can do nothing. The alternative —
+  every existing coordinator inherits every programme — would have kept the defect as data.
+- *The совет is not scoped.* By name it is per programme too, but one account stands in for
+  every совет. Scoping it is `UPDATE actor_role SET programme_scoped = TRUE WHERE code =
+  'SP_COUNCIL'` plus assignments, once those accounts exist.
+- *The demo account (`can_act_as_any_role`, V10) is exempt.*
 
 **The conflict:**
 
@@ -95,12 +130,54 @@ two words denote the same person, the glossary needs the synonym recorded. If th
 distinct roles (a coordinator who runs admissions vs. a head who signs contracts), then
 `StudyProgram` needs two references and the authorization model needs both.
 
+**Narrowed 2026-12-08 (RC.1, V39).** Whichever answer holds, the Правилник gives the
+раководител no power to decide in the совет's place: Art. 13–14 have them convene the совет
+and sign its acts. So the academic check, the прелиминарни листи and the приговор went back
+to `SP_COUNCIL` alone. The координатор keeps конкурс setup, saving an assessment, T18
+(withdrawal) and the `HEAD` signature on the договор. ⚖️ This departs from the professor's
+spec, which names the координатор for the check in one place; tell the professor when this
+is merged.
+
 ---
 
 ## 5. What happens to the студентско досие when an enrollment is reversed?
 
-**Status: open. Encoded reading: nothing — and that is currently a data-integrity hole,
-not a decision.**
+**Status: decided by the project owner on 2026-12-07 — reading A, with an explicit undo.
+Not confirmed against the Правилник; the professor may still overrule it.**
+
+**What is encoded (V34, TX.8).** An application cannot leave `ENROLLED` while it has a
+досие (`application_enrollment_reversal_tg`, no override). A mistaken enrollment is undone
+by one action, `AdminService.undoEnrollment`, on `/admin/applications` and so
+`SYSTEM_ADMIN`-only: it removes the досие and returns the application to `FINAL_ACCEPTED`
+in one transaction, requires a reason, and writes the removed матичен број and the reason
+into the audit note of that transition. The договор and its signatures are kept. It is
+refused once the student has годишни извештаи, which would otherwise be deleted with the
+досие.
+
+**What this deliberately is not.** A student who really enrolled and later leaves has not
+been un-enrolled. Their application stays `ENROLLED`; what changes is their status as a
+student — мирување (Art. 77–78), прекин (Art. 79), престанок (Art. 86) — on
+`doctoral_student.academic_status`, with nothing deleted. That is **RC.15**, and it is why
+reading C below was not chosen *here*: it answers that question, not this one.
+
+**The same reading, applied to the rest of the family (V38, TX.10).** The reverse direction
+and the second pair are closed the same way — refused, with an explicit undo:
+
+- An application cannot be `ENROLLED` without a досие, and a досие cannot be deleted from
+  under an `ENROLLED` application; both are checked when the transaction commits.
+- `application.eligibility_outcome` — the совет's decision at the academic gate (Art. 23) —
+  is written only at the gate and must agree with the status at commit: none before or at
+  the gate, an eligible outcome behind `ELIGIBLE`/`RANKED`, never an eligible outcome behind
+  `INELIGIBLE`. The decision is withdrawn by one action,
+  `AdminService.reopenAcademicReview` (`SYSTEM_ADMIN`, reason required), which returns the
+  application to `UNDER_ACADEMIC_REVIEW` and records the withdrawn outcome in the audit note.
+
+**Still an assumption.** The Правилник describes neither the совет taking a decision back
+nor an administrator doing it for them. That a system administrator may reopen the review
+at all is ours; if the professor says only the совет may, the action moves to `/council`
+and V38 does not change.
+
+The original analysis is kept below.
 
 Found by clicking, 2026-09-01. `SYSTEM_ADMIN` moved an application `ENROLLED →
 FINAL_ACCEPTED` through the administrative override (V10, fully audited). The
@@ -135,7 +212,7 @@ correction the администрација may legitimately need. That is why n
 **What is guarded meanwhile.** `EnrollmentServiceImpl.withdrawSignature` treats *either* an
 `ENROLLED` status *or* an existing досие as "enrollment confirmed", so the Art. 32(2)
 signatures behind a matriculated student cannot be edited even in this inconsistent state.
-That is a containment, not an answer. Filed as **TX.8** in `TASKS.md`.
+That was a containment until V34; it stays as a second check. Filed as **TX.8** in `TASKS.md`.
 
 ---
 
@@ -173,7 +250,31 @@ plus dropping V20's trigger.
 
 ## 7. May a конкурс's lifecycle step be reversed?
 
-**Status: open. Encoded reading: no, never — and that reading has now cost us once.**
+**Status: open. Encoded reading since TX.11 (V51): C — two steps back, by audited override
+only. An assumption taken to close TX.11, not an answer; the professor may still overrule it.**
+
+**What is encoded (V51, TX.11).**
+
+- `ARCHIVED → CLOSED` and `CLOSED → ACTIVE` may be taken back, one step at a time. Nothing
+  ever returns to `PUBLISHED` or `DRAFT`: a published конкурс is a public act candidates
+  relied on, the same line V20 (deletion) and V33 (the рокови) draw.
+- A step back is an override: `app.admin_override = 'true'` (V7's hatch), a named actor and a
+  reason, or `call_lifecycle_tg` refuses it, for every writer. The only code path is
+  `CallService.stepBack`, reached as `SYSTEM_ADMIN` from `/admin/calls` ("Врати еден чекор
+  назад"), reason required.
+- `call` now has its history: `call_status_change` records every step, forward and back,
+  with the actor and — required for a step back, by `call_status_change_reason_ck` — the
+  reason. A forward step in plain SQL is recorded against the database session user rather
+  than refused, so the hand-run fixtures keep working.
+- Reopening `CLOSED → ACTIVE` does not reopen submissions behind the deadline: V27's
+  submission window and V33's frozen рокови still apply.
+
+**If the answer is different.** "Never" (A): drop the second branch of
+`enforce_call_lifecycle` in a new migration and the button goes with it; the history stays
+useful either way. "Any step back, by override" (B): widen the pairs there, in
+`call_status_change_reason_ck` and in `CallServiceImpl.STEP_BACK`.
+
+The original analysis is kept below.
 
 V15's trigger encodes the lifecycle as exactly four forward steps and refuses everything
 else, including every step backwards. Its header flags this as an assumption: *"no skips and
@@ -318,28 +419,131 @@ year/semester, and someone must own advancing it. That is a module of its own.
 
 ## 14. Who writes the yearly report, and who receives it?
 
-**Status: open. Encoded reading (V26): the student writes it, the mentor reviews it, the
-coordinator approves it.**
+**Status: half settled. The mentor's report is modelled (V54, TX.21); whether V26 stays is
+open. Encoded reading (V26): the student writes it, the mentor reviews it, the coordinator
+approves it.**
 
-The only yearly report in the Правилник is the mentor's. Art. 45 lists among the mentor's
-duties: *„поднесува, најмалку еднаш во годината, писмен извештај до соодветниот совет на
+The only yearly report in the Правилник is the mentor's. Art. 47(1) lists among the mentor's
+duties (this note first said Art. 45, which is who may be a mentor): *„поднесува, најмалку еднаш во годината, писмен извештај до соодветниот совет на
 студиската програма, во кој се вреднува успешноста на студентот во неговата работа“*. So
 the regulation's report is **authored by the mentor** and **addressed to the совет**.
 
 V26 (slice 7) models a different document: a progress report the **student** writes, which
 the mentor reviews first and the **координатор** approves or sends back. Neither the student
-as author nor the coordinator as approver appears in Art. 45. V26's header cites no article,
+as author nor the coordinator as approver appears in Art. 47(1). V26's header cites no article,
 and its workflow may come from faculty practice rather than from the Правилник.
 
 **What breaks if wrong:**
-- If Art. 45 is the whole requirement, the mentor's report to the совет is not modelled at
+- If Art. 47(1) is the whole requirement, the mentor's report to the совет is not modelled at
   all, and V26's coordinator approval has no legal basis.
-- If V26 is a faculty practice on top of Art. 45, both documents should exist and the
-  mentor's report is still missing.
+- If V26 is a faculty practice on top of Art. 47(1), both documents should exist and the
+  mentor's report was still missing.
 
-Either way it is the mentor's Art. 45 report that is missing; whether V26 stays is the
+Either way it is the mentor's Art. 47(1) report that was missing — **V54 adds it** as its own
+table (`mentor_report`): the mentor writes, the совет receives, nobody approves; whether V26 stays is the
 open part. Applied migrations are not edited, so the citation lands in V26's successor, not
 in V26.
+
+## 16. May a конкурс be closed before its рок за пријавување?
+
+**Status: open. Encoded reading (V40): yes. Nothing ties closing (V15's ACTIVE → CLOSED)
+to `submission_deadline`.**
+
+Art. 26(1) forms the прелиминарна листа *„по завршувањето на Конкурсот“*. V40 reads
+„завршување“ as the конкурс's CLOSED status: once closed, no submission is accepted (V27),
+so a list formed then cannot miss a candidate. Art. 30 puts the рок за пријавување on the
+конкурс, and candidates plan by it.
+
+**What breaks if wrong:** a конкурс closed early would cut off candidates who are still
+inside the published рок. The fix is one more check in V15's lifecycle trigger: refuse
+ACTIVE → CLOSED while `now() <= submission_deadline`. It was not added because the live
+demo applies and forms lists on the same конкурс within minutes. That check belongs in V15's
+successor, together with a way for the demo to move time.
+
+## 17. Does the generic elective count towards „минимум 3 различни наставници“?
+
+**Status: open. Encoded reading (V25, unchanged by V41): yes.**
+
+The elaborate's rule 1 asks for *„минимум 3 (тројца) различни наставници на изборните
+предмети“*; its rule 2 limits a teacher to *„најмногу 2 изборни **стручни** предмети“*. Art.
+38(3) of the Правилник leaves the generic courses out of the per-teacher limit, so V41
+narrowed rule 2 to the advanced (KNI, INF) courses. Rule 1 does not say „стручни“, and the
+generic elective is an изборен предмет, so it still counts there.
+
+**What breaks if wrong:** if rule 1 also means the стручни only, a selection whose third
+teacher teaches only the generic course is signed when it should not be. The fix is one
+word in `SelectionRules.evaluate` (count `isAdvanced()` towards `distinct`) and the same
+`catalogue IN ('KNI','INF')` in `sce_min_distinct_teachers_on_sign()`, in a new migration.
+
+## 18. Must the mentor's signed consent be attached?
+
+**Status: open. Encoded reading (V3, V43): no. `mentor_consent.document_ref` is optional.**
+
+Art. 31 says the mentor *„потпишува“* each consent. Today the mentor's click in the system is
+the consent; nothing holds a signed paper. V43 freezes the decision once it has had effect
+but leaves `document_ref` editable, so a scan can be attached later.
+
+**What breaks if wrong:** if the signature must be on paper, a click is not a consent and V3
+admits candidates without one. The fix is a CHECK (or V3's gate) requiring `document_ref`
+when `granted`, plus an upload on the mentor's screen.
+
+## 19. Does a supplement to the mentor list need the Стручен совет again?
+
+**Status: open. Encoded reading (V47): no. The board confirms the list before publication.
+A change while the конкурс is a DRAFT undoes that confirmation. The supplements Art. 46(2)
+allows during the application period do not.**
+
+Art. 8 has the Стручен совет *„ја потврдува листата на слободни ментори“*. Art. 46(2) lets the
+совет supplement the list with new mentors and freed places within the application period,
+and says nothing about confirming the supplement.
+
+**What breaks if wrong:** if every version of the list needs the board, a mentor added after
+publication supervises without a confirmation. The fix is to drop the `c.status = 'DRAFT'`
+condition in `clear_mentor_list_confirmation()`. Then the screens must tell candidates that
+a mentor is "pending confirmation", and decide whether such a mentor can already be
+proposed.
+
+---
+
+## 15. The doctoral student's status: what RC.15 had to assume
+
+**Status: open. Encoded: V35, built on a reading of Art. 76–79 and 86 on 2026-12-07.**
+
+What the articles settle, and is encoded as such: мирување stops the Art. 76 clock (77(4))
+and прекин does not; a student may return from both (78(3), 79(3)); a status that has ended
+does not come back — the person „може повторно да конкурира“ (76(4)), with earlier exams
+recognisable by the совет (76(5)); the рок may be extended by at most 2 years, before it
+runs out (76(3)).
+
+What had to be assumed:
+
+1. **Art. 79(1) — does „подолго од 3 семестри“ govern both halves?** The text is „доколку
+   не запише семестар, а ги исполнил условите за тоа, или ако не извршил ниту една од
+   обврските подолго од 3 (три) семестри“. Read one way, missing a single semester is
+   already a прекин; read the other, both need three. `regulations-audit.md` takes the
+   second. **Encoded: neither** — a person records the прекин, with a note.
+2. **Voluntary withdrawal.** Art. 76–79 name two endings (76(2), 78(4)); Art. 86(1) sends
+   the rest to the Закон за високото образование. A student who simply asks to leave is not
+   named. **Encoded:** recorded as `BY_LAW`, which requires a note saying what happened.
+3. **When the 6 years start.** Art. 76(1) says „од денот на почетокот на семестарот во кој
+   се запишал“. The semester is not modelled (#13, A42.0d). **Encoded:** the конкурс's
+   `teaching_starts_on`.
+4. **Who records a change.** Art. 77(3) and 76(3) give the decisions to the совет на
+   студиската програма; nothing says who enters them. **Encoded:** `/students/**` is open to
+   `SP_COUNCIL`, `COORDINATOR` and `SYSTEM_ADMIN`, and the decision's number is required for
+   a мирување and an extension.
+5. **Nothing is automatic.** 76(2) and 79(1) describe conditions that arise by themselves.
+   **Encoded:** the screen shows that the рок has run out; a person ends the status.
+6. **The mentor's place (77(5), 79(2), 86(2)).** Mentor capacity is counted per конкурс
+   (V3), so there is no cross-year place to free. **Encoded: nothing** — RC.16.
+7. **A returning student's матичен број.** 76(4)–(6) describe re-applying and recognising
+   credits, not the number. **Encoded:** a new application gets a new досие, as any other.
+8. **A successful defence** is not an ending here; the defence is not built.
+
+**What breaks if we guess wrong.** 1 and 5 only decide who presses the button. 3 moves
+every student's рок by the gap between the start of teaching and the start of their
+semester. 2 is the one a student would feel: if the Закон treats withdrawal differently
+from a loss of status, `BY_LAW` is too coarse.
 
 ---
 

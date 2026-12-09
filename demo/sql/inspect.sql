@@ -26,6 +26,14 @@ SELECT csp.id AS csp, c.academic_year, sp.code, csp.available_slots AS places,
 SELECT u.username, u.role, u.full_name, u.can_act_as_any_role AS can_switch_role
   FROM app_user u ORDER BY u.role, u.username;
 
+\echo '════════════ WHO COORDINATES WHICH PROGRAMME (V36) ════════════'
+SELECT u.username, u.role, sp.code AS programme, a.assigned_by, a.assigned_at::date AS assigned_on
+  FROM app_user u
+  JOIN actor_role r ON r.code = u.role AND r.programme_scoped
+  LEFT JOIN app_user_study_program a ON a.app_user_id = u.id
+  LEFT JOIN study_program sp ON sp.id = a.study_program_id
+ ORDER BY u.username, sp.code;
+
 \echo '════════════ MENTORS AND THEIR ACCREDITATION (Art. 20(3)) ════════════'
 SELECT m.id, m.academic_title || ' ' || m.first_name || ' ' || m.last_name AS mentor,
        m.active, c.academic_year, sp.code, cspm.slots AS mentor_places,

@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="mk">
+<head th:replace="~{fragments :: head}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container">
+    <p class="backlink">
+        <a th:href="@{/council/mentor-reports(year=${report.academicYear})}" th:text="#{mentorReport.councilHeading}">Mentors' reports</a>
+    </p>
+    <h1 th:text="|${report.student.application.candidate.firstName} ${report.student.application.candidate.lastName}|">Ана Стојанова</h1>
+    <table>
+        <tbody>
+        <tr><th th:text="#{annual.academicYear}">Academic year</th><td th:text="${report.academicYear}">2026/2027</td></tr>
+        <tr><th th:text="#{annual.studentRecord}">Record</th><td th:text="${report.student.matriculationNumber}">123</td></tr>
+        <tr><th th:text="#{annual.programme}">Programme</th><td th:text="${report.student.application.callStudyProgram.studyProgram.name}">Информатика</td></tr>
+        <tr><th th:text="#{mentorReport.mentor}">Mentor</th><td th:text="${report.mentor.displayName()}">проф. д-р</td></tr>
+        <tr><th th:text="#{mentorReport.submittedAt}">Submitted</th><td th:text="${#temporals.format(report.submittedAt, 'dd.MM.yyyy HH:mm')}">01.06.2027</td></tr>
+        </tbody>
+    </table>
+    <h2 th:text="#{mentorReport.evaluation}">Evaluation</h2>
+    <p class="prewrap" th:text="${report.evaluation}">…</p>
+</main>
+</body>
+</html>

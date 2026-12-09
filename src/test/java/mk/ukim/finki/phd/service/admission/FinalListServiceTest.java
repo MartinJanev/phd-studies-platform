@@ -95,6 +95,10 @@ class FinalListServiceTest {
 
             INSERT INTO mentor_consent (application_id, mentor_id, stage, granted)
             VALUES (1, 1, 'INITIAL', TRUE);
+
+            -- Art. 26(1), V40: the листи come after the конкурс has closed.
+            UPDATE call SET status = 'ACTIVE' WHERE id = 1;
+            UPDATE call SET status = 'CLOSED' WHERE id = 1;
             """);
 
         transitionService.transition(1L, mk.ukim.finki.phd.model.enumerations.ApplicationStatus.PRELIMINARY_ACCEPTED, ActorRole.SP_COUNCIL, "sovet");

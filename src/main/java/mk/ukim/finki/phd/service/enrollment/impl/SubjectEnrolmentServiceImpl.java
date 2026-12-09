@@ -39,9 +39,6 @@ public class SubjectEnrolmentServiceImpl implements SubjectEnrolmentService {
      */
     private static final Set<String> ACTS_FROM = Set.of("FINAL_ACCEPTED", "ENROLLED");
 
-    /** Табела 6.1: 30 ЕКТС in each of the first two semesters. */
-    private static final BigDecimal SEMESTER_ECTS_TARGET = new BigDecimal("30.00");
-
     private static final List<Short> SEMESTERS_WITH_COURSES = List.of((short) 1, (short) 2);
 
     private final ApplicationRepository applications;
@@ -69,18 +66,21 @@ public class SubjectEnrolmentServiceImpl implements SubjectEnrolmentService {
         List<StudentCourseEnrolment> chosen = enrolments.findForApplication(applicationId);
         Map<Long, List<String>> teacherNames = teacherNamesByCourse();
         Map<Long, Set<Long>> teacherIds = teacherIdsByCourse();
+        SelectionRules.Structure structure = structureFor(application);
 
         SelectionRules.Evaluation evaluation = SelectionRules.evaluate(
                 chosen.stream()
                         .map(e -> toRuleView(e.getCourse(), teacherIds))
-                        .toList());
+                        .toList(),
+                structure);
 
+        BigDecimal semesterCap = studyProgram(application).getSemesterEctsMax();
         List<Semester> semesters = SEMESTERS_WITH_COURSES.stream()
-                .map(n -> buildSemester(n, chosen, teacherNames))
+                .map(n -> buildSemester(n, chosen, teacherNames, semesterCap))
                 .toList();
 
         Set<Long> alreadyChosen = chosen.stream().map(e -> e.getCourse().getId()).collect(Collectors.toSet());
-        List<CourseGroup> available = buildPickers(alreadyChosen, chosen, teacherNames, teacherIds);
+        List<CourseGroup> available = buildPickers(alreadyChosen, chosen, teacherNames, teacherIds, structure);
 
         return new SubjectSelection(
                 applicationId,
@@ -108,14 +108,27 @@ public class SubjectEnrolmentServiceImpl implements SubjectEnrolmentService {
             throw new IllegalStateException("subject.error.wrong-semester");
         }
 
-        // Checked here so the mentor gets a named reason; V25 enforces the same
+        // Checked here so the mentor gets a named reason; V25/V41 enforce the same
         // bounds in the database, which is what makes them unbypassable.
+        List<StudentCourseEnrolment> chosen = enrolments.findForApplication(applicationId);
+
+        // Art. 74(1): „во еден семестар запишуваат до 30 ЕКТС-кредити“ (RC.5).
+        BigDecimal semesterEcts = chosen.stream()
+                .filter(e -> e.getSemester() == semester)
+                .map(e -> e.getCourse().getEcts())
+                .reduce(course.getEcts(), BigDecimal::add);
+        if (semesterEcts.compareTo(studyProgram(application).getSemesterEctsMax()) > 0) {
+            throw new IllegalStateException("subject.error.semester-cap");
+        }
+
         Map<Long, Set<Long>> teacherIds = teacherIdsByCourse();
-        List<SelectionRules.ChosenCourse> current = enrolments.findForApplication(applicationId).stream()
+        List<SelectionRules.ChosenCourse> current = chosen.stream()
                 .map(e -> toRuleView(e.getCourse(), teacherIds))
                 .toList();
-        if (SelectionRules.wouldBreakAnUpperBound(current, toRuleView(course, teacherIds))) {
-            throw new IllegalStateException("subject.error.rule-broken");
+        String broken = SelectionRules.brokenUpperBound(current, toRuleView(course, teacherIds),
+                structureFor(application));
+        if (broken != null) {
+            throw new IllegalStateException(broken);
         }
 
         StudentCourseEnrolment enrolment = new StudentCourseEnrolment();
@@ -187,7 +200,12 @@ public class SubjectEnrolmentServiceImpl implements SubjectEnrolmentService {
     public void withdrawSignature(Long enrolmentId, String mentorUsername) {
         StudentCourseEnrolment enrolment = enrolments.findById(enrolmentId)
                 .orElseThrow(() -> new IllegalArgumentException("no enrolment " + enrolmentId));
-        requireOwnCandidate(enrolment.getApplication().getId(), mentorUsername);
+        Application application = requireOwnCandidate(enrolment.getApplication().getId(), mentorUsername);
+        // Art. 37(3)-(4), V44: after enrollment a signed choice changes only through a молба
+        // the совет decides, and every change to a signed subject starts with this withdrawal.
+        if (enrolment.isSigned() && "ENROLLED".equals(application.getStatus())) {
+            throw new IllegalStateException("subject.error.enrolled-frozen");
+        }
 
         enrolment.setSignedBy(null);
         enrolment.setSignedAt(null);
@@ -203,10 +221,12 @@ public class SubjectEnrolmentServiceImpl implements SubjectEnrolmentService {
      */
     private void requireRulesSatisfied(Long applicationId) {
         Map<Long, Set<Long>> teacherIds = teacherIdsByCourse();
+        Application application = applications.findById(applicationId).orElseThrow();
         SelectionRules.Evaluation evaluation = SelectionRules.evaluate(
                 enrolments.findForApplication(applicationId).stream()
                         .map(e -> toRuleView(e.getCourse(), teacherIds))
-                        .toList());
+                        .toList(),
+                structureFor(application));
 
         if (!evaluation.hasEnoughTeachers()) {
             throw new IllegalStateException("subject.error.too-few-teachers");
@@ -217,6 +237,24 @@ public class SubjectEnrolmentServiceImpl implements SubjectEnrolmentService {
         if (!evaluation.respectsOtherProgramLimit()) {
             throw new IllegalStateException("subject.error.too-many-other-program");
         }
+        // Art. 34(1): both mandatory courses, the generic elective, the five advanced (RC.5).
+        if (!evaluation.isComplete()) {
+            throw new IllegalStateException("subject.error.incomplete");
+        }
+    }
+
+    private static mk.ukim.finki.phd.model.common.StudyProgram studyProgram(Application application) {
+        return application.getCallStudyProgram().getStudyProgram();
+    }
+
+    /** Art. 34(1), with the numbers the study programme carries (V41). */
+    private SelectionRules.Structure structureFor(Application application) {
+        var program = studyProgram(application);
+        Set<Long> mandatory = courses.findByMandatoryTrueAndActiveTrue().stream()
+                .map(Course::getId)
+                .collect(Collectors.toSet());
+        return new SelectionRules.Structure(mandatory,
+                program.getGenericElectives(), program.getAdvancedElectives());
     }
 
     /**
@@ -254,7 +292,7 @@ public class SubjectEnrolmentServiceImpl implements SubjectEnrolmentService {
     }
 
     private Semester buildSemester(short number, List<StudentCourseEnrolment> chosen,
-                                   Map<Long, List<String>> teacherNames) {
+                                   Map<Long, List<String>> teacherNames, BigDecimal semesterCap) {
         List<EnrolledSubject> subjects = chosen.stream()
                 .filter(e -> e.getSemester() == number)
                 .map(e -> new EnrolledSubject(
@@ -275,14 +313,15 @@ public class SubjectEnrolmentServiceImpl implements SubjectEnrolmentService {
                 .map(EnrolledSubject::ects)
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
 
-        return new Semester(number, subjects, ects, SEMESTER_ECTS_TARGET);
+        return new Semester(number, subjects, ects, semesterCap);
     }
 
     /** The four pickers of the student screen, in the elaborate's own order. */
     private List<CourseGroup> buildPickers(Set<Long> alreadyChosen,
                                            List<StudentCourseEnrolment> chosen,
                                            Map<Long, List<String>> teacherNames,
-                                           Map<Long, Set<Long>> teacherIds) {
+                                           Map<Long, Set<Long>> teacherIds,
+                                           SelectionRules.Structure structure) {
         List<SelectionRules.ChosenCourse> current = chosen.stream()
                 .map(e -> toRuleView(e.getCourse(), teacherIds))
                 .toList();
@@ -301,28 +340,17 @@ public class SubjectEnrolmentServiceImpl implements SubjectEnrolmentService {
                     .findByCatalogueAndActiveTrueOrderByNameAsc(g.catalogue()).stream()
                     .filter(c -> !alreadyChosen.contains(c.getId()))
                     .map(c -> {
-                        boolean blocked = SelectionRules.wouldBreakAnUpperBound(current, toRuleView(c, teacherIds));
+                        String reason = SelectionRules.brokenUpperBound(current, toRuleView(c, teacherIds), structure);
                         return new AvailableCourse(
                                 c,
                                 teacherNames.getOrDefault(c.getId(), List.of()),
-                                blocked,
-                                blocked ? blockedReasonKey(current, c, teacherIds) : null);
+                                reason != null,
+                                reason);
                     })
                     .toList();
             result.add(new CourseGroup(g.catalogue(), g.labelKey(), offered));
         }
         return result;
-    }
-
-    private String blockedReasonKey(List<SelectionRules.ChosenCourse> current, Course course,
-                                    Map<Long, Set<Long>> teacherIds) {
-        List<SelectionRules.ChosenCourse> next = new ArrayList<>(current);
-        next.add(toRuleView(course, teacherIds));
-        SelectionRules.Evaluation e = SelectionRules.evaluate(next);
-        if (!e.respectsOtherProgramLimit()) {
-            return "subject.error.too-many-other-program";
-        }
-        return "subject.error.teacher-over-limit";
     }
 
     private Map<Long, List<String>> teacherNamesByCourse() {

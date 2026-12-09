@@ -11,6 +11,9 @@
 
 CREATE TEMP TABLE matrix_result (line text);
 
+-- Art. 32(2), V42: a DEAN signature is the dean's own, so its signer is a DEAN account.
+INSERT INTO app_user (username, password_hash, full_name, email, role, active)
+VALUES ('matrix', 'x', 'Декан', 'matrix@e.mk', 'DEAN', TRUE);
 INSERT INTO study_program (id, code, name, name_en, duration_years, total_ects)
 VALUES (1, 'INF', 'Информатика', 'Informatics', 3, 180);
 -- Far-future dates: no window check (V1 submission, V16 appeal, V17 enrollment) can expire.

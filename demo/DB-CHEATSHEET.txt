@@ -136,7 +136,9 @@
 
    STAFF
      sluzba        ADMIN_OFFICE     Студентска служба
-     koordinator   COORDINATOR      Координатор
+     koordinator   COORDINATOR      Координатор — of both programmes. A coordinator only
+                   acts on the programmes assigned at /admin/coordinators (V36);
+                   with none assigned they see empty queues and can sign nothing.
      sovet         SP_COUNCIL       Совет на студиската програма
      strucen       DOCTORAL_BOARD   Стручен совет
      mentor        MENTOR           проф. д-р Билјана Тојтовска Рибарски

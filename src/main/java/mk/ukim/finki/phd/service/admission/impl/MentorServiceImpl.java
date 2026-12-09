@@ -33,10 +33,16 @@ public class MentorServiceImpl implements MentorService {
     private final AppUserRepository users;
     private final MentorRepository mentors;
     private final CallStudyProgramMentorRepository accreditations;
+    private final mk.ukim.finki.phd.repository.common.CallStudyProgramRepository callStudyPrograms;
+
+    /** Out of the procedure: the statuses that no longer hold a mentor on the list (V47). */
+    private static final Set<String> NOT_PENDING = Set.of("DRAFT", "WITHDRAWN", "FINAL_REJECTED");
 
     public MentorServiceImpl(ApplicationRepository applications, MentorConsentRepository consents,
                              AppUserRepository users, MentorRepository mentors,
-                             CallStudyProgramMentorRepository accreditations) {
+                             CallStudyProgramMentorRepository accreditations,
+                             mk.ukim.finki.phd.repository.common.CallStudyProgramRepository callStudyPrograms) {
+        this.callStudyPrograms = callStudyPrograms;
         this.applications = applications;
         this.consents = consents;
         this.users = users;
@@ -87,8 +93,14 @@ public class MentorServiceImpl implements MentorService {
                             + " place(s): " + taken + " already taken");
         }
 
-        CallStudyProgramMentor accreditation = accreditations
-                .findById(key(callStudyProgramId, mentorId))
+        var existing = accreditations.findById(key(callStudyProgramId, mentorId));
+        // Art. 46(2), V47: a mentor or a place is added only within the рок за пријавување.
+        boolean adds = existing.map(a -> slots > a.getSlots()).orElse(true);
+        if (adds && listClosed(callStudyProgramId)) {
+            throw new IllegalStateException("mentor.error.listClosed");
+        }
+
+        CallStudyProgramMentor accreditation = existing
                 .orElseGet(() -> {
                     CallStudyProgramMentor fresh = new CallStudyProgramMentor();
                     fresh.setCallStudyProgramId(callStudyProgramId);
@@ -107,7 +119,27 @@ public class MentorServiceImpl implements MentorService {
             throw new IllegalStateException(
                     "cannot withdraw: " + taken + " candidate(s) are admitted under this mentor");
         }
+        // Art. 46, V47: nor while a candidate still in the procedure proposes this mentor.
+        if (applications.countByCallStudyProgramIdAndProposedMentorIdAndStatusNotIn(
+                callStudyProgramId, mentorId, NOT_PENDING) > 0) {
+            throw new IllegalStateException("mentor.error.proposedByPending");
+        }
         accreditations.deleteById(key(callStudyProgramId, mentorId));
+    }
+
+    @Override
+    @Transactional
+    public void confirmMentorList(Long callStudyProgramId, String boardUsername) {
+        if (callStudyPrograms.confirmMentorList(callStudyProgramId, java.time.Instant.now(), boardUsername) == 0) {
+            throw new IllegalArgumentException("no programme " + callStudyProgramId);
+        }
+    }
+
+    private boolean listClosed(Long callStudyProgramId) {
+        var call = callStudyPrograms.findById(callStudyProgramId)
+                .orElseThrow(() -> new IllegalArgumentException("no programme " + callStudyProgramId))
+                .getCall();
+        return !"DRAFT".equals(call.getStatus()) && java.time.Instant.now().isAfter(call.getSubmissionDeadline());
     }
 
     private long placesTaken(Long callStudyProgramId, Long mentorId) {
@@ -152,6 +184,12 @@ public class MentorServiceImpl implements MentorService {
 
         MentorConsent consent = consents.findByApplicationIdAndStage(applicationId, stage)
                 .orElseGet(MentorConsent::new);
+        // Art. 31, V43: once a consent has had legal effect the decision is frozen — INITIAL
+        // from admission to the прелиминарна листа on, FINAL from enrollment. A note may change.
+        if (consent.getId() != null && consent.getGranted() != granted
+                && tookEffect(stage, application.getStatus())) {
+            throw new IllegalStateException("mentor.error.consent-frozen");
+        }
         consent.setApplication(application);
         consent.setMentor(mentor);
         consent.setStage(stage);
@@ -159,6 +197,12 @@ public class MentorServiceImpl implements MentorService {
         consent.setNote(note);
         // One INITIAL and one FINAL per application — the DB unique constraint enforces it.
         consents.save(consent);
+    }
+
+    private static boolean tookEffect(String stage, String status) {
+        return "INITIAL".equals(stage)
+                ? Set.of("PRELIMINARY_ACCEPTED", "FINAL_ACCEPTED", "ENROLLED").contains(status)
+                : "ENROLLED".equals(status);
     }
 
     private Mentor requireMentor(String username) {

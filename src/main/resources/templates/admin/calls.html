@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="mk">
+<head th:replace="~{fragments :: head}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container">
+    <p class="backlink">
+        <a th:href="@{/admin/applications}" th:text="#{admin.nav.applications}">Applications</a>
+        · <strong th:text="#{admin.nav.calls}">Calls</strong>
+        · <a th:href="@{/admin/coordinators}" th:text="#{admin.nav.coordinators}">Coordinators</a>
+    </p>
+    <h1 th:text="#{admin.calls.heading}">Calls — corrections</h1>
+    <p class="lead" th:text="#{admin.calls.intro}">Correct the text of a call, at any status.</p>
+
+    <p class="notice" th:if="${noticeKey}" th:text="#{${noticeKey}}"></p>
+    <p class="error"  th:if="${errorKey}" th:text="#{${errorKey}}"></p>
+
+    <p th:if="${calls.isEmpty()}" th:text="#{calls.empty}">No calls.</p>
+
+    <table th:unless="${calls.isEmpty()}">
+        <thead>
+        <tr>
+            <th th:text="#{calls.year}">Year</th>
+            <th th:text="#{calls.name}">Name</th>
+            <th th:text="#{calls.organizerUnit}">Organizer</th>
+            <th th:text="#{my.applications.status}">Status</th>
+            <th></th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="c : ${calls}">
+            <td th:text="${c.academicYear}">2026/2027</td>
+            <td th:text="${c.name}">Конкурс</td>
+            <td th:text="${c.organizerUnit}">ФИНКИ</td>
+            <td th:text="#{'callStatus.' + ${c.status}}">DRAFT</td>
+            <td class="row-actions">
+                <button type="button" class="icon-btn" th:title="#{admin.calls.edit}"
+                        th:attr="onclick=|document.getElementById('call-edit-${c.id}').showModal()|">✎</button>
+                <!-- TX.11: only ARCHIVED -> CLOSED and CLOSED -> ACTIVE, so only those rows. -->
+                <button th:if="${stepBack[c.id] != null}" type="button" class="icon-btn"
+                        th:title="#{admin.calls.stepBack}"
+                        th:attr="onclick=|document.getElementById('call-back-${c.id}').showModal()|">↶</button>
+            </td>
+        </tr>
+        </tbody>
+    </table>
+
+    <!-- One dialog per конкурс, the same shape as the prior-education edit. Only the text is
+         here: the рокови, the academic year and the status are deliberately not this
+         screen's to change (V33, and open question #3). -->
+    <dialog th:each="c : ${calls}" th:id="|call-edit-${c.id}|" class="modal">
+        <form method="post" th:action="@{/admin/calls/{id}(id=${c.id})}">
+            <h3 th:text="#{admin.calls.editHeading} + ' — ' + ${c.academicYear}">Correct call</h3>
+
+            <label th:for="|n${c.id}|" th:text="#{calls.name}">Name</label>
+            <input th:id="|n${c.id}|" name="name" th:value="${c.name}" required>
+
+            <label th:for="|ne${c.id}|" th:text="#{admin.calls.nameEn}">Name (English)</label>
+            <input th:id="|ne${c.id}|" name="nameEn" th:value="${c.nameEn}">
+
+            <label th:for="|o${c.id}|" th:text="#{calls.organizerUnit}">Organizer</label>
+            <input th:id="|o${c.id}|" name="organizerUnit" th:value="${c.organizerUnit}" required>
+
+            <label th:for="|s${c.id}|" th:text="#{calls.selectionCriteria}">Selection criteria</label>
+            <textarea th:id="|s${c.id}|" name="selectionCriteria" rows="3"
+                      th:required="${c.status != 'DRAFT'}"
+                      th:text="${c.selectionCriteria}"></textarea>
+
+            <label th:for="|e${c.id}|" th:text="#{calls.otherElements}">Other elements</label>
+            <textarea th:id="|e${c.id}|" name="otherElements" rows="2" th:text="${c.otherElements}"></textarea>
+
+            <!-- TX.19: the English version (Art. 20(1)). Past DRAFT, V52 wants each text filled
+                 above to have its English beside it, so they are corrected together. -->
+            <h4 th:text="#{calls.englishHeading}">English version</h4>
+            <label th:for="|oe${c.id}|" th:text="#{calls.organizerUnit}">Organizer</label>
+            <input th:id="|oe${c.id}|" name="organizerUnitEn" lang="en" th:value="${c.organizerUnitEn}">
+
+            <label th:for="|se${c.id}|" th:text="#{calls.selectionCriteria}">Selection criteria</label>
+            <textarea th:id="|se${c.id}|" name="selectionCriteriaEn" lang="en" rows="3"
+                      th:text="${c.selectionCriteriaEn}"></textarea>
+
+            <label th:for="|ee${c.id}|" th:text="#{calls.otherElements}">Other elements</label>
+            <textarea th:id="|ee${c.id}|" name="otherElementsEn" lang="en" rows="2" th:text="${c.otherElementsEn}"></textarea>
+
+            <div class="modal-actions">
+                <button type="button" class="btn ghost" onclick="this.closest('dialog').close()"
+                        th:text="#{admin.calls.cancel}">Cancel</button>
+                <button class="btn" type="submit" th:text="#{admin.calls.save}">Save</button>
+            </div>
+        </form>
+    </dialog>
+
+    <!-- A step back is an override (V51): it names the actor and needs a reason, and it is
+         recorded in the history below. Nothing goes back to PUBLISHED or DRAFT. -->
+    <dialog th:each="c : ${calls}" th:if="${stepBack[c.id] != null}" th:id="|call-back-${c.id}|" class="modal">
+        <form method="post" th:action="@{/admin/calls/{id}/step-back(id=${c.id})}">
+            <h3 th:text="#{admin.calls.stepBack} + ' — ' + ${c.academicYear}">Step back</h3>
+            <p>
+                <strong th:text="#{'callStatus.' + ${c.status}}">Archived</strong>
+                →
+                <strong th:text="#{'callStatus.' + ${stepBack[c.id]}}">Closed</strong>
+            </p>
+            <p class="hint" th:text="#{admin.calls.stepBack.hint}">Recorded with your name and the reason.</p>
+
+            <label th:for="|r${c.id}|" th:text="#{admin.calls.stepBack.reason}">Reason</label>
+            <textarea th:id="|r${c.id}|" name="reason" rows="2" required></textarea>
+
+            <div class="modal-actions">
+                <button type="button" class="btn ghost" onclick="this.closest('dialog').close()"
+                        th:text="#{admin.calls.cancel}">Cancel</button>
+                <button class="btn danger" type="submit" th:text="#{admin.calls.stepBack.confirm}">Step back</button>
+            </div>
+        </form>
+    </dialog>
+
+    <p class="hint" th:text="#{admin.calls.note}">Corrections are recorded. Deadlines are not edited here.</p>
+
+    <h2 id="corrections" th:text="#{admin.calls.historyHeading}">Recorded corrections</h2>
+    <p th:if="${corrections.isEmpty()}" th:text="#{admin.calls.noHistory}">None yet.</p>
+    <table th:unless="${corrections.isEmpty()}">
+        <thead>
+        <tr>
+            <th th:text="#{admin.calls.when}">When</th>
+            <th th:text="#{calls.year}">Call</th>
+            <th th:text="#{admin.calls.field}">Field</th>
+            <th th:text="#{admin.calls.was}">Was</th>
+            <th th:text="#{admin.calls.now}">Now</th>
+            <th th:text="#{admin.calls.by}">By</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="k : ${corrections}">
+            <td th:text="${#temporals.format(k.correctedAt, 'dd.MM.yyyy HH:mm')}">01.02.2027 10:00</td>
+            <td>
+                <span th:text="${k.call.academicYear}">2026/2027</span>
+                <span class="hint" th:text="'(' + #{'callStatus.' + ${k.callStatus}} + ')'">(published)</span>
+            </td>
+            <td th:text="#{'admin.calls.field.' + ${k.field}}">Name</td>
+            <td class="prewrap" th:text="${k.oldValue} ?: '—'">old</td>
+            <td class="prewrap" th:text="${k.newValue} ?: '—'">new</td>
+            <td th:text="${k.actorUser}">admin</td>
+        </tr>
+        </tbody>
+    </table>
+
+    <h2 id="lifecycle" th:text="#{admin.calls.lifecycleHeading}">Lifecycle history</h2>
+    <p th:if="${statusChanges.isEmpty()}" th:text="#{admin.calls.noLifecycle}">No steps recorded yet.</p>
+    <table th:unless="${statusChanges.isEmpty()}">
+        <thead>
+        <tr>
+            <th th:text="#{admin.calls.when}">When</th>
+            <th th:text="#{calls.year}">Call</th>
+            <th th:text="#{admin.calls.step}">Step</th>
+            <th th:text="#{admin.calls.by}">By</th>
+            <th th:text="#{admin.calls.stepBack.reason}">Reason</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="h : ${statusChanges}">
+            <td th:text="${#temporals.format(h.changedAt, 'dd.MM.yyyy HH:mm')}">01.02.2027 10:00</td>
+            <td th:text="${h.call.academicYear}">2026/2027</td>
+            <td>
+                <span th:text="#{'callStatus.' + ${h.fromStatus}}">Archived</span>
+                →
+                <span th:text="#{'callStatus.' + ${h.toStatus}}">Closed</span>
+                <strong th:if="${h.reversal}" class="missing" th:text="'(' + #{admin.calls.reversal} + ')'">(step back)</strong>
+            </td>
+            <td th:text="${h.actorUser}">admin</td>
+            <td class="prewrap" th:text="${h.reason} ?: '—'">misclick</td>
+        </tr>
+        </tbody>
+    </table>
+</main>
+</body>
+</html>

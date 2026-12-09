@@ -50,13 +50,14 @@ public class EligibilityServiceImpl implements EligibilityService {
             EnglishProofStatus externalEnglishProof,
             HumanDecision appropriateness,
             HumanDecision additionalConditions,
+            HumanDecision gpaException,
             String evaluatedBy) {
 
         Application application = applications.findById(applicationId)
                 .orElseThrow(() -> new IllegalArgumentException("no application " + applicationId));
 
         EligibilityEvaluation evaluation = evaluate(
-                application, externalEnglishProof, appropriateness, additionalConditions);
+                application, externalEnglishProof, appropriateness, additionalConditions, gpaException);
 
         Instant now = Instant.now();
         recordConditionResults(application, evaluation, evaluatedBy, now);
@@ -74,12 +75,13 @@ public class EligibilityServiceImpl implements EligibilityService {
                                                   EnglishProofStatus externalEnglishProof,
                                                   HumanDecision appropriateness,
                                                   HumanDecision additionalConditions,
+                                                  HumanDecision gpaException,
                                                   String evaluatedBy) {
         Application application = applications.findById(applicationId)
                 .orElseThrow(() -> new IllegalArgumentException("no application " + applicationId));
 
         EligibilityEvaluation evaluation = evaluate(
-                application, externalEnglishProof, appropriateness, additionalConditions);
+                application, externalEnglishProof, appropriateness, additionalConditions, gpaException);
         recordConditionResults(application, evaluation, evaluatedBy, Instant.now());
         conditionResults.flush();
         // The overall outcome is NOT written here: that is the concluding act, and it belongs
@@ -92,21 +94,23 @@ public class EligibilityServiceImpl implements EligibilityService {
     public EligibilityEvaluation preview(Long applicationId,
                                          EnglishProofStatus externalEnglishProof,
                                          HumanDecision appropriateness,
-                                         HumanDecision additionalConditions) {
+                                         HumanDecision additionalConditions,
+                                         HumanDecision gpaException) {
         Application application = applications.findById(applicationId)
                 .orElseThrow(() -> new IllegalArgumentException("no application " + applicationId));
-        return evaluate(application, externalEnglishProof, appropriateness, additionalConditions);
+        return evaluate(application, externalEnglishProof, appropriateness, additionalConditions, gpaException);
     }
 
     /** The evaluation itself, shared by the preview and the recording path. */
     private EligibilityEvaluation evaluate(Application application,
                                            EnglishProofStatus externalEnglishProof,
                                            HumanDecision appropriateness,
-                                           HumanDecision additionalConditions) {
+                                           HumanDecision additionalConditions,
+                                           HumanDecision gpaException) {
         EligibilityInputs inputs = new EligibilityInputs(
                 loadPriorStudies(application.getId()),
                 thresholdsOf(application.getCallStudyProgram()),
-                externalEnglishProof, appropriateness, additionalConditions);
+                externalEnglishProof, appropriateness, additionalConditions, gpaException);
         return evaluator.evaluate(inputs);
     }
 

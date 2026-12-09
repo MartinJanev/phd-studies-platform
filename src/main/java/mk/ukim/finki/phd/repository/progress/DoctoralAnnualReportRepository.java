@@ -11,6 +11,8 @@ public interface DoctoralAnnualReportRepository extends JpaRepository<DoctoralAn
 
     Optional<DoctoralAnnualReport> findByStudentIdAndAcademicYear(Long studentId, String academicYear);
 
+    boolean existsByStudentId(Long studentId);
+
     @Query("""
            SELECT r FROM DoctoralAnnualReport r
            JOIN FETCH r.student s

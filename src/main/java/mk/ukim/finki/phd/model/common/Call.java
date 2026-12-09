@@ -58,6 +58,19 @@ public class Call {
     @Column(columnDefinition = "text")
     private String otherElements;
 
+    // ---- the English version (Art. 20(1), V50 + V52) ----------------------------
+    // Required on the step into PUBLISHED for every text that is filled in Macedonian; the
+    // назив already had its pair (nameEn) from V1.
+
+    @Column(length = 255)
+    private String organizerUnitEn;
+
+    @Column(columnDefinition = "text")
+    private String selectionCriteriaEn;
+
+    @Column(columnDefinition = "text")
+    private String otherElementsEn;
+
     /** Optimistic-lock counter (the DB column documented as the version). */
     @Version
     private Integer version;
@@ -76,11 +89,28 @@ public class Call {
     @Column(nullable = false)
     private Instant appealDeadline;
 
+    /**
+     * Art. 30: рок за одлучување по приговори (V46; frozen after DRAFT by V53). Null on a
+     * конкурс that states none — one created before V46, or a fixture — and then
+     * {@link #finalListDate} bounds it.
+     */
+    private Instant appealDecisionDeadline;
+
+    /** The рок by which the совет decides the приговори: the stated one, else the конечна листа. */
+    public Instant effectiveAppealDecisionDeadline() {
+        return appealDecisionDeadline != null ? appealDecisionDeadline : finalListDate;
+    }
+
     @Column(nullable = false)
     private Instant finalListDate;
 
     @Column(nullable = false)
     private Instant enrollmentDeadline;
+
+    /** Whether the рок for deciding приговори has passed (soft: flagged, not enforced, V46). */
+    public boolean isAppealDecisionOverdue() {
+        return appealDecisionDeadline != null && Instant.now().isAfter(appealDecisionDeadline);
+    }
 
     @Override
     public boolean equals(Object o) {

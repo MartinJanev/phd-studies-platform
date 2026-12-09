@@ -28,9 +28,10 @@ VALUES (1, '2026/2027', 'Конкурс', 'Call', 'PUBLISHED', DATE '2026-03-01'
         TIMESTAMPTZ '2026-06-10 12:00+02', TIMESTAMPTZ '2026-09-15 23:59+02', 'Просек и релевантност на истражувачкиот интерес.');
 -- csp 1 (INF) GRANTS the 7.50 exception; csp 2 (KNI) does NOT.
 INSERT INTO call_study_program (id, call_id, study_program_id, available_slots, tuition_amount,
-                                ects_min, ects_min_integrated, gpa_min, gpa_min_exception, english_level_min) VALUES
-  (1, 1, 1, 10, 60000, 300, 360, 8.00, 7.50, 'B2'),
-  (2, 1, 2, 10, 60000, 300, 360, 8.00, NULL, 'B2');
+                                ects_min, ects_min_integrated, gpa_min, gpa_min_exception, english_level_min,
+                                gpa_exception_conditions) VALUES
+  (1, 1, 1, 10, 60000, 300, 360, 8.00, 7.50, 'B2', 'Објавен научен труд од областа.'),
+  (2, 1, 2, 10, 60000, 300, 360, 8.00, NULL, 'B2', NULL);
 INSERT INTO candidate (id, first_name, last_name, email, date_of_birth, citizenship,
                        identity_document_type, identity_document_number)
 SELECT g, 'C'||g, 'T', 'c'||g||'@e.mk', DATE '1997-01-01', 'MK', 'NATIONAL_ID', '9'||g FROM generate_series(1,4) g;
@@ -84,6 +85,10 @@ SELECT expect_accept('U2 MET_WITH_EXCEPTION on a programme that grants it accept
 
 \echo ''
 \echo '=================== overall outcome must agree with per-condition results ==================='
+-- Since V38 a decision does not sit beside an undecided status: the outcome is recorded with
+-- the move away from the gate, as AcademicReviewService.decide does. The rejections below
+-- are still V4's — they fail before anything is moved.
+SET app.actor_role='SP_COUNCIL'; SET app.actor_user='sovet';
 -- app1: give it a full set — U2 by exception (already), U1/U3/U4/U5 all MET
 INSERT INTO application_condition_result (application_id, condition_code, outcome, evaluated_by, evaluated_at) VALUES
   (1,'U1','MET','sovet','2026-05-01 10:00+02'),
@@ -95,7 +100,7 @@ SELECT expect_reject('eligibility_outcome set without evaluator/date rejected (C
 SELECT expect_reject('plain ELIGIBLE while a MET_WITH_EXCEPTION exists rejected',
   $$UPDATE application SET eligibility_outcome='ELIGIBLE', eligibility_evaluated_by='sovet', eligibility_evaluated_at='2026-05-02 10:00+02' WHERE id=1$$);
 SELECT expect_accept('ELIGIBLE_WITH_EXCEPTION with all five met (U2 by exception) accepted',
-  $$UPDATE application SET eligibility_outcome='ELIGIBLE_WITH_EXCEPTION', eligibility_evaluated_by='sovet', eligibility_evaluated_at='2026-05-02 10:00+02' WHERE id=1$$);
+  $$UPDATE application SET status='ELIGIBLE', eligibility_outcome='ELIGIBLE_WITH_EXCEPTION', eligibility_evaluated_by='sovet', eligibility_evaluated_at='2026-05-02 10:00+02' WHERE id=1$$);
 
 -- app3 has a PENDING U4 → cannot be ELIGIBLE yet
 INSERT INTO application_condition_result (application_id, condition_code, outcome, evaluated_by, evaluated_at) VALUES
@@ -105,19 +110,21 @@ INSERT INTO application_condition_result (application_id, condition_code, outcom
   (3,'U5','MET','sovet','2026-05-01 10:00+02');
 SELECT expect_reject('ELIGIBLE with a PENDING condition rejected (needs all five decided)',
   $$UPDATE application SET eligibility_outcome='ELIGIBLE', eligibility_evaluated_by='sovet', eligibility_evaluated_at='2026-05-02 10:00+02' WHERE id=3$$);
+SELECT expect_reject('INELIGIBLE with nothing failing rejected',
+  $$UPDATE application SET eligibility_outcome='INELIGIBLE', eligibility_evaluated_by='sovet', eligibility_evaluated_at='2026-05-02 10:00+02' WHERE id=3$$);
 -- decide U4 → now all MET → plain ELIGIBLE ok
 UPDATE application_condition_result SET outcome='MET', evaluated_by='sovet', evaluated_at='2026-05-02 10:00+02'
   WHERE application_id=3 AND condition_code='U4';
 SELECT expect_accept('ELIGIBLE once all five are MET accepted',
-  $$UPDATE application SET eligibility_outcome='ELIGIBLE', eligibility_evaluated_by='sovet', eligibility_evaluated_at='2026-05-02 10:00+02' WHERE id=3$$);
+  $$UPDATE application SET status='ELIGIBLE', eligibility_outcome='ELIGIBLE', eligibility_evaluated_by='sovet', eligibility_evaluated_at='2026-05-02 10:00+02' WHERE id=3$$);
 
 -- app2 has U1 NOT_MET
 SELECT expect_reject('ELIGIBLE while a condition is NOT_MET rejected',
   $$UPDATE application SET eligibility_outcome='ELIGIBLE', eligibility_evaluated_by='sovet', eligibility_evaluated_at='2026-05-02 10:00+02' WHERE id=2$$);
+SET app.transition_reason='INSUFFICIENT_ECTS';   -- T6 requires a structured reason (V2)
 SELECT expect_accept('INELIGIBLE with a NOT_MET condition accepted',
-  $$UPDATE application SET eligibility_outcome='INELIGIBLE', eligibility_evaluated_by='sovet', eligibility_evaluated_at='2026-05-02 10:00+02' WHERE id=2$$);
-SELECT expect_reject('INELIGIBLE with nothing failing rejected',
-  $$UPDATE application SET eligibility_outcome='INELIGIBLE', eligibility_evaluated_by='sovet', eligibility_evaluated_at='2026-05-02 10:00+02' WHERE id=3$$);
+  $$UPDATE application SET status='INELIGIBLE', eligibility_outcome='INELIGIBLE', eligibility_evaluated_by='sovet', eligibility_evaluated_at='2026-05-02 10:00+02' WHERE id=2$$);
+RESET app.transition_reason;
 
 \echo ''
 \echo '=================== advisory view: Art 21 збирно vs посебно ==================='

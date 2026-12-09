@@ -44,10 +44,11 @@ VALUES (:year,
 -- made this way can demonstrate the same contrast as the seeded one.
 INSERT INTO call_study_program (call_id, study_program_id, available_slots, tuition_amount,
                                 tuition_currency, ects_min, ects_min_integrated, gpa_min,
-                                gpa_min_exception, english_level_min)
-SELECT c.id, sp.id, v.slots, 60000, 'MKD', 300, 360, 8.00, v.exception, 'B2'
+                                gpa_min_exception, english_level_min, gpa_exception_conditions)
+SELECT c.id, sp.id, v.slots, 60000, 'MKD', 300, 360, 8.00, v.exception, 'B2', v.conditions
   FROM call c
-  CROSS JOIN (VALUES ('INF', 2, 7.50), ('KNI', 15, NULL)) AS v(code, slots, exception)
+  CROSS JOIN (VALUES ('INF', 2, 7.50, 'Најмалку еден објавен научен труд од областа на студиската програма.'),
+                     ('KNI', 15, NULL, NULL)) AS v(code, slots, exception, conditions)
   JOIN study_program sp ON sp.code = v.code
  WHERE c.academic_year = :year;
 
@@ -62,7 +63,8 @@ SELECT new_csp.id, r.document_type_code, bool_or(r.mandatory)
  GROUP BY new_csp.id, r.document_type_code;
 
 -- Art. 20(3): the конкурс is tied to a list of accredited mentors with free places. Without
--- this, V15 refuses publication — which is worth saying out loud if anyone asks.
+-- this, V15 refuses publication — which is worth saying out loud if anyone asks. Since V47
+-- the Стручен совет (strucen) also confirms each list on its board screen first (Art. 8).
 INSERT INTO call_study_program_mentor (call_study_program_id, mentor_id, slots)
 SELECT csp.id, m.id, 3
   FROM call_study_program csp

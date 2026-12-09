@@ -4,6 +4,7 @@ import mk.ukim.finki.phd.web.common.ErrorKeys;
 import mk.ukim.finki.phd.repository.common.StudyProgramRepository;
 import mk.ukim.finki.phd.model.exceptions.CallNotDeletableException;
 import mk.ukim.finki.phd.service.common.CallService;
+import mk.ukim.finki.phd.service.common.CurrentUser;
 import mk.ukim.finki.phd.service.admission.MentorService;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.stereotype.Controller;
@@ -35,12 +36,15 @@ public class CallController {
     private final MentorService mentors;
     private final StudyProgramRepository studyPrograms;
     private final ErrorKeys errorKeys;
+    private final CurrentUser currentUser;
 
-    public CallController(CallService calls, MentorService mentors, StudyProgramRepository studyPrograms, ErrorKeys errorKeys) {
+    public CallController(CallService calls, MentorService mentors, StudyProgramRepository studyPrograms,
+                          ErrorKeys errorKeys, CurrentUser currentUser) {
         this.calls = calls;
         this.mentors = mentors;
         this.studyPrograms = studyPrograms;
         this.errorKeys = errorKeys;
+        this.currentUser = currentUser;
     }
 
     @GetMapping
@@ -57,6 +61,9 @@ public class CallController {
         model.addAttribute("allStudyPrograms", studyPrograms.findAll());
         model.addAttribute("nextStatus", calls.nextStatus(call.getStatus()));
         model.addAttribute("editable", "DRAFT".equals(call.getStatus()));
+        // Art. 20(1): what still needs an English version before it can be published (TX.19).
+        model.addAttribute("missingEnglish",
+                "DRAFT".equals(call.getStatus()) ? calls.missingEnglish(id) : List.of());
         return "call/detail";
     }
 
@@ -69,13 +76,14 @@ public class CallController {
                          @RequestParam @DateTimeFormat(pattern = "dd.MM.yyyy") LocalDate submissionDeadline,
                          @RequestParam @DateTimeFormat(pattern = "dd.MM.yyyy") LocalDate preliminaryListDate,
                          @RequestParam @DateTimeFormat(pattern = "dd.MM.yyyy") LocalDate appealDeadline,
+                         @RequestParam @DateTimeFormat(pattern = "dd.MM.yyyy") LocalDate appealDecisionDeadline,
                          @RequestParam @DateTimeFormat(pattern = "dd.MM.yyyy") LocalDate finalListDate,
                          @RequestParam @DateTimeFormat(pattern = "dd.MM.yyyy") LocalDate enrollmentDeadline,
                          RedirectAttributes redirect) {
         try {
             var created = calls.createCall(academicYear, name, nameEn, organizerUnit, teachingStartsOn,
                     endOfDay(submissionDeadline), endOfDay(preliminaryListDate), endOfDay(appealDeadline),
-                    endOfDay(finalListDate), endOfDay(enrollmentDeadline));
+                    endOfDay(appealDecisionDeadline), endOfDay(finalListDate), endOfDay(enrollmentDeadline));
             return "redirect:/calls/" + created.getId();
         } catch (RuntimeException e) {
             // Deadline order, the academic-year format and one-per-year are DB rules. The
@@ -115,6 +123,50 @@ public class CallController {
         return "redirect:/calls/" + id;
     }
 
+    /** Art. 20(1): the English version of the конкурс's own texts (TX.19). DRAFT only. */
+    @PostMapping("/{id}/english")
+    public String updateEnglish(@PathVariable Long id,
+                                @RequestParam(required = false) String nameEn,
+                                @RequestParam(required = false) String organizerUnitEn,
+                                @RequestParam(required = false) String selectionCriteriaEn,
+                                @RequestParam(required = false) String otherElementsEn,
+                                RedirectAttributes redirect) {
+        try {
+            calls.updateEnglishText(id, nameEn, organizerUnitEn, selectionCriteriaEn, otherElementsEn);
+            redirect.addFlashAttribute("noticeKey", "calls.detailsSaved");
+        } catch (RuntimeException e) {
+            redirect.addFlashAttribute("errorKey", errorKeys.of(e, "calls.error.details"));
+        }
+        return "redirect:/calls/" + id + "#english";
+    }
+
+    /**
+     * The рокови, while the конкурс is still a draft (TX.6). Same wire format and the same
+     * end-of-day reading as {@link #create}; V33 refuses the change once it is published.
+     */
+    @PostMapping("/{id}/schedule")
+    public String updateSchedule(@PathVariable Long id,
+                                 @RequestParam @DateTimeFormat(pattern = "dd.MM.yyyy") LocalDate teachingStartsOn,
+                                 @RequestParam @DateTimeFormat(pattern = "dd.MM.yyyy") LocalDate submissionDeadline,
+                                 @RequestParam @DateTimeFormat(pattern = "dd.MM.yyyy") LocalDate preliminaryListDate,
+                                 @RequestParam @DateTimeFormat(pattern = "dd.MM.yyyy") LocalDate appealDeadline,
+                                 @RequestParam @DateTimeFormat(pattern = "dd.MM.yyyy") LocalDate appealDecisionDeadline,
+                                 @RequestParam @DateTimeFormat(pattern = "dd.MM.yyyy") LocalDate finalListDate,
+                                 @RequestParam @DateTimeFormat(pattern = "dd.MM.yyyy") LocalDate enrollmentDeadline,
+                                 RedirectAttributes redirect) {
+        try {
+            calls.updateSchedule(id, teachingStartsOn, endOfDay(submissionDeadline),
+                    endOfDay(preliminaryListDate), endOfDay(appealDeadline), endOfDay(appealDecisionDeadline),
+                    endOfDay(finalListDate), endOfDay(enrollmentDeadline));
+            redirect.addFlashAttribute("noticeKey", "calls.scheduleSaved");
+        } catch (RuntimeException e) {
+            // Out of order arrives as constraint.call_deadline_order_ck, a конкурс that is no
+            // longer a draft as calls.error.scheduleNotDraft — both already say why.
+            redirect.addFlashAttribute("errorKey", errorKeys.of(e, "calls.error.schedule"));
+        }
+        return "redirect:/calls/" + id + "#schedule";
+    }
+
     @PostMapping("/{id}/programmes")
     public String addProgramme(@PathVariable Long id,
                                @RequestParam Long studyProgramId,
@@ -124,13 +176,14 @@ public class CallController {
                                @RequestParam BigDecimal ectsMinIntegrated,
                                @RequestParam BigDecimal gpaMin,
                                @RequestParam(required = false) BigDecimal gpaMinException,
+                               @RequestParam(required = false) String gpaExceptionConditions,
                                @RequestParam(defaultValue = "B2") String englishLevelMin,
                                @RequestParam(required = false) Short studyDurationYears,
                                RedirectAttributes redirect) {
         try {
             calls.addProgramme(id, studyProgramId, new CallService.ProgrammeConfig(
                     availableSlots, tuitionAmount, ectsMin, ectsMinIntegrated, gpaMin, gpaMinException,
-                    englishLevelMin, studyDurationYears, null, null, null));
+                    englishLevelMin, studyDurationYears, null, null, null, gpaExceptionConditions));
             redirect.addFlashAttribute("noticeKey", "calls.programmeAdded");
         } catch (RuntimeException e) {
             redirect.addFlashAttribute("errorKey", errorKeys.of(e, "calls.error.programme"));
@@ -143,7 +196,7 @@ public class CallController {
     public String advance(@PathVariable Long id, @RequestParam String toStatus,
                           RedirectAttributes redirect) {
         try {
-            calls.advance(id, toStatus);
+            calls.advance(id, toStatus, currentUser.requireUsername());
             redirect.addFlashAttribute("noticeKey", "calls.advanced." + toStatus);
         } catch (RuntimeException e) {
             // Art. 20(3)/20(4) refusals arrive from the database already in Macedonian,
@@ -182,6 +235,24 @@ public class CallController {
             redirect.addFlashAttribute("errorKey", errorKeys.of(e, "calls.error.documents"));
         }
         return "redirect:/calls/" + id + "/programmes/" + cspId;
+    }
+
+    /** Art. 20(1): one programme's texts in English (TX.19, RC.19). DRAFT only. */
+    @PostMapping("/{id}/programmes/{cspId}/text-en")
+    public String updateProgrammeTextEn(@PathVariable Long id, @PathVariable Long cspId,
+                                        @RequestParam(required = false) String otherFeesEn,
+                                        @RequestParam(required = false) String admissionConditionsEn,
+                                        @RequestParam(required = false) String additionalConditionsEn,
+                                        @RequestParam(required = false) String gpaExceptionConditionsEn,
+                                        RedirectAttributes redirect) {
+        try {
+            calls.updateProgrammeTextEn(cspId, otherFeesEn, admissionConditionsEn, additionalConditionsEn,
+                    gpaExceptionConditionsEn);
+            redirect.addFlashAttribute("noticeKey", "calls.detailsSaved");
+        } catch (RuntimeException e) {
+            redirect.addFlashAttribute("errorKey", errorKeys.of(e, "calls.error.text"));
+        }
+        return "redirect:/calls/" + id + "/programmes/" + cspId + "#english";
     }
 
     /** Art. 20(5) per-programme prose: другите давачки, услови, дополнителни услови. */

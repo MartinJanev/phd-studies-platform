@@ -12,6 +12,8 @@ import mk.ukim.finki.phd.repository.common.CallStudyProgramRepository;
 import mk.ukim.finki.phd.repository.admission.PriorEducationRepository;
 import mk.ukim.finki.phd.service.admission.AdmissionListService;
 import mk.ukim.finki.phd.service.common.ApplicationTransitionService;
+import mk.ukim.finki.phd.service.common.ProgrammeAccess;
+import mk.ukim.finki.phd.service.common.ProgrammeScope;
 import mk.ukim.finki.phd.model.enumerations.ActorRole;
 import mk.ukim.finki.phd.model.enumerations.ApplicationStatus;
 import org.springframework.stereotype.Service;
@@ -40,32 +42,47 @@ public class AdmissionListServiceImpl implements AdmissionListService {
             ApplicationStatus.UNDER_ADMINISTRATIVE_REVIEW,
             ApplicationStatus.UNDER_ACADEMIC_REVIEW);
 
+    /** Art. 26(1) „по завршувањето на Конкурсот“: a конкурс in these takes no submission. V40. */
+    private static final List<String> CALL_OVER = List.of("CLOSED", "ARCHIVED");
+
     private final AdmissionListRepository lists;
     private final AdmissionListEntryRepository entries;
     private final ApplicationRepository applications;
     private final PriorEducationRepository priorEducations;
     private final CallStudyProgramRepository callStudyPrograms;
     private final ApplicationTransitionService transitions;
+    private final ProgrammeAccess programmeAccess;
 
     public AdmissionListServiceImpl(AdmissionListRepository lists,
                                     AdmissionListEntryRepository entries,
                                     ApplicationRepository applications,
                                     PriorEducationRepository priorEducations,
                                     CallStudyProgramRepository callStudyPrograms,
-                                    ApplicationTransitionService transitions) {
+                                    ApplicationTransitionService transitions,
+                                    ProgrammeAccess programmeAccess) {
         this.lists = lists;
         this.entries = entries;
         this.applications = applications;
         this.priorEducations = priorEducations;
         this.callStudyPrograms = callStudyPrograms;
         this.transitions = transitions;
+        this.programmeAccess = programmeAccess;
     }
 
     @Override
     @Transactional(readOnly = true)
-    public PreliminaryView preliminary(Long cspId) {
-        CallStudyProgram csp = callStudyPrograms.findById(cspId)
-                .orElseThrow(() -> new IllegalArgumentException("no programme " + cspId));
+    public List<CallStudyProgram> programmesFor(Long callId, ActorRole role, String actorUser) {
+        ProgrammeScope scope = programmeAccess.scopeOf(role, actorUser);
+        return callStudyPrograms.findAllForDisplay().stream()
+                .filter(csp -> csp.getCall().getId().equals(callId))
+                .filter(csp -> scope.covers(csp.getStudyProgram().getId()))
+                .toList();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public PreliminaryView preliminary(Long cspId, ActorRole role, String actorUser) {
+        CallStudyProgram csp = programmeInScope(cspId, role, actorUser);
 
         Optional<AdmissionList> admitted = lists.findByCallStudyProgramIdAndListType(cspId, ADMITTED);
         Optional<AdmissionList> rejected = lists.findByCallStudyProgramIdAndListType(cspId, REJECTED);
@@ -105,8 +122,10 @@ public class AdmissionListServiceImpl implements AdmissionListService {
     @Transactional
     public void buildPreliminaryLists(Long cspId, Map<Long, Integer> ranks,
                                       ActorRole role, String actorUser) {
-        CallStudyProgram csp = callStudyPrograms.findById(cspId)
-                .orElseThrow(() -> new IllegalArgumentException("no programme " + cspId));
+        CallStudyProgram csp = programmeInScope(cspId, role, actorUser);
+        if (!CALL_OVER.contains(csp.getCall().getStatus())) {
+            throw new IllegalStateException("council.lists.error.callOpen");
+        }
         if (lists.findByCallStudyProgramIdAndListType(cspId, ADMITTED).isPresent()
                 || lists.findByCallStudyProgramIdAndListType(cspId, REJECTED).isPresent()) {
             throw new IllegalStateException("the прелиминарни листи are already formed");
@@ -148,7 +167,10 @@ public class AdmissionListServiceImpl implements AdmissionListService {
 
     @Override
     @Transactional
-    public AdmissionList publish(Long cspId, String listType, String actorUser) {
+    public AdmissionList publish(Long cspId, String listType, ActorRole role, String actorUser) {
+        // Publishing makes no status transition, so V36's database guard never sees it —
+        // this is the only place the programme is checked.
+        programmeInScope(cspId, role, actorUser);
         if (!ADMITTED.equals(listType) && !REJECTED.equals(listType)) {
             throw new IllegalArgumentException("not a preliminary list type: " + listType);
         }
@@ -161,6 +183,14 @@ public class AdmissionListServiceImpl implements AdmissionListService {
         list.setPublishedAt(Instant.now());
         list.setPublishedBy(actorUser);
         return lists.save(list);
+    }
+
+    /** The programme, or a refusal: an actor bound to other programmes has no business here. */
+    private CallStudyProgram programmeInScope(Long cspId, ActorRole role, String actorUser) {
+        CallStudyProgram csp = callStudyPrograms.findById(cspId)
+                .orElseThrow(() -> new IllegalArgumentException("no programme " + cspId));
+        programmeAccess.scopeOf(role, actorUser).require(csp.getStudyProgram().getId());
+        return csp;
     }
 
     /**

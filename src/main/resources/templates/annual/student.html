@@ -9,6 +9,30 @@
     <p class="notice" th:if="${noticeKey}" th:text="#{${noticeKey}}">Saved</p>
     <p class="error" th:if="${errorKey}" th:text="#{${errorKey}}">Error</p>
 
+    <section th:unless="${studentStatus.isEmpty()}">
+        <h2 th:text="#{students.mine.heading}">My status</h2>
+        <table>
+            <thead><tr>
+                <th th:text="#{students.matriculation}">Matriculation no.</th>
+                <th th:text="#{students.programme}">Programme</th>
+                <th th:text="#{students.status}">Status</th>
+                <th th:text="#{students.deadline}">Deadline</th>
+            </tr></thead>
+            <tbody>
+            <tr th:each="o : ${studentStatus}">
+                <td th:text="${o.student.matriculationNumber}">M-1</td>
+                <td th:text="${o.student.application.callStudyProgram.studyProgram.name}">Informatics</td>
+                <td>
+                    <span th:text="#{'studentStatus.' + ${o.student.academicStatus}}">Studying</span>
+                    <span th:if="${o.student.endedReason}" th:text="'— ' + #{'endReason.' + ${o.student.endedReason}}">reason</span>
+                </td>
+                <td th:replace="~{students/detail :: deadline(${o})}">01.10.2032</td>
+            </tr>
+            </tbody>
+        </table>
+        <p class="hint" th:text="#{students.deadlineNote}">6 years from the start of teaching.</p>
+    </section>
+
     <section>
         <h2 th:text="#{annual.newReport}">Start a report</h2>
         <p class="hint" th:if="${students.isEmpty()}" th:text="#{annual.noStudentRecord}">Reports are available after enrollment is confirmed.</p>

@@ -17,6 +17,8 @@ import mk.ukim.finki.phd.repository.admission.PriorEducationRepository;
 import mk.ukim.finki.phd.model.exceptions.AcademicGateClosedException;
 import mk.ukim.finki.phd.service.admission.AcademicReviewService;
 import mk.ukim.finki.phd.service.common.ApplicationTransitionService;
+import mk.ukim.finki.phd.service.common.ProgrammeAccess;
+import mk.ukim.finki.phd.service.common.ProgrammeScope;
 import mk.ukim.finki.phd.service.admission.EligibilityService;
 import mk.ukim.finki.phd.model.enumerations.ActorRole;
 import mk.ukim.finki.phd.model.enumerations.ApplicationStatus;
@@ -39,36 +41,40 @@ public class AcademicReviewServiceImpl implements AcademicReviewService {
     private final ApplicationConditionResultRepository conditionResults;
     private final EligibilityService eligibility;
     private final ApplicationTransitionService transitions;
+    private final ProgrammeAccess programmeAccess;
 
     public AcademicReviewServiceImpl(ApplicationRepository applications,
                                      PriorEducationRepository priorEducations,
                                      ApplicationConditionResultRepository conditionResults,
                                      EligibilityService eligibility,
-                                     ApplicationTransitionService transitions) {
+                                     ApplicationTransitionService transitions,
+                                     ProgrammeAccess programmeAccess) {
         this.applications = applications;
         this.priorEducations = priorEducations;
         this.conditionResults = conditionResults;
         this.eligibility = eligibility;
         this.transitions = transitions;
+        this.programmeAccess = programmeAccess;
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<Application> awaitingAcademicReview() {
-        return applications.findAwaitingAcademicReview();
+    public List<Application> awaitingAcademicReview(ActorRole role, String actorUser) {
+        return inScope(applications.findAwaitingAcademicReview(), role, actorUser);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public List<Application> decidedApplications() {
-        return applications.findDecidedAtAcademicGate();
+    public List<Application> decidedApplications(ActorRole role, String actorUser) {
+        return inScope(applications.findDecidedAtAcademicGate(), role, actorUser);
     }
 
     @Override
     @Transactional(readOnly = true)
-    public EligibilityCase caseFor(Long applicationId) {
+    public EligibilityCase caseFor(Long applicationId, ActorRole role, String actorUser) {
         Application application = applications.findByIdForDisplay(applicationId)
                 .orElseThrow(() -> new IllegalArgumentException("no application " + applicationId));
+        programmeAccess.require(role, actorUser, application);
         List<PriorEducation> priorStudies = priorEducations.findByApplicationId(applicationId);
 
         // Art. 21 aggregates the same studies two different ways: ЕКТС збирно, просек посебно.
@@ -92,6 +98,8 @@ public class AcademicReviewServiceImpl implements AcademicReviewService {
         EnglishProofStatus english = englishProofFrom(outcomeOf(stored, ConditionCode.U3), englishFromPriorStudies);
         HumanDecision appropriateness = decisionFrom(outcomeOf(stored, ConditionCode.U4));
         HumanDecision additional = decisionFrom(outcomeOf(stored, ConditionCode.U5));
+        // Art. 21 exception (RC.8): MET_WITH_EXCEPTION was granted, NOT_MET refused, else open.
+        HumanDecision gpaException = decisionFrom(outcomeOf(stored, ConditionCode.U2));
 
         boolean decisionRecorded = !stored.isEmpty();
         List<ConditionResult> conditions = decisionRecorded
@@ -100,7 +108,7 @@ public class AcademicReviewServiceImpl implements AcademicReviewService {
                 ? storedConditions(stored)
                 // Nothing saved yet. U1–U3 need no human input, so evaluating here turns five
                 // identical "not evaluated" rows into the three answers that already exist.
-                : eligibility.preview(applicationId, english, appropriateness, additional).results();
+                : eligibility.preview(applicationId, english, appropriateness, additional, gpaException).results();
 
         return new EligibilityCase(
                 application,
@@ -113,7 +121,8 @@ public class AcademicReviewServiceImpl implements AcademicReviewService {
                 decisionRecorded,
                 english,
                 appropriateness,
-                additional);
+                additional,
+                gpaException);
     }
 
     @Override
@@ -122,10 +131,12 @@ public class AcademicReviewServiceImpl implements AcademicReviewService {
                                                 EnglishProofStatus englishProof,
                                                 HumanDecision appropriateness,
                                                 HumanDecision additionalConditions,
+                                                HumanDecision gpaException,
+                                                ActorRole role,
                                                 String actorUser) {
-        requireAtTheGate(applicationId);
+        requireAtTheGate(applicationId, role, actorUser);
         return eligibility.recordConditions(
-                applicationId, englishProof, appropriateness, additionalConditions, actorUser);
+                applicationId, englishProof, appropriateness, additionalConditions, gpaException, actorUser);
     }
 
     @Override
@@ -134,13 +145,14 @@ public class AcademicReviewServiceImpl implements AcademicReviewService {
                                         EnglishProofStatus englishProof,
                                         HumanDecision appropriateness,
                                         HumanDecision additionalConditions,
+                                        HumanDecision gpaException,
                                         ActorRole role,
                                         String actorUser) {
 
-        requireAtTheGate(applicationId);
+        requireAtTheGate(applicationId, role, actorUser);
 
         EligibilityEvaluation evaluation = eligibility.evaluateAndRecord(
-                applicationId, englishProof, appropriateness, additionalConditions, actorUser);
+                applicationId, englishProof, appropriateness, additionalConditions, gpaException, actorUser);
 
         Optional<EligibilityOutcome> outcome = evaluation.outcome();
         if (outcome.isEmpty()) {
@@ -174,13 +186,25 @@ public class AcademicReviewServiceImpl implements AcademicReviewService {
      * not catch a second save — V2 returns early when the new status equals the old, so
      * re-deciding an already decided application would quietly rewrite the record of what the
      * совет decided and report success.
+     *
+     * <p>The programme check comes first and is not optional for saveAssessment: that path
+     * makes no transition, so V36's database guard never sees it.
      */
-    private void requireAtTheGate(Long applicationId) {
+    private void requireAtTheGate(Long applicationId, ActorRole role, String actorUser) {
         Application application = applications.findById(applicationId)
                 .orElseThrow(() -> new IllegalArgumentException("no application " + applicationId));
+        programmeAccess.require(role, actorUser, application);
         if (!ApplicationStatus.UNDER_ACADEMIC_REVIEW.name().equals(application.getStatus())) {
             throw new AcademicGateClosedException(application.getStatus());
         }
+    }
+
+    /** The queue and the decided list, narrowed to the programmes this actor is assigned to. */
+    private List<Application> inScope(List<Application> all, ActorRole role, String actorUser) {
+        ProgrammeScope scope = programmeAccess.scopeOf(role, actorUser);
+        return all.stream()
+                .filter(a -> scope.covers(a.getCallStudyProgram().getStudyProgram().getId()))
+                .toList();
     }
 
     private static ConditionOutcome outcomeOf(Map<ConditionCode, ApplicationConditionResult> stored,
