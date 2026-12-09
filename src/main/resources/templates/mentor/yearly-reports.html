@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="mk">
+<head th:replace="~{fragments :: head}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container">
+    <h1 th:text="#{mentorReport.heading}">Yearly reports to the council</h1>
+    <!-- TX.21. Art. 47(1): the mentor submits, at least once a year, a written report to the
+         совет evaluating the student's work. Submitted, it is the совет's record (V42). -->
+    <p class="lead" th:text="#{mentorReport.intro}">At least once a year, a written report to the council.</p>
+
+    <p class="notice" th:if="${noticeKey}" th:text="#{${noticeKey}}"></p>
+    <p class="error"  th:if="${errorKey}" th:text="#{${errorKey}}"></p>
+
+    <p class="notice" th:if="${notAMentor}" th:text="#{mentor.notAMentor}">This account is not a mentor.</p>
+    <p th:if="${rows.isEmpty() and !notAMentor}" th:text="#{mentorReport.noStudents}">You have no doctoral students.</p>
+
+    <section th:each="row : ${rows}" th:id="|student-${row.student.id}|">
+        <h2 th:text="|${row.student.application.candidate.firstName} ${row.student.application.candidate.lastName}|">Ана Стојанова</h2>
+        <p class="hint">
+            <span th:text="${row.student.matriculationNumber}">123</span> ·
+            <span th:text="${row.student.application.callStudyProgram.studyProgram.name}">Информатика</span>
+        </p>
+
+        <table th:unless="${row.submitted.isEmpty()}">
+            <thead>
+            <tr>
+                <th th:text="#{annual.academicYear}">Academic year</th>
+                <th th:text="#{mentorReport.submittedAt}">Submitted</th>
+                <th th:text="#{mentorReport.evaluation}">Evaluation</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="r : ${row.submitted}">
+                <td th:text="${r.academicYear}">2026/2027</td>
+                <td th:text="${#temporals.format(r.submittedAt, 'dd.MM.yyyy')}">01.06.2027</td>
+                <td class="prewrap" th:text="${r.evaluation}">…</td>
+            </tr>
+            </tbody>
+        </table>
+        <p th:if="${row.submitted.isEmpty()}" class="hint" th:text="#{mentorReport.noneSubmitted}">None submitted yet.</p>
+
+        <!-- The draft if there is one, otherwise a new report for the current year. -->
+        <form method="post" th:action="@{/mentor/yearly-reports}">
+            <input type="hidden" name="studentId" th:value="${row.student.id}">
+            <h3 th:text="${row.draft != null} ? #{mentorReport.draftHeading} : #{mentorReport.newHeading}">New report</h3>
+
+            <label th:for="|y${row.student.id}|" th:text="#{annual.academicYear}">Academic year</label>
+            <input th:id="|y${row.student.id}|" name="academicYear" required pattern="[0-9]{4}/[0-9]{4}"
+                   th:value="${row.draft != null} ? ${row.draft.academicYear} : ${currentYear}">
+
+            <label th:for="|e${row.student.id}|" th:text="#{mentorReport.evaluation}">Evaluation</label>
+            <textarea th:id="|e${row.student.id}|" name="evaluation" rows="5"
+                      th:text="${row.draft != null} ? ${row.draft.evaluation} : ''"></textarea>
+
+            <p class="hint" th:text="#{mentorReport.submitHint}">Once submitted, the report cannot be changed.</p>
+            <button class="btn ghost" type="submit" name="submit" value="false" th:text="#{mentorReport.save}">Save draft</button>
+            <button class="btn" type="submit" name="submit" value="true"
+                    th:attr="onclick=|return confirm('#{mentorReport.submitConfirm}')|"
+                    th:text="#{mentorReport.submit}">Submit to the council</button>
+        </form>
+    </section>
+</main>
+</body>
+</html>

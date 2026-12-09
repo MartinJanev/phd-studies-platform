@@ -42,6 +42,10 @@ public class SecurityConfig {
                 .requestMatchers("/my/**").hasRole("CANDIDATE")
                 // Staff areas — coarse; the real check happens per transition
                 .requestMatchers("/review/**").hasAnyRole("ADMIN_OFFICE", "COORDINATOR", "SP_COUNCIL")
+                // Art. 47(1) (TX.21): the mentor's yearly report goes to the совет, not the
+                // координатор — so this one /council screen is the совет's alone. Before the
+                // wider rule below, because the first matching rule wins.
+                .requestMatchers("/council/mentor-reports/**").hasRole("SP_COUNCIL")
                 .requestMatchers("/council/**").hasAnyRole("COORDINATOR", "SP_COUNCIL")
                 // Приговори: Art. 28(2) addresses them to the совет, and V2 grants T13/T14
                 // to SP_COUNCIL alone — not one of the dual-role cases.

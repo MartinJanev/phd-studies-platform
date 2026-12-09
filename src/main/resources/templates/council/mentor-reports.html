@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="mk">
+<head th:replace="~{fragments :: head}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container">
+    <h1 th:text="#{mentorReport.councilHeading}">Mentors' reports</h1>
+    <!-- TX.21. Art. 47(1): each mentor reports to the совет at least once a year. Every student
+         enrolled by the end of the year is listed, so a missing report shows. -->
+    <p class="lead" th:text="#{mentorReport.councilIntro}">Every student, with the reports their mentor submitted for the year.</p>
+
+    <p class="error" th:if="${errorKey}" th:text="#{${errorKey}}"></p>
+
+    <form method="get" th:action="@{/council/mentor-reports}" class="inline-form">
+        <label for="year" th:text="#{annual.academicYear}">Academic year</label>
+        <input id="year" name="year" th:value="${year}" pattern="[0-9]{4}/[0-9]{4}">
+        <button class="btn small" type="submit" th:text="#{mentorReport.show}">Show</button>
+    </form>
+
+    <p th:if="${rows.isEmpty()}" th:text="#{mentorReport.noStudentsInYear}">No students in this year.</p>
+    <table th:unless="${rows.isEmpty()}">
+        <thead>
+        <tr>
+            <th th:text="#{annual.studentName}">Student</th>
+            <th th:text="#{annual.studentRecord}">Record</th>
+            <th th:text="#{annual.programme}">Programme</th>
+            <th th:text="#{mentorReport.reports}">Reports</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="row : ${rows}">
+            <td th:text="|${row.student.application.candidate.firstName} ${row.student.application.candidate.lastName}|">Ана</td>
+            <td th:text="${row.student.matriculationNumber}">123</td>
+            <td th:text="${row.student.application.callStudyProgram.studyProgram.name}">Информатика</td>
+            <td>
+                <strong th:if="${row.missing()}" class="missing" th:text="#{mentorReport.missing}">None yet</strong>
+                <a th:each="r : ${row.reports}" class="btn small"
+                   th:href="@{/council/mentor-reports/{id}(id=${r.id})}"
+                   th:text="${#temporals.format(r.submittedAt, 'dd.MM.yyyy')}">01.06.2027</a>
+            </td>
+        </tr>
+        </tbody>
+    </table>
+</main>
+</body>
+</html>

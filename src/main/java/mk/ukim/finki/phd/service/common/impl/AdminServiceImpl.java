@@ -54,6 +54,7 @@ public class AdminServiceImpl implements AdminService {
     private final AppUserStudyProgramRepository programmeAssignments;
     private final CallService callService;
     private final CallStatusChangeRepository callStatusChanges;
+    private final mk.ukim.finki.phd.repository.progress.MentorReportRepository mentorReports;
 
     public AdminServiceImpl(ApplicationRepository applications, ApplicationTransitionService transitions,
                             mk.ukim.finki.phd.repository.admission.ApplicationDocumentRepository documents,
@@ -65,7 +66,9 @@ public class AdminServiceImpl implements AdminService {
                             StudentDeadlineExtensionRepository extensions,
                             AppUserRepository users, StudyProgramRepository studyProgrammes,
                             AppUserStudyProgramRepository programmeAssignments,
-                            CallService callService, CallStatusChangeRepository callStatusChanges) {
+                            CallService callService, CallStatusChangeRepository callStatusChanges,
+                            mk.ukim.finki.phd.repository.progress.MentorReportRepository mentorReports) {
+        this.mentorReports = mentorReports;
         this.callService = callService;
         this.callStatusChanges = callStatusChanges;
         this.users = users;
@@ -195,7 +198,10 @@ public class AdminServiceImpl implements AdminService {
         }
         // doctoral_annual_report is ON DELETE CASCADE from the досие (V26): without this the
         // student's reports would be deleted as a side effect.
-        if (annualReports.existsByStudentId(student.getId())) {
+        // The mentor's Art. 47(1) report (V42) is kept with ON DELETE RESTRICT: a student their
+        // mentor has reported on to the совет was not enrolled by mistake either.
+        if (annualReports.existsByStudentId(student.getId())
+                || mentorReports.existsByStudentId(student.getId())) {
             throw new IllegalStateException("admin.undo.error.hasReports");
         }
 

@@ -78,6 +78,8 @@ Each finding gives the article, what the code does, where, and the fix. The task
 ## P1: fix soon
 
 ### RC.7 ⚖️ The annual report has the wrong author and the wrong recipient
+> **Half done as TX.21 (V42):** the mentor's own report to the `SP_COUNCIL` now exists beside V26. V26's author and approver are still to be confirmed with the professor. See `TASKS.md`.
+
 - **Правилник:** Art. 47(1): the **ментор** *„поднесува, најмалку еднаш во годината, писмен извештај до соодветниот **совет на студиската програма**, во кој се вреднува успешноста на студентот“*.
 - **Code:** V26 and `AnnualReportServiceImpl` have the **student** write the report, the mentor review it, and the **COORDINATOR** approve it. The Совет never sees it.
 - **Fix (confirm with the professor):** keep the student's draft as input if wanted (Art. 40 and 44(2) have the student prepare reports that the mentor signs), but:
