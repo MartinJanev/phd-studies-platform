@@ -142,7 +142,7 @@ what still bites:
 | ✅ | **TX.17** | **Deleting an annual report with conferences fails** (latent — nothing deletes reports yet). V26's `guard_conference_report_editable` reads the parent's status during the cascade, finds no row, and raises | S | — | `db/migration/` |
 | ✅ | **TX.7** | **Make the mentor's consent screen readable.** One flat row per candidate with a stage dropdown, and a second table of recorded consents that does not say *whose* they are. **Done:** grouped into “awaiting your consent” and the rest; each candidate's row carries both of their consents (granted/refused and date); the stage is derived from the status (`MentorCandidateRow`), so the dropdown and the anonymous table are gone. See the note | M | — | `web/enrollment/mentor/`, `templates/mentor/` |
 | ✅ | **TX.18** | **Art. 20(4)'s five months is hardcoded.** `call_published_5_months_ck` (V1) writes `INTERVAL '5 months'` into the CHECK, while every other legal number (ECTS, GPA, English level) is configured. Either move it to configuration like the rest, or record in `notes/conventions.md` §4 why a universal Правилник number is the exception. **Done — kept in the schema, the reason recorded in `conventions.md` §4 (invariant 7):** it is a rule every конкурс obeys, not a condition a конкурс publishes; a per-конкурс value could only weaken it; and it changes only with the Правилник, which is a migration | S | — | `db/migration/`, `docs/notes/` |
-| ☐ | **TX.19** | **The конкурс has no English version.** Art. 20(1): *„Конкурсот треба да биде објавен и на англиски јазик“*. `call` has `name_en`, but `admission_conditions`, `selection_criteria`, `other_elements` and the programme texts are one language only, and `/open-calls` shows them as entered | M | — | `db/migration/`, `web/common/call/`, `templates/call/` |
+| ✅ | **TX.19** | **The конкурс has no English version.** Art. 20(1): *„Конкурсот треба да биде објавен и на англиски јазик“*. `call` has `name_en`, but `admission_conditions`, `selection_criteria`, `other_elements` and the programme texts are one language only, and `/open-calls` shows them as entered. **Done (V40):** an English column beside each of the six texts; publication is refused until every text filled in Macedonian has its English (the service lists what is missing, `call_english_version_tg` is the rule); `/open-calls` follows the page language, falling back to Macedonian for a конкурс published before V40. See the note | M | — | `db/migration/`, `web/common/call/`, `templates/call/` |
 | ☐ | **TX.20** | **No рок for deciding a приговор.** Art. 30 puts the deadline *„за одлучување по приговори“* in the конкурс; `call` has the filing рок (`appeal_deadline`) but none for the совет's ruling. `final_list_date` bounds it only implicitly. Decide whether a sixth deadline is needed, or whether `final_list_date` is that deadline and say so | S | — | `db/migration/` |
 | ☐ | **TX.21** | **The mentor's yearly report (Art. 45) is not modelled**, and V26's report is authored and approved by different actors than any article names. **Read `open-regulatory-questions.md` #14 first** | M | #14 | `db/migration/`, `service/`, `web/progress/` |
 
@@ -279,6 +279,24 @@ what still bites:
   version to write. Note it also makes `AcademicReviewServiceTest`'s
   "a_recorded_decision_is_shown_as_stored_even_if_the_data_changes_underneath_it" scenario
   impossible, so that test needs rewriting in the same change.
+- **TX.19 is done (V40). What it decided, and what it left.**
+  - **Required, not optional.** Art. 20(1) says the конкурс *„треба да биде објавен и на
+    англиски јазик“*, so the English is a publication rule, not a nicety: on
+    `DRAFT → PUBLISHED`, every text filled in Macedonian — on the конкурс and on each
+    programme — needs its English. An empty Macedonian text needs none. The coordinator's
+    page lists what is missing before the button refuses (`CallService.missingEnglish`).
+  - **Where the database checks it.** On the step into `PUBLISHED`, across the programmes,
+    and on any later change to one of the конкурс's own texts past `DRAFT` — so the
+    administrator's correction (TX.6, which now carries the English too) cannot remove it.
+    UPDATE only, like V15's mentor-list rule, so fixtures that INSERT a published конкурс are
+    untouched.
+  - **Not migrated.** A конкурс published before V40 keeps no English: there is nothing true
+    to backfill. `/open-calls` falls back to Macedonian for it, and its first correction must
+    supply the English. A programme's texts changed in plain SQL after publication are not
+    re-checked; the application edits them only while `DRAFT`.
+  - **The назив.** `name_en` was already NOT NULL, but `createCall` copies the Macedonian
+    name into it when left blank, so "has an English name" can still mean "has the Macedonian
+    one twice". Left as it is; the English section shows it for the coordinator to fix.
 - **TX.7 is done. One rule it had to choose.** The stage offered is derived, not picked:
   **INITIAL** while the application is before the прелиминарна листа (`DRAFT` … `RANKED`),
   **FINAL** at `FINAL_ACCEPTED`, and **nothing** anywhere else. So the screen no longer
@@ -482,7 +500,7 @@ audit, as distinct from "what do I build next" above. Legend: ✅ done · 🟡 p
 | услов/доказ за англиски | ✅ (`english_level_min`) |
 | рокови (сите пет) | ✅ ordered and enforced · editable while `DRAFT`, frozen from publication (V33, **TX.6**) |
 | **други елементи** | ✅ `call.other_elements` (V15) |
-| објава и на англиски јазик (Art. 20(1)) | 🟡 `name_en` only → **TX.19** |
+| објава и на англиски јазик (Art. 20(1)) | ✅ every text in both languages, the English required at publication (V40, **TX.19**) |
 | рок за одлучување по приговори (Art. 30) | 🟡 implicit in `final_list_date` → **TX.20** |
 
 **Lifecycle** `draft → published → active → closed → archived`: ✅ all five valid, the four

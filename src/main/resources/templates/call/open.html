@@ -10,11 +10,13 @@
         There is no call open for applications at the moment.
     </p>
 
+    <!-- TX.19: the конкурс's own texts follow the page's language (Art. 20(1)), falling back
+         to Macedonian for a конкурс published before it had an English version. -->
     <div th:each="programmes : ${groups}">
-        <h2 th:text="${programmes[0].call.name}">Конкурс</h2>
+        <h2 th:text="${@bilingual.pick(programmes[0].call.name, programmes[0].call.nameEn)}">Конкурс</h2>
         <p class="lead">
             <span th:text="${programmes[0].call.academicYear}">2026/2027</span> ·
-            <span th:text="${programmes[0].call.organizerUnit}">ФИНКИ</span>
+            <span th:text="${@bilingual.pick(programmes[0].call.organizerUnit, programmes[0].call.organizerUnitEn)}">ФИНКИ</span>
         </p>
 
         <table>
@@ -41,11 +43,11 @@
             </tr>
             <tr th:if="${programmes[0].call.selectionCriteria}">
                 <th th:text="#{calls.selectionCriteria}">Selection criteria</th>
-                <td th:text="${programmes[0].call.selectionCriteria}">…</td>
+                <td class="prewrap" th:text="${@bilingual.pick(programmes[0].call.selectionCriteria, programmes[0].call.selectionCriteriaEn)}">…</td>
             </tr>
             <tr th:if="${programmes[0].call.otherElements}">
                 <th th:text="#{calls.otherElements}">Other elements</th>
-                <td th:text="${programmes[0].call.otherElements}">…</td>
+                <td class="prewrap" th:text="${@bilingual.pick(programmes[0].call.otherElements, programmes[0].call.otherElementsEn)}">…</td>
             </tr>
             </tbody>
         </table>
@@ -64,12 +66,12 @@
             <tbody>
             <tr th:each="p : ${programmes}">
                 <td>
-                    <strong th:text="${p.studyProgram.name}">Информатика</strong>
-                    <div class="hint" th:if="${p.admissionConditions}" th:text="${p.admissionConditions}">…</div>
+                    <strong th:text="${@bilingual.pick(p.studyProgram.name, p.studyProgram.nameEn)}">Информатика</strong>
+                    <div class="hint" th:if="${p.admissionConditions}" th:text="${@bilingual.pick(p.admissionConditions, p.admissionConditionsEn)}">…</div>
                     <div class="hint" th:if="${p.additionalConditions}"
-                         th:text="|#{calls.additionalConditions}: ${p.additionalConditions}|">…</div>
+                         th:text="|#{calls.additionalConditions}: ${@bilingual.pick(p.additionalConditions, p.additionalConditionsEn)}|">…</div>
                     <div class="hint" th:if="${p.otherFees}"
-                         th:text="|#{calls.otherFees}: ${p.otherFees}|">…</div>
+                         th:text="|#{calls.otherFees}: ${@bilingual.pick(p.otherFees, p.otherFeesEn)}|">…</div>
                 </td>
                 <td th:text="${p.availableSlots}">10</td>
                 <td th:text="${p.effectiveDurationYears()}">3</td>

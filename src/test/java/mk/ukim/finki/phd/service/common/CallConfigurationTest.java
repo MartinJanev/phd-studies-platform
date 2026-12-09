@@ -94,6 +94,7 @@ class CallConfigurationTest {
         Long id = draftCall();
         calls.updateArt20Fields(id, "ФИНКИ, УКИМ", "Просек 60%, истражувачки интерес 40%.", null);
         mentors.accredit(addProgramme(id, INF, null), MENTOR, 3);
+        translate(id);
         return id;
     }
 
@@ -104,6 +105,25 @@ class CallConfigurationTest {
         return jdbc.queryForObject("""
                 SELECT id FROM call_study_program WHERE call_id = ? AND study_program_id = ?
                 """, Long.class, callId, studyProgramId);
+    }
+
+    /**
+     * Art. 20(1), V40: a конкурс is published with an English version of every text it has.
+     * Filled in for the конкурс and each of its programmes, so the tests about other
+     * publication rules test those rules and not this one. Empty Macedonian texts may still
+     * carry English; that is allowed.
+     */
+    private void translate(Long callId) {
+        calls.updateEnglishText(callId, "Call", "FCSE, UKIM", "Criteria in English.", "Other elements.");
+        for (var p : calls.programmesOf(callId)) {
+            calls.updateProgrammeTextEn(p.getId(), "Other fees.", "Admission conditions.", "Additional conditions.");
+        }
+    }
+
+    /** The coordinator's publish step, with the English version in place. */
+    private void publish(Long callId) {
+        translate(callId);
+        calls.advance(callId, "PUBLISHED", "koordinator");
     }
 
     private String status(Long callId) {
@@ -137,7 +157,7 @@ class CallConfigurationTest {
     @Test
     void art20FieldsCannotBeChangedOncePublished() {
         Long id = publishableCall();
-        calls.advance(id, "PUBLISHED", "koordinator");
+        publish(id);
 
         // Changing the criteria candidates applied against is not an edit — see open
         // question #3 on what "верзионирање на конкурсот" means.
@@ -229,7 +249,7 @@ class CallConfigurationTest {
         Long id = publishableCall();
         Long csp = jdbc.queryForObject(
                 "SELECT id FROM call_study_program WHERE call_id = ?", Long.class, id);
-        calls.advance(id, "PUBLISHED", "koordinator");
+        publish(id);
 
         assertThatThrownBy(() -> calls.configureRequiredDocuments(csp, List.of("CV"), List.of("MANDATORY")))
                 .isInstanceOf(IllegalStateException.class);
@@ -251,7 +271,7 @@ class CallConfigurationTest {
     void theWholeLifecycleRunsDraftToArchived() {
         Long id = publishableCall();
 
-        calls.advance(id, "PUBLISHED", "koordinator");
+        publish(id);
         assertThat(status(id)).isEqualTo("PUBLISHED");
         assertThat(calls.call(id).getPublishedOn()).isEqualTo(LocalDate.now());
 
@@ -268,7 +288,7 @@ class CallConfigurationTest {
         calls.updateArt20Fields(id, "ФИНКИ, УКИМ", "Критериуми.", null);
 
         // Art. 20(5): a конкурс with no programmes advertises no places.
-        assertThatThrownBy(() -> calls.advance(id, "PUBLISHED", "koordinator"))
+        assertThatThrownBy(() -> publish(id))
                 .hasMessageContaining("без студиски програми");
         assertThat(status(id)).isEqualTo("DRAFT");
     }
@@ -280,7 +300,7 @@ class CallConfigurationTest {
         calls.updateArt20Fields(id, "ФИНКИ, УКИМ", "Критериуми.", null);
         addProgramme(id, INF, null);
 
-        assertThatThrownBy(() -> calls.advance(id, "PUBLISHED", "koordinator"))
+        assertThatThrownBy(() -> publish(id))
                 .hasMessageContaining("без акредитирани ментори");
         assertThat(status(id)).isEqualTo("DRAFT");
     }
@@ -290,7 +310,7 @@ class CallConfigurationTest {
         Long id = publishableCall();   // INF has a mentor
         addProgramme(id, KNI, null);   // KNI does not
 
-        assertThatThrownBy(() -> calls.advance(id, "PUBLISHED", "koordinator"))
+        assertThatThrownBy(() -> publish(id))
                 .hasMessageContaining("без акредитирани ментори");
     }
 
@@ -300,7 +320,7 @@ class CallConfigurationTest {
         Long id = draftCall();
         mentors.accredit(addProgramme(id, INF, null), MENTOR, 3);
         // Everything else is in place; only the criteria are missing.
-        assertThatThrownBy(() -> calls.advance(id, "PUBLISHED", "koordinator"))
+        assertThatThrownBy(() -> publish(id))
                 .hasMessageContaining("call_selection_criteria_required_ck");
         assertThat(status(id)).isEqualTo("DRAFT");
     }
@@ -314,7 +334,7 @@ class CallConfigurationTest {
         assertThatThrownBy(() -> calls.advance(id, "CANCELLED", "koordinator"))    // not a status at all
                 .isInstanceOf(IllegalArgumentException.class);
 
-        calls.advance(id, "PUBLISHED", "koordinator");
+        publish(id);
         assertThatThrownBy(() -> calls.advance(id, "DRAFT", "koordinator"))        // going backwards
                 .isInstanceOf(IllegalArgumentException.class);
         assertThat(status(id)).isEqualTo("PUBLISHED");
@@ -327,7 +347,7 @@ class CallConfigurationTest {
     @Test
     void theDatabaseRefusesAnIllegalStepEvenWithoutTheService() {
         Long id = publishableCall();
-        calls.advance(id, "PUBLISHED", "koordinator");
+        publish(id);
 
         assertThatThrownBy(() -> jdbc.update("UPDATE call SET status = 'DRAFT' WHERE id = ?", id))
                 .hasMessageContaining("недозволена промена");
@@ -382,7 +402,7 @@ class CallConfigurationTest {
     @Test
     void aStepTakenInPlainSqlIsStillRecordedAgainstTheSessionUser() {
         Long id = publishableCall();
-        calls.advance(id, "PUBLISHED", "koordinator");
+        publish(id);
 
         jdbc.update("UPDATE call SET status = 'ACTIVE' WHERE id = ?", id);
 
@@ -409,7 +429,7 @@ class CallConfigurationTest {
     @Test
     void nothingStepsBackToPublishedOrDraft() {
         Long id = publishableCall();
-        calls.advance(id, "PUBLISHED", "koordinator");
+        publish(id);
         assertThatThrownBy(() -> calls.stepBack(id, "admin", "причина"))
                 .hasMessage("admin.calls.stepBack.error.notReversible");
 
@@ -480,6 +500,94 @@ class CallConfigurationTest {
     }
 
     // -----------------------------------------------------------------
+    // TX.19 — the English version (Art. 20(1), V40 call_english_version_tg)
+    // -----------------------------------------------------------------
+
+    /** Everything publication needs except the English version. */
+    private Long untranslatedCall() {
+        Long id = draftCall();
+        calls.updateArt20Fields(id, "ФИНКИ, УКИМ", "Просек 60%, истражувачки интерес 40%.", null);
+        Long csp = addProgramme(id, INF, null);
+        mentors.accredit(csp, MENTOR, 3);
+        calls.updateProgrammeText(csp, null, "Завршен втор циклус, 300 ЕКТС.", null);
+        return id;
+    }
+
+    @Test
+    void publicationIsRefusedWithoutAnEnglishVersionOfEveryText() {
+        Long id = untranslatedCall();
+
+        // Only what is filled in Macedonian is asked for: other_elements, other_fees and the
+        // U5 conditions are empty, so they need no English.
+        assertThat(calls.missingEnglish(id)).containsExactly(
+                new CallService.MissingEnglish(null, "calls.organizerUnit"),
+                new CallService.MissingEnglish(null, "calls.selectionCriteria"),
+                new CallService.MissingEnglish("INF", "calls.admissionConditions"));
+        assertThatThrownBy(() -> calls.advance(id, "PUBLISHED", "koordinator"))
+                .hasMessage("calls.error.englishMissing");
+        assertThat(status(id)).isEqualTo("DRAFT");
+    }
+
+    @Test
+    void anEmptyMacedonianTextNeedsNoTranslation() {
+        Long id = untranslatedCall();
+        calls.updateEnglishText(id, "Call", "FCSE, UKIM", "GPA 60%, research interest 40%.", null);
+        calls.updateProgrammeTextEn(calls.programmesOf(id).get(0).getId(), null, "Completed second cycle, 300 ECTS.", null);
+
+        assertThat(calls.missingEnglish(id)).isEmpty();
+        calls.advance(id, "PUBLISHED", "koordinator");
+        assertThat(status(id)).isEqualTo("PUBLISHED");
+    }
+
+    /** The rule belongs to the database (call_english_version_tg), so plain SQL meets it too. */
+    @Test
+    void theDatabaseRefusesPublicationWithoutTheEnglishVersionEvenWithoutTheService() {
+        Long id = untranslatedCall();
+
+        assertThatThrownBy(() -> jdbc.update(
+                "UPDATE call SET status = 'PUBLISHED', published_on = CURRENT_DATE WHERE id = ?", id))
+                .hasMessageContaining("англиски јазик (чл. 20(1))")
+                .hasMessageContaining("organizer_unit, selection_criteria, INF.admission_conditions");
+        assertThat(status(id)).isEqualTo("DRAFT");
+    }
+
+    @Test
+    void aPublishedCallCannotLoseItsEnglishVersion() {
+        Long id = publishableCall();
+        publish(id);
+
+        assertThatThrownBy(() -> jdbc.update("UPDATE call SET selection_criteria_en = '  ' WHERE id = ?", id))
+                .hasMessageContaining("selection_criteria");
+        // ...nor gain a Macedonian text without its English
+        assertThatThrownBy(() -> jdbc.update("""
+                UPDATE call SET other_elements = 'Пријавите се електронски.', other_elements_en = NULL
+                 WHERE id = ?""", id))
+                .hasMessageContaining("other_elements");
+        // A change to anything else is not this rule's business.
+        jdbc.update("UPDATE call SET name = 'Конкурс' WHERE id = ?", id);
+    }
+
+    @Test
+    void theEnglishVersionIsEditedOnlyWhileDraft() {
+        Long id = publishableCall();
+        publish(id);
+
+        assertThatThrownBy(() -> calls.updateEnglishText(id, "Call", "FCSE", "Criteria.", null))
+                .hasMessageContaining("DRAFT");
+        Long csp = calls.programmesOf(id).get(0).getId();
+        assertThatThrownBy(() -> calls.updateProgrammeTextEn(csp, null, "Conditions.", null))
+                .hasMessageContaining("DRAFT");
+    }
+
+    @Test
+    void aBlankEnglishNameKeepsTheCurrentOne() {
+        Long id = draftCall();
+        calls.updateEnglishText(id, "  ", null, null, null);
+
+        assertThat(calls.call(id).getNameEn()).isEqualTo("Call 2030/2031");
+    }
+
+    // -----------------------------------------------------------------
     // What a candidate is offered (Art. 20(1) — the published конкурс)
     // -----------------------------------------------------------------
 
@@ -500,7 +608,7 @@ class CallConfigurationTest {
         mentors.accredit(
                 jdbc.queryForObject("SELECT id FROM call_study_program WHERE call_id = ?", Long.class, draft),
                 MENTOR, 3);
-        calls.advance(draft, "PUBLISHED", "koordinator");
+        publish(draft);
         assertThat(calls.openProgrammes()).hasSize(1);
 
         // Active: still offered — V1's submission trigger accepts both statuses.
@@ -524,7 +632,7 @@ class CallConfigurationTest {
         calls.updateSchedule(id, LocalDate.now().plusMonths(8),
                 now.minusSeconds(2 * 86_400), now.minusSeconds(86_400), now.plusSeconds(86_400),
                 now.plusSeconds(2 * 86_400), now.plusSeconds(3 * 86_400));
-        calls.advance(id, "PUBLISHED", "koordinator");
+        publish(id);
 
         // Art. 30: past the рок за пријавување it is not open, whatever its status.
         assertThat(status(id)).isEqualTo("PUBLISHED");
@@ -538,7 +646,7 @@ class CallConfigurationTest {
         calls.updateArt20Fields(id, "ФИНКИ, УКИМ", "Критериуми.", null);
         mentors.accredit(addProgramme(id, INF, null), MENTOR, 3);
 
-        assertThatThrownBy(() -> calls.advance(id, "PUBLISHED", "koordinator"))
+        assertThatThrownBy(() -> publish(id))
                 .hasMessageContaining("call_published_5_months_ck");
     }
 
@@ -590,7 +698,7 @@ class CallConfigurationTest {
     @Test
     void theDeadlinesCannotBeChangedOncePublished() {
         Long id = publishableCall();
-        calls.advance(id, "PUBLISHED", "koordinator");
+        publish(id);
         Instant before = calls.call(id).getSubmissionDeadline();
 
         // thrown as a message key, so the screen can say why without translating anything
@@ -609,7 +717,7 @@ class CallConfigurationTest {
     @Test
     void theDatabaseFreezesEveryDeadlineOfAPublishedCallEvenWithoutTheService() {
         Long id = publishableCall();
-        calls.advance(id, "PUBLISHED", "koordinator");
+        publish(id);
 
         for (String column : List.of("submission_deadline", "preliminary_list_date", "appeal_deadline",
                 "final_list_date", "enrollment_deadline")) {
@@ -634,7 +742,7 @@ class CallConfigurationTest {
     @Test
     void aPublishedCallCanStillBeWrittenWhenItsDeadlinesDoNotMove() {
         Long id = publishableCall();
-        calls.advance(id, "PUBLISHED", "koordinator");
+        publish(id);
 
         // the same value, named explicitly — exactly what a Hibernate UPDATE does
         assertThat(jdbc.update("UPDATE call SET submission_deadline = submission_deadline, name = 'Конкурс' WHERE id = ?", id))

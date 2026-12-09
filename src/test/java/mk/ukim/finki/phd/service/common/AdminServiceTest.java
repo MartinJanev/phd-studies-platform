@@ -69,11 +69,13 @@ class AdminServiceTest {
             VALUES (1,'INF','Informatika','Informatics',3,180);
             INSERT INTO call (id, academic_year, name, name_en, status, published_on, teaching_starts_on,
                               submission_deadline, preliminary_list_date, appeal_deadline,
-                              final_list_date, enrollment_deadline, organizer_unit, selection_criteria)
+                              final_list_date, enrollment_deadline, organizer_unit, selection_criteria,
+                              organizer_unit_en, selection_criteria_en)
             VALUES (1,'2030/2031','Call','Call','PUBLISHED',DATE '2030-03-01',DATE '2030-10-01',
                     TIMESTAMPTZ '2030-04-30 21:59Z',TIMESTAMPTZ '2030-05-15 10:00Z',
                     TIMESTAMPTZ '2030-05-25 21:59Z',TIMESTAMPTZ '2030-06-10 10:00Z',
-                    TIMESTAMPTZ '2030-09-15 21:59Z','FINKI','Selection criteria');
+                    TIMESTAMPTZ '2030-09-15 21:59Z','FINKI','Selection criteria',
+                    'FCSE','Selection criteria');
             INSERT INTO call_study_program (id, call_id, study_program_id, available_slots, tuition_amount,
                                             ects_min, ects_min_integrated, gpa_min, english_level_min)
             VALUES (1,1,1,10,60000,300,360,8.00,'B2');
@@ -203,16 +205,45 @@ class AdminServiceTest {
 
     @Test
     void an_optional_field_can_be_filled_in_and_cleared_again() {
+        // A published конкурс: the Macedonian text comes with its English (V40, TX.19).
         admin.correctCall(CALL, new AdminService.CallText("Call", "Call", "FINKI", "Selection criteria",
-                "  Пријавите се поднесуваат електронски.  "), "admin");
-        admin.correctCall(CALL, seededText(), "admin");
+                "  Пријавите се поднесуваат електронски.  ", null, null, "Applications are filed online."), "admin");
+        admin.correctCall(CALL, new AdminService.CallText("Call", "Call", "FINKI", "Selection criteria",
+                null, null, null, ""), "admin");
 
-        assertThat(corrections()).hasSize(2);
-        assertThat(corrections().get(0)).containsEntry("field", "otherElements")
-                .containsEntry("old_value", null)
+        assertThat(corrections()).extracting(r -> r.get("field"))
+                .containsExactly("otherElements", "otherElementsEn", "otherElements", "otherElementsEn");
+        assertThat(corrections().get(0)).containsEntry("old_value", null)
                 .containsEntry("new_value", "Пријавите се поднесуваат електронски.");
-        assertThat(corrections().get(1)).containsEntry("old_value", "Пријавите се поднесуваат електронски.")
+        assertThat(corrections().get(1)).containsEntry("new_value", "Applications are filed online.");
+        assertThat(corrections().get(2)).containsEntry("old_value", "Пријавите се поднесуваат електронски.")
                 .containsEntry("new_value", null);
+        assertThat(corrections().get(3)).containsEntry("new_value", null);
+    }
+
+    /** TX.19: past DRAFT, a Macedonian text without its English is refused, in words. */
+    @Test
+    void a_published_call_cannot_gain_a_text_without_its_english_version() {
+        assertThatThrownBy(() -> admin.correctCall(CALL, new AdminService.CallText("Call", "Call", "FINKI",
+                "Selection criteria", "Друго."), "admin"))
+                .hasMessage("admin.calls.error.englishMissing");
+        assertThatThrownBy(() -> admin.correctCall(CALL, new AdminService.CallText("Call", "Call", "FINKI",
+                "Selection criteria", null, null, "", null), "admin"))
+                .hasMessage("admin.calls.error.englishMissing");
+
+        assertThat(corrections()).isEmpty();
+    }
+
+    @Test
+    void the_english_version_is_corrected_and_recorded_like_any_other_field() {
+        admin.correctCall(CALL, new AdminService.CallText("Call", "Call", "FINKI", "Selection criteria",
+                null, "FCSE, UKIM", null, null), "admin");
+
+        assertThat(jdbc.queryForObject("SELECT organizer_unit_en FROM call WHERE id = ?", String.class, CALL))
+                .isEqualTo("FCSE, UKIM");
+        assertThat(corrections()).singleElement()
+                .satisfies(r -> assertThat(r).containsEntry("field", "organizerUnitEn")
+                        .containsEntry("old_value", "FCSE").containsEntry("new_value", "FCSE, UKIM"));
     }
 
     @Test
@@ -256,7 +287,8 @@ class AdminServiceTest {
                                  preliminary_list_date, appeal_deadline, final_list_date, enrollment_deadline)
                   FROM call WHERE id = ?""", String.class, CALL);
 
-        admin.correctCall(CALL, new AdminService.CallText("Конкурс", "Call", "ФИНКИ", "Критериуми.", "Друго."), "admin");
+        admin.correctCall(CALL, new AdminService.CallText("Конкурс", "Call", "ФИНКИ", "Критериуми.", "Друго.",
+                "FCSE", "Criteria.", "Other."), "admin");
 
         assertThat(jdbc.queryForObject("""
                 SELECT concat_ws('|', academic_year, status, published_on, teaching_starts_on, submission_deadline,

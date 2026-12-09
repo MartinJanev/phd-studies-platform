@@ -281,9 +281,31 @@ public class AdminServiceImpl implements AdminService {
                 c::setSelectionCriteria, actorUser);
         correct(c, "otherElements", c.getOtherElements(), blankToNull(text.otherElements()),
                 c::setOtherElements, actorUser);
+        // The English version (TX.19). null = not sent, so left as stored; V40 judges the pair.
+        if (text.organizerUnitEn() != null) {
+            correct(c, "organizerUnitEn", c.getOrganizerUnitEn(), blankToNull(text.organizerUnitEn()),
+                    c::setOrganizerUnitEn, actorUser);
+        }
+        if (text.selectionCriteriaEn() != null) {
+            correct(c, "selectionCriteriaEn", c.getSelectionCriteriaEn(), blankToNull(text.selectionCriteriaEn()),
+                    c::setSelectionCriteriaEn, actorUser);
+        }
+        if (text.otherElementsEn() != null) {
+            correct(c, "otherElementsEn", c.getOtherElementsEn(), blankToNull(text.otherElementsEn()),
+                    c::setOtherElementsEn, actorUser);
+        }
 
-        // Flushed here so a refusal — V15 will not let a published конкурс lose its критериуми
-        // — is thrown inside this call, and the correction rows roll back with it.
+        // Art. 20(1): past DRAFT, every Macedonian text needs its English (V40). Checked here as
+        // well so the screen can say so in words; the database is the rule.
+        if (!"DRAFT".equals(c.getStatus())
+                && (needsEnglish(c.getOrganizerUnit(), c.getOrganizerUnitEn())
+                    || needsEnglish(c.getSelectionCriteria(), c.getSelectionCriteriaEn())
+                    || needsEnglish(c.getOtherElements(), c.getOtherElementsEn()))) {
+            throw new IllegalStateException("admin.calls.error.englishMissing");
+        }
+
+        // Flushed here so a refusal — V15 will not let a published конкурс lose its критериуми,
+        // V40 its English version — is thrown inside this call, and the correction rows roll back with it.
         calls.saveAndFlush(c);
     }
 
@@ -321,6 +343,11 @@ public class AdminServiceImpl implements AdminService {
     @Transactional(readOnly = true)
     public List<CallStatusChange> callStatusChanges() {
         return callStatusChanges.findAllForDisplay();
+    }
+
+    /** Filled in Macedonian and not in English — the pair V40 refuses past DRAFT. */
+    private static boolean needsEnglish(String mk, String en) {
+        return mk != null && !mk.isBlank() && (en == null || en.isBlank());
     }
 
     private static String blankToNull(String s) {

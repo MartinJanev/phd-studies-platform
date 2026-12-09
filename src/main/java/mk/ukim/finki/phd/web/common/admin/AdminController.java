@@ -127,10 +127,14 @@ public class AdminController {
                               @RequestParam String organizerUnit,
                               @RequestParam(required = false) String selectionCriteria,
                               @RequestParam(required = false) String otherElements,
+                              @RequestParam(required = false) String organizerUnitEn,
+                              @RequestParam(required = false) String selectionCriteriaEn,
+                              @RequestParam(required = false) String otherElementsEn,
                               RedirectAttributes redirect) {
         try {
             admin.correctCall(id, new AdminService.CallText(name, nameEn, organizerUnit,
-                    selectionCriteria, otherElements), currentUser.requireUsername());
+                    selectionCriteria, otherElements, organizerUnitEn, selectionCriteriaEn, otherElementsEn),
+                    currentUser.requireUsername());
             redirect.addFlashAttribute("noticeKey", "admin.calls.notice.saved");
         } catch (RuntimeException e) {
             // e.g. V15: a published конкурс cannot be left without критериуми за селекција.

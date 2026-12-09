@@ -94,6 +94,17 @@ public class CallStudyProgram {
     @Column(columnDefinition = "text")
     private String additionalConditions;
 
+    // ---- the English version of the three texts above (Art. 20(1), V40, TX.19) --
+
+    @Column(columnDefinition = "text")
+    private String otherFeesEn;
+
+    @Column(columnDefinition = "text")
+    private String admissionConditionsEn;
+
+    @Column(columnDefinition = "text")
+    private String additionalConditionsEn;
+
     /**
      * The duration this конкурс advertises for the programme (Art. 20(5)): its own value
      * where it states one, otherwise the study programme's.

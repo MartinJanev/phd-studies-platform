@@ -68,14 +68,28 @@ public interface AdminService {
     List<CallStatusChange> callStatusChanges();
 
     /**
-     * The correctable text of a конкурс.
+     * The correctable text of a конкурс, in both languages (Art. 20(1), TX.19).
      *
-     * @param nameEn            blank means "same as the назив", as on creation
-     * @param selectionCriteria blank clears it — legal only while the конкурс is DRAFT
-     * @param otherElements     blank clears it
+     * <p>From publication every text filled in Macedonian needs its English version (V40), so
+     * a correction that fills one without the other on a published конкурс is refused.
+     *
+     * @param nameEn              blank means "same as the назив", as on creation
+     * @param selectionCriteria   blank clears it — legal only while the конкурс is DRAFT
+     * @param otherElements       blank clears it
+     * @param organizerUnitEn     English versions: blank clears, null leaves the stored text as it is
+     * @param selectionCriteriaEn see {@code organizerUnitEn}
+     * @param otherElementsEn     see {@code organizerUnitEn}
      */
     record CallText(String name, String nameEn, String organizerUnit, String selectionCriteria,
-                    String otherElements) {}
+                    String otherElements, String organizerUnitEn, String selectionCriteriaEn,
+                    String otherElementsEn) {
+
+        /** The Macedonian texts and the назив only; every other English text is left as stored. */
+        public CallText(String name, String nameEn, String organizerUnit, String selectionCriteria,
+                        String otherElements) {
+            this(name, nameEn, organizerUnit, selectionCriteria, otherElements, null, null, null);
+        }
+    }
 
     /**
      * Force any status, including backwards — e.g. to re-run a demo.

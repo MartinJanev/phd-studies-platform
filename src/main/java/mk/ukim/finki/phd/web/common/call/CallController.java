@@ -61,6 +61,9 @@ public class CallController {
         model.addAttribute("allStudyPrograms", studyPrograms.findAll());
         model.addAttribute("nextStatus", calls.nextStatus(call.getStatus()));
         model.addAttribute("editable", "DRAFT".equals(call.getStatus()));
+        // Art. 20(1): what still needs an English version before it can be published (TX.19).
+        model.addAttribute("missingEnglish",
+                "DRAFT".equals(call.getStatus()) ? calls.missingEnglish(id) : List.of());
         return "call/detail";
     }
 
@@ -117,6 +120,23 @@ public class CallController {
             redirect.addFlashAttribute("errorKey", errorKeys.of(e, "calls.error.details"));
         }
         return "redirect:/calls/" + id;
+    }
+
+    /** Art. 20(1): the English version of the конкурс's own texts (TX.19). DRAFT only. */
+    @PostMapping("/{id}/english")
+    public String updateEnglish(@PathVariable Long id,
+                                @RequestParam(required = false) String nameEn,
+                                @RequestParam(required = false) String organizerUnitEn,
+                                @RequestParam(required = false) String selectionCriteriaEn,
+                                @RequestParam(required = false) String otherElementsEn,
+                                RedirectAttributes redirect) {
+        try {
+            calls.updateEnglishText(id, nameEn, organizerUnitEn, selectionCriteriaEn, otherElementsEn);
+            redirect.addFlashAttribute("noticeKey", "calls.detailsSaved");
+        } catch (RuntimeException e) {
+            redirect.addFlashAttribute("errorKey", errorKeys.of(e, "calls.error.details"));
+        }
+        return "redirect:/calls/" + id + "#english";
     }
 
     /**
@@ -228,6 +248,22 @@ public class CallController {
             redirect.addFlashAttribute("errorKey", errorKeys.of(e, "calls.error.text"));
         }
         return "redirect:/calls/" + id + "/programmes/" + cspId;
+    }
+
+    /** Art. 20(1): the English version of one programme's texts (TX.19). DRAFT only. */
+    @PostMapping("/{id}/programmes/{cspId}/text-en")
+    public String updateProgrammeTextEn(@PathVariable Long id, @PathVariable Long cspId,
+                                        @RequestParam(required = false) String otherFeesEn,
+                                        @RequestParam(required = false) String admissionConditionsEn,
+                                        @RequestParam(required = false) String additionalConditionsEn,
+                                        RedirectAttributes redirect) {
+        try {
+            calls.updateProgrammeTextEn(cspId, otherFeesEn, admissionConditionsEn, additionalConditionsEn);
+            redirect.addFlashAttribute("noticeKey", "calls.detailsSaved");
+        } catch (RuntimeException e) {
+            redirect.addFlashAttribute("errorKey", errorKeys.of(e, "calls.error.text"));
+        }
+        return "redirect:/calls/" + id + "/programmes/" + cspId + "#english";
     }
 
     @GetMapping("/{id}/programmes/{cspId}/mentors")

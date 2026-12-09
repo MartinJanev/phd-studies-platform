@@ -74,6 +74,34 @@ public interface CallService {
                            String otherElements);
 
     /**
+     * The English version of the конкурс-level texts (Art. 20(1), TX.19): the назив, the
+     * организатор/единица, the критериуми за селекција and the други елементи. DRAFT only, as
+     * {@link #updateArt20Fields}; after publication an administrator corrects them
+     * ({@code AdminService.correctCall}). A blank value clears the text; a blank назив keeps
+     * the current one, since {@code name_en} is NOT NULL.
+     */
+    void updateEnglishText(Long callId, String nameEn, String organizerUnitEn, String selectionCriteriaEn,
+                           String otherElementsEn);
+
+    /** The English version of one programme's texts (Art. 20(1)); DRAFT only, as {@link #updateProgrammeText}. */
+    void updateProgrammeTextEn(Long callStudyProgramId, String otherFeesEn, String admissionConditionsEn,
+                               String additionalConditionsEn);
+
+    /**
+     * What still has no English version. Empty when the конкурс may be published as far as
+     * Art. 20(1) is concerned. V40 enforces the same rule.
+     */
+    List<MissingEnglish> missingEnglish(Long callId);
+
+    /**
+     * One text with no English version.
+     *
+     * @param programmeCode the study programme's code for a programme text, null for the конкурс's own
+     * @param fieldKey      the message key of the field's label, e.g. {@code calls.selectionCriteria}
+     */
+    record MissingEnglish(String programmeCode, String fieldKey) {}
+
+    /**
      * Change when teaching starts and the five рокови of Art. 30, while the конкурс is DRAFT.
      *
      * <p>DRAFT only, and unlike {@link #updateArt20Fields} that is a database rule as well
@@ -107,6 +135,9 @@ public interface CallService {
      * {@code publishedOn} on the way into PUBLISHED and lets the database judge the rest.
      *
      * <p>{@code actorUser} is recorded on the step in {@code call_status_change} (V39).
+     *
+     * <p>Publication also needs the English version (Art. 20(1), V40): refused here first, as
+     * {@code calls.error.englishMissing}, so the screen can say so in words.
      */
     void advance(Long callId, String toStatus, String actorUser);
 

@@ -30,6 +30,7 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.redirectedUrl;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -280,6 +281,64 @@ class CallControllerTest {
         mvc.perform(get("/calls/1").flashAttr("errorKey", "calls.error.scheduleNotDraft"))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString(
                         "Роковите може да се менуваат само додека конкурсот е нацрт.")));
+    }
+
+    // ---- TX.19: the English version (Art. 20(1)) ------------------------------
+
+    @Test
+    @WithMockUser(username = "koordinator", roles = "COORDINATOR")
+    void a_draft_lists_what_still_has_no_english_version_before_it_can_be_published() throws Exception {
+        scheduled("DRAFT");
+        given(calls.nextStatus("DRAFT")).willReturn("PUBLISHED");
+        given(calls.missingEnglish(1L)).willReturn(List.of(
+                new CallService.MissingEnglish(null, "calls.selectionCriteria"),
+                new CallService.MissingEnglish("INF", "calls.admissionConditions")));
+
+        String html = mvc.perform(get("/calls/1"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(html).contains("id=\"missing-english\"", "<li>Критериуми за селекција</li>",
+                "<li>INF: Услови за запишување</li>");
+        assertThat(html).contains("action=\"/calls/1/english\"", "name=\"selectionCriteriaEn\"");
+    }
+
+    @Test
+    @WithMockUser(username = "koordinator", roles = "COORDINATOR")
+    void a_fully_translated_draft_lists_nothing_and_a_published_call_offers_no_english_form() throws Exception {
+        scheduled("DRAFT");
+        given(calls.missingEnglish(1L)).willReturn(List.of());
+        assertThat(mvc.perform(get("/calls/1")).andReturn().getResponse().getContentAsString())
+                .doesNotContain("id=\"missing-english\"");
+
+        scheduled("PUBLISHED");
+        assertThat(mvc.perform(get("/calls/1")).andReturn().getResponse().getContentAsString())
+                .doesNotContain("action=\"/calls/1/english\"", "id=\"missing-english\"");
+    }
+
+    @Test
+    @WithMockUser(username = "koordinator", roles = "COORDINATOR")
+    void saving_the_english_version_hands_every_field_to_the_service() throws Exception {
+        mvc.perform(post("/calls/1/english").with(csrf())
+                        .param("nameEn", "Call 2030/2031")
+                        .param("organizerUnitEn", "FCSE")
+                        .param("selectionCriteriaEn", "GPA 60%.")
+                        .param("otherElementsEn", ""))
+                .andExpect(redirectedUrl("/calls/1#english"))
+                .andExpect(flash().attribute("noticeKey", "calls.detailsSaved"));
+
+        then(calls).should().updateEnglishText(1L, "Call 2030/2031", "FCSE", "GPA 60%.", "");
+    }
+
+    @Test
+    @WithMockUser(username = "koordinator", roles = "COORDINATOR")
+    void publishing_without_the_english_version_says_so() throws Exception {
+        willThrow(new IllegalStateException("calls.error.englishMissing"))
+                .given(calls).advance(1L, "PUBLISHED", "koordinator");
+        given(currentUser.requireUsername()).willReturn("koordinator");
+
+        mvc.perform(post("/calls/1/advance").with(csrf()).param("toStatus", "PUBLISHED"))
+                .andExpect(flash().attribute("errorKey", "calls.error.englishMissing"));
     }
 
     private Call call(Long id, String year, String status) {

@@ -104,6 +104,12 @@ public class DevDataSeeder implements CommandLineRunner {
                 Просечен успех од претходно завршеното образование (60%), \
                 релевантност на истражувачкиот интерес за студиската програма (25%), \
                 и претходно истражувачко искуство (15%).""");
+        // Art. 20(1): published in English as well — V40 refuses publication without it.
+        call.setOrganizerUnitEn("Faculty of Computer Science and Engineering, Ss. Cyril and Methodius University in Skopje");
+        call.setSelectionCriteriaEn("""
+                Grade point average in prior studies (60%), \
+                relevance of the research interest to the study programme (25%), \
+                and prior research experience (15%).""");
         call.setTeachingStartsOn(dates.teachingStartsOn());
         call.setSubmissionDeadline(dates.submissionDeadline());
         call.setPreliminaryListDate(dates.preliminaryListDate());
@@ -262,6 +268,10 @@ public class DevDataSeeder implements CommandLineRunner {
                 Завршен втор циклус со најмалку 300 ЕКТС од прв и втор циклус збирно, \
                 просечен успех од најмалку 8.00 (посебно по циклус), и познавање \
                 англиски јазик на ниво Б2.""");
+        csp.setAdmissionConditionsEn("""
+                Completed second cycle with at least 300 ECTS across the first and second \
+                cycles combined, a grade point average of at least 8.00 (in each cycle), and \
+                English at level B2.""");
         return callStudyPrograms.save(csp);
     }
 

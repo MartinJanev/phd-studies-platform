@@ -58,6 +58,19 @@ public class Call {
     @Column(columnDefinition = "text")
     private String otherElements;
 
+    // ---- the English version (Art. 20(1), V40, TX.19) -------------------------
+    // Required on the step into PUBLISHED for every text that is filled in Macedonian; the
+    // назив already had its pair (nameEn) from V1.
+
+    @Column(length = 255)
+    private String organizerUnitEn;
+
+    @Column(columnDefinition = "text")
+    private String selectionCriteriaEn;
+
+    @Column(columnDefinition = "text")
+    private String otherElementsEn;
+
     /** Optimistic-lock counter (the DB column documented as the version). */
     @Version
     private Integer version;

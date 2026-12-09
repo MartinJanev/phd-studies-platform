@@ -32,7 +32,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
  * point of this screen is that it renders for someone who is not logged in.
  */
 @WebMvcTest(OpenCallController.class)
-@Import(SecurityConfig.class)
+@Import({SecurityConfig.class, mk.ukim.finki.phd.web.common.Bilingual.class})
 class OpenCallControllerTest {
 
     @Autowired MockMvc mvc;
@@ -156,15 +156,53 @@ class OpenCallControllerTest {
                 .andExpect(content().string(not(containsString("<table"))));
     }
 
+    /** TX.19, Art. 20(1): in English the конкурс's own texts are English too, not only the chrome. */
     @Test
-    void the_call_is_readable_in_english() throws Exception {
-        given(calls.openProgrammes()).willReturn(List.of());
+    void in_english_the_call_shows_its_english_version() throws Exception {
+        Call call = call(1L, "Конкурс за докторски студии");
+        call.setNameEn("Call for doctoral studies");
+        call.setOrganizerUnitEn("FCSE, UKIM");
+        call.setSelectionCriteriaEn("GPA and relevance of the research interest.");
+        call.setOtherElements("Интервју со кандидатите.");
+        call.setOtherElementsEn("An interview with the candidates.");
+        CallStudyProgram p = programme(5L, call, "Информатика");
+        p.getStudyProgram().setNameEn("Informatics");
+        p.setAdmissionConditions("Положен приемен испит.");
+        p.setAdmissionConditionsEn("An entrance exam passed.");
+        given(calls.openProgrammes()).willReturn(List.of(p));
 
-        // Art. 20(1) asks for an English конкурс. The chrome is translated; the конкурс's own
-        // texts are entered in one language only, which is TX.19.
+        String html = mvc.perform(get("/open-calls").param("lang", "en"))
+                .andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(html).contains("Open calls", "<h2>Call for doctoral studies</h2>", "FCSE, UKIM",
+                "GPA and relevance of the research interest.", "An interview with the candidates.",
+                "Informatics", "An entrance exam passed.");
+        assertThat(html).doesNotContain("Конкурс за докторски студии", "ФИНКИ, УКИМ", "Просек и релевантност",
+                "Интервју", "Информатика", "Положен");
+    }
+
+    @Test
+    void in_macedonian_the_english_version_is_not_shown() throws Exception {
+        Call call = call(1L, "Конкурс за докторски студии");
+        call.setNameEn("Call for doctoral studies");
+        call.setSelectionCriteriaEn("GPA and relevance of the research interest.");
+        given(calls.openProgrammes()).willReturn(List.of(programme(5L, call, "Информатика")));
+
+        mvc.perform(get("/open-calls").param("lang", "mk"))
+                .andExpect(content().string(containsString("Просек и релевантност на истражувачкиот интерес.")))
+                .andExpect(content().string(not(containsString("GPA and relevance"))));
+    }
+
+    /** A конкурс published before V40 has no English version: show what there is, not nothing. */
+    @Test
+    void a_text_with_no_english_version_falls_back_to_macedonian() throws Exception {
+        given(calls.openProgrammes()).willReturn(List.of(programme(5L, call(1L, "Конкурс"), "Информатика")));
+
         mvc.perform(get("/open-calls").param("lang", "en"))
                 .andExpect(status().isOk())
-                .andExpect(content().string(containsString("Open calls")));
+                .andExpect(content().string(containsString("Просек и релевантност на истражувачкиот интерес.")))
+                .andExpect(content().string(containsString("Информатика")));
     }
 
     // ---- fixtures -------------------------------------------------------------

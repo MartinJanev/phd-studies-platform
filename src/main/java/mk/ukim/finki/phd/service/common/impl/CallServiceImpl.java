@@ -151,6 +151,60 @@ public class CallServiceImpl implements CallService {
 
     @Override
     @Transactional
+    public void updateEnglishText(Long callId, String nameEn, String organizerUnitEn,
+                                  String selectionCriteriaEn, String otherElementsEn) {
+        Call c = requireDraft(callId);
+        if (nameEn != null && !nameEn.isBlank()) {
+            c.setNameEn(nameEn.strip());
+        }
+        c.setOrganizerUnitEn(blankToNull(organizerUnitEn));
+        c.setSelectionCriteriaEn(blankToNull(selectionCriteriaEn));
+        c.setOtherElementsEn(blankToNull(otherElementsEn));
+        calls.saveAndFlush(c);
+    }
+
+    @Override
+    @Transactional
+    public void updateProgrammeTextEn(Long callStudyProgramId, String otherFeesEn, String admissionConditionsEn,
+                                      String additionalConditionsEn) {
+        CallStudyProgram csp = callStudyProgram(callStudyProgramId);
+        requireDraft(csp.getCall().getId());
+        csp.setOtherFeesEn(blankToNull(otherFeesEn));
+        csp.setAdmissionConditionsEn(blankToNull(admissionConditionsEn));
+        csp.setAdditionalConditionsEn(blankToNull(additionalConditionsEn));
+        callStudyPrograms.saveAndFlush(csp);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<MissingEnglish> missingEnglish(Long callId) {
+        Call c = call(callId);
+        List<MissingEnglish> missing = new java.util.ArrayList<>();
+        // The same pairs as V40's enforce_call_english_version, in the same order.
+        if (!hasText(c.getNameEn())) missing.add(new MissingEnglish(null, "calls.name"));
+        if (needsEnglish(c.getOrganizerUnit(), c.getOrganizerUnitEn())) missing.add(new MissingEnglish(null, "calls.organizerUnit"));
+        if (needsEnglish(c.getSelectionCriteria(), c.getSelectionCriteriaEn())) missing.add(new MissingEnglish(null, "calls.selectionCriteria"));
+        if (needsEnglish(c.getOtherElements(), c.getOtherElementsEn())) missing.add(new MissingEnglish(null, "calls.otherElements"));
+        for (CallStudyProgram p : programmesOf(callId)) {
+            String code = p.getStudyProgram().getCode();
+            if (needsEnglish(p.getOtherFees(), p.getOtherFeesEn())) missing.add(new MissingEnglish(code, "calls.otherFees"));
+            if (needsEnglish(p.getAdmissionConditions(), p.getAdmissionConditionsEn())) missing.add(new MissingEnglish(code, "calls.admissionConditions"));
+            if (needsEnglish(p.getAdditionalConditions(), p.getAdditionalConditionsEn())) missing.add(new MissingEnglish(code, "calls.additionalConditions"));
+        }
+        return missing;
+    }
+
+    private static boolean hasText(String s) {
+        return s != null && !s.isBlank();
+    }
+
+    /** Filled in Macedonian and not in English; an empty Macedonian text needs no translation. */
+    private static boolean needsEnglish(String mk, String en) {
+        return hasText(mk) && !hasText(en);
+    }
+
+    @Override
+    @Transactional
     public void updateSchedule(Long callId, LocalDate teachingStartsOn, Instant submissionDeadline,
                                Instant preliminaryListDate, Instant appealDeadline, Instant finalListDate,
                                Instant enrollmentDeadline) {
@@ -217,6 +271,10 @@ public class CallServiceImpl implements CallService {
             // gets a message it can translate instead of a raw constraint violation.
             throw new IllegalArgumentException(
                     "illegal конкурс transition " + c.getStatus() + " -> " + toStatus);
+        }
+        if ("PUBLISHED".equals(toStatus) && !missingEnglish(callId).isEmpty()) {
+            // Art. 20(1); V40 refuses it as well. The screen lists what is missing.
+            throw new IllegalStateException("calls.error.englishMissing");
         }
         if ("PUBLISHED".equals(toStatus)) {
             // Art. 20(4): at least 5 months before teaching starts, checked by the DB.

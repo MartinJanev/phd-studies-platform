@@ -69,6 +69,19 @@
             <label th:for="|e${c.id}|" th:text="#{calls.otherElements}">Other elements</label>
             <textarea th:id="|e${c.id}|" name="otherElements" rows="2" th:text="${c.otherElements}"></textarea>
 
+            <!-- TX.19: the English version (Art. 20(1)). Past DRAFT, V40 wants each text filled
+                 above to have its English beside it, so they are corrected together. -->
+            <h4 th:text="#{calls.englishHeading}">English version</h4>
+            <label th:for="|oe${c.id}|" th:text="#{calls.organizerUnit}">Organizer</label>
+            <input th:id="|oe${c.id}|" name="organizerUnitEn" lang="en" th:value="${c.organizerUnitEn}">
+
+            <label th:for="|se${c.id}|" th:text="#{calls.selectionCriteria}">Selection criteria</label>
+            <textarea th:id="|se${c.id}|" name="selectionCriteriaEn" lang="en" rows="3"
+                      th:text="${c.selectionCriteriaEn}"></textarea>
+
+            <label th:for="|ee${c.id}|" th:text="#{calls.otherElements}">Other elements</label>
+            <textarea th:id="|ee${c.id}|" name="otherElementsEn" lang="en" rows="2" th:text="${c.otherElementsEn}"></textarea>
+
             <div class="modal-actions">
                 <button type="button" class="btn ghost" onclick="this.closest('dialog').close()"
                         th:text="#{admin.calls.cancel}">Cancel</button>

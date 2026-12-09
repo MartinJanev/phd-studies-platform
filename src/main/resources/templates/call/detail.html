@@ -28,6 +28,14 @@
             Publication needs every programme to have accredited mentors, and at least five months before teaching starts.
         </p>
     </form>
+    <!-- TX.19: Art. 20(1) — what still has no English version, before the button refuses. -->
+    <div th:if="${!missingEnglish.isEmpty()}" class="error" id="missing-english">
+        <span th:text="#{calls.englishMissingList}">No English version yet:</span>
+        <ul>
+            <li th:each="m : ${missingEnglish}"
+                th:text="${m.programmeCode != null} ? |${m.programmeCode}: #{${m.fieldKey}}| : #{${m.fieldKey}}">Selection criteria</li>
+        </ul>
+    </div>
     <p class="hint" th:unless="${nextStatus}" th:text="#{calls.archivedHint}">This конкурс is archived.</p>
 
     <!-- TX.6. The рокови are shown at every status and editable at one: DRAFT. From
@@ -138,6 +146,49 @@
     <p class="hint" th:unless="${editable}" th:text="#{calls.notEditable}">
         A published конкурс can no longer be edited.
     </p>
+
+    <!-- TX.19. Art. 20(1): „Конкурсот треба да биде објавен и на англиски јазик“. Every text
+         filled in Macedonian needs its English version before publication (V40). -->
+    <h2 id="english" th:text="#{calls.englishHeading}">English version</h2>
+    <table>
+        <tbody>
+        <tr>
+            <th th:text="#{calls.name}">Name</th>
+            <td th:text="${call.nameEn}">Call</td>
+        </tr>
+        <tr>
+            <th th:text="#{calls.organizerUnit}">Organizer</th>
+            <td th:text="${call.organizerUnitEn} ?: '—'">FCSE</td>
+        </tr>
+        <tr>
+            <th th:text="#{calls.selectionCriteria}">Selection criteria</th>
+            <td class="prewrap" th:text="${call.selectionCriteriaEn} ?: '—'">…</td>
+        </tr>
+        <tr>
+            <th th:text="#{calls.otherElements}">Other elements</th>
+            <td class="prewrap" th:text="${call.otherElementsEn} ?: '—'">—</td>
+        </tr>
+        </tbody>
+    </table>
+
+    <form th:if="${editable}" method="post" th:action="@{/calls/{id}/english(id=${call.id})}">
+        <label for="nameEn" th:text="#{calls.name}">Name</label>
+        <input type="text" id="nameEn" name="nameEn" lang="en" th:value="${call.nameEn}" required>
+
+        <label for="organizerUnitEn" th:text="#{calls.organizerUnit}">Organizer</label>
+        <input type="text" id="organizerUnitEn" name="organizerUnitEn" lang="en" th:value="${call.organizerUnitEn}">
+
+        <label for="selectionCriteriaEn" th:text="#{calls.selectionCriteria}">Selection criteria</label>
+        <textarea id="selectionCriteriaEn" name="selectionCriteriaEn" lang="en" rows="3"
+                  th:text="${call.selectionCriteriaEn}"></textarea>
+
+        <label for="otherElementsEn" th:text="#{calls.otherElements}">Other elements</label>
+        <textarea id="otherElementsEn" name="otherElementsEn" lang="en" rows="2"
+                  th:text="${call.otherElementsEn}"></textarea>
+
+        <p class="hint" th:text="#{calls.englishHint}">Required before publication for every text filled in Macedonian.</p>
+        <button class="btn" type="submit" th:text="#{calls.saveDetails}">Save</button>
+    </form>
 
     <h2 th:text="#{calls.programmes}">Study programmes</h2>
     <p th:if="${programmes.isEmpty()}" th:text="#{calls.noProgrammes}">None added.</p>
