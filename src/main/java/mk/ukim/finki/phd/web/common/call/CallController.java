@@ -4,6 +4,7 @@ import mk.ukim.finki.phd.web.common.ErrorKeys;
 import mk.ukim.finki.phd.repository.common.StudyProgramRepository;
 import mk.ukim.finki.phd.model.exceptions.CallNotDeletableException;
 import mk.ukim.finki.phd.service.common.CallService;
+import mk.ukim.finki.phd.service.common.CurrentUser;
 import mk.ukim.finki.phd.service.admission.MentorService;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.stereotype.Controller;
@@ -35,12 +36,15 @@ public class CallController {
     private final MentorService mentors;
     private final StudyProgramRepository studyPrograms;
     private final ErrorKeys errorKeys;
+    private final CurrentUser currentUser;
 
-    public CallController(CallService calls, MentorService mentors, StudyProgramRepository studyPrograms, ErrorKeys errorKeys) {
+    public CallController(CallService calls, MentorService mentors, StudyProgramRepository studyPrograms,
+                          ErrorKeys errorKeys, CurrentUser currentUser) {
         this.calls = calls;
         this.mentors = mentors;
         this.studyPrograms = studyPrograms;
         this.errorKeys = errorKeys;
+        this.currentUser = currentUser;
     }
 
     @GetMapping
@@ -169,7 +173,7 @@ public class CallController {
     public String advance(@PathVariable Long id, @RequestParam String toStatus,
                           RedirectAttributes redirect) {
         try {
-            calls.advance(id, toStatus);
+            calls.advance(id, toStatus, currentUser.requireUsername());
             redirect.addFlashAttribute("noticeKey", "calls.advanced." + toStatus);
         } catch (RuntimeException e) {
             // Art. 20(3)/20(4) refusals arrive from the database already in Macedonian,

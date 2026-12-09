@@ -137,7 +137,7 @@ class CallConfigurationTest {
     @Test
     void art20FieldsCannotBeChangedOncePublished() {
         Long id = publishableCall();
-        calls.advance(id, "PUBLISHED");
+        calls.advance(id, "PUBLISHED", "koordinator");
 
         // Changing the criteria candidates applied against is not an edit — see open
         // question #3 on what "верзионирање на конкурсот" means.
@@ -229,7 +229,7 @@ class CallConfigurationTest {
         Long id = publishableCall();
         Long csp = jdbc.queryForObject(
                 "SELECT id FROM call_study_program WHERE call_id = ?", Long.class, id);
-        calls.advance(id, "PUBLISHED");
+        calls.advance(id, "PUBLISHED", "koordinator");
 
         assertThatThrownBy(() -> calls.configureRequiredDocuments(csp, List.of("CV"), List.of("MANDATORY")))
                 .isInstanceOf(IllegalStateException.class);
@@ -251,13 +251,13 @@ class CallConfigurationTest {
     void theWholeLifecycleRunsDraftToArchived() {
         Long id = publishableCall();
 
-        calls.advance(id, "PUBLISHED");
+        calls.advance(id, "PUBLISHED", "koordinator");
         assertThat(status(id)).isEqualTo("PUBLISHED");
         assertThat(calls.call(id).getPublishedOn()).isEqualTo(LocalDate.now());
 
-        calls.advance(id, "ACTIVE");
-        calls.advance(id, "CLOSED");
-        calls.advance(id, "ARCHIVED");
+        calls.advance(id, "ACTIVE", "koordinator");
+        calls.advance(id, "CLOSED", "koordinator");
+        calls.advance(id, "ARCHIVED", "koordinator");
         assertThat(status(id)).isEqualTo("ARCHIVED");
         assertThat(calls.nextStatus("ARCHIVED")).isNull();
     }
@@ -268,7 +268,7 @@ class CallConfigurationTest {
         calls.updateArt20Fields(id, "ФИНКИ, УКИМ", "Критериуми.", null);
 
         // Art. 20(5): a конкурс with no programmes advertises no places.
-        assertThatThrownBy(() -> calls.advance(id, "PUBLISHED"))
+        assertThatThrownBy(() -> calls.advance(id, "PUBLISHED", "koordinator"))
                 .hasMessageContaining("без студиски програми");
         assertThat(status(id)).isEqualTo("DRAFT");
     }
@@ -280,7 +280,7 @@ class CallConfigurationTest {
         calls.updateArt20Fields(id, "ФИНКИ, УКИМ", "Критериуми.", null);
         addProgramme(id, INF, null);
 
-        assertThatThrownBy(() -> calls.advance(id, "PUBLISHED"))
+        assertThatThrownBy(() -> calls.advance(id, "PUBLISHED", "koordinator"))
                 .hasMessageContaining("без акредитирани ментори");
         assertThat(status(id)).isEqualTo("DRAFT");
     }
@@ -290,7 +290,7 @@ class CallConfigurationTest {
         Long id = publishableCall();   // INF has a mentor
         addProgramme(id, KNI, null);   // KNI does not
 
-        assertThatThrownBy(() -> calls.advance(id, "PUBLISHED"))
+        assertThatThrownBy(() -> calls.advance(id, "PUBLISHED", "koordinator"))
                 .hasMessageContaining("без акредитирани ментори");
     }
 
@@ -300,7 +300,7 @@ class CallConfigurationTest {
         Long id = draftCall();
         mentors.accredit(addProgramme(id, INF, null), MENTOR, 3);
         // Everything else is in place; only the criteria are missing.
-        assertThatThrownBy(() -> calls.advance(id, "PUBLISHED"))
+        assertThatThrownBy(() -> calls.advance(id, "PUBLISHED", "koordinator"))
                 .hasMessageContaining("call_selection_criteria_required_ck");
         assertThat(status(id)).isEqualTo("DRAFT");
     }
@@ -309,13 +309,13 @@ class CallConfigurationTest {
     void stepsOffTheChainAreRefused() {
         Long id = publishableCall();
 
-        assertThatThrownBy(() -> calls.advance(id, "ACTIVE"))       // skipping ahead
+        assertThatThrownBy(() -> calls.advance(id, "ACTIVE", "koordinator"))       // skipping ahead
                 .isInstanceOf(IllegalArgumentException.class);
-        assertThatThrownBy(() -> calls.advance(id, "CANCELLED"))    // not a status at all
+        assertThatThrownBy(() -> calls.advance(id, "CANCELLED", "koordinator"))    // not a status at all
                 .isInstanceOf(IllegalArgumentException.class);
 
-        calls.advance(id, "PUBLISHED");
-        assertThatThrownBy(() -> calls.advance(id, "DRAFT"))        // going backwards
+        calls.advance(id, "PUBLISHED", "koordinator");
+        assertThatThrownBy(() -> calls.advance(id, "DRAFT", "koordinator"))        // going backwards
                 .isInstanceOf(IllegalArgumentException.class);
         assertThat(status(id)).isEqualTo("PUBLISHED");
     }
@@ -327,13 +327,156 @@ class CallConfigurationTest {
     @Test
     void theDatabaseRefusesAnIllegalStepEvenWithoutTheService() {
         Long id = publishableCall();
-        calls.advance(id, "PUBLISHED");
+        calls.advance(id, "PUBLISHED", "koordinator");
 
         assertThatThrownBy(() -> jdbc.update("UPDATE call SET status = 'DRAFT' WHERE id = ?", id))
                 .hasMessageContaining("недозволена промена");
         assertThatThrownBy(() -> jdbc.update("UPDATE call SET status = 'ARCHIVED' WHERE id = ?", id))
                 .hasMessageContaining("недозволена промена");
         assertThat(status(id)).isEqualTo("PUBLISHED");
+    }
+
+    // -----------------------------------------------------------------
+    // TX.11 — stepping back, and the lifecycle history (V39)
+    // -----------------------------------------------------------------
+
+    /** A конкурс driven all the way to ARCHIVED by the coordinator. */
+    private Long archivedCall() {
+        Long id = publishableCall();
+        for (String step : List.of("PUBLISHED", "ACTIVE", "CLOSED", "ARCHIVED")) {
+            calls.advance(id, step, "koordinator");
+        }
+        return id;
+    }
+
+    private List<String> history(Long callId) {
+        return jdbc.queryForList("""
+                SELECT from_status || '>' || to_status || '|' || actor_user || '|' || coalesce(reason, '-')
+                  FROM call_status_change WHERE call_id = ? ORDER BY id
+                """, String.class, callId);
+    }
+
+    /** One statement, so the SET LOCALs and the UPDATE share a transaction. */
+    private void updateInOneTransaction(Long callId, String toStatus, String override, String actor, String reason) {
+        jdbc.execute("""
+                DO $$ BEGIN
+                  PERFORM set_config('app.admin_override', '%s', true);
+                  PERFORM set_config('app.actor_user', '%s', true);
+                  PERFORM set_config('app.call_transition_reason', '%s', true);
+                  UPDATE call SET status = '%s' WHERE id = %d;
+                END $$""".formatted(override, actor, reason, toStatus, callId));
+    }
+
+    @Test
+    void everyForwardStepIsRecordedWithItsActor() {
+        Long id = archivedCall();
+
+        // call_status_change_tg writes one row per step; a forward step needs no reason.
+        assertThat(history(id)).containsExactly(
+                "DRAFT>PUBLISHED|koordinator|-",
+                "PUBLISHED>ACTIVE|koordinator|-",
+                "ACTIVE>CLOSED|koordinator|-",
+                "CLOSED>ARCHIVED|koordinator|-");
+    }
+
+    @Test
+    void aStepTakenInPlainSqlIsStillRecordedAgainstTheSessionUser() {
+        Long id = publishableCall();
+        calls.advance(id, "PUBLISHED", "koordinator");
+
+        jdbc.update("UPDATE call SET status = 'ACTIVE' WHERE id = ?", id);
+
+        assertThat(history(id)).last().asString().startsWith("PUBLISHED>ACTIVE|" + POSTGRES.getUsername());
+    }
+
+    @Test
+    void anAccidentalArchiveCanBeTakenBackOneStepAtATime() {
+        Long id = archivedCall();
+
+        calls.stepBack(id, "admin", "архивиран по грешка");
+        assertThat(status(id)).isEqualTo("CLOSED");
+        calls.stepBack(id, "admin", "пријавувањето е сè уште отворено");
+        assertThat(status(id)).isEqualTo("ACTIVE");
+
+        assertThat(history(id)).endsWith(
+                "ARCHIVED>CLOSED|admin|архивиран по грешка",
+                "CLOSED>ACTIVE|admin|пријавувањето е сè уште отворено");
+        // ...and forward again, by the ordinary path.
+        calls.advance(id, "CLOSED", "koordinator");
+        assertThat(status(id)).isEqualTo("CLOSED");
+    }
+
+    @Test
+    void nothingStepsBackToPublishedOrDraft() {
+        Long id = publishableCall();
+        calls.advance(id, "PUBLISHED", "koordinator");
+        assertThatThrownBy(() -> calls.stepBack(id, "admin", "причина"))
+                .hasMessage("admin.calls.stepBack.error.notReversible");
+
+        calls.advance(id, "ACTIVE", "koordinator");
+        assertThatThrownBy(() -> calls.stepBack(id, "admin", "причина"))
+                .hasMessage("admin.calls.stepBack.error.notReversible");
+        assertThat(status(id)).isEqualTo("ACTIVE");
+        assertThat(calls.previousStatus("ACTIVE")).isNull();
+        assertThat(calls.previousStatus("PUBLISHED")).isNull();
+        assertThat(calls.previousStatus("DRAFT")).isNull();
+    }
+
+    @Test
+    void aStepBackWithoutAReasonIsRefused() {
+        Long id = archivedCall();
+
+        assertThatThrownBy(() -> calls.stepBack(id, "admin", "  "))
+                .hasMessage("admin.calls.stepBack.error.reason");
+        assertThat(status(id)).isEqualTo("ARCHIVED");
+    }
+
+    /** call_lifecycle_tg: the override is the only way back, for any writer. */
+    @Test
+    void theDatabaseRefusesAStepBackWithoutTheOverride() {
+        Long id = archivedCall();
+
+        assertThatThrownBy(() -> jdbc.update("UPDATE call SET status = 'CLOSED' WHERE id = ?", id))
+                .hasMessageContaining("административно поништување");
+        // The hatch alone is not enough: the step must name who took it and why.
+        assertThatThrownBy(() -> updateInOneTransaction(id, "CLOSED", "true", "admin", ""))
+                .hasMessageContaining("именуван извршител и причина");
+        assertThatThrownBy(() -> updateInOneTransaction(id, "CLOSED", "true", "", "причина"))
+                .hasMessageContaining("именуван извршител и причина");
+        assertThat(status(id)).isEqualTo("ARCHIVED");
+
+        updateInOneTransaction(id, "CLOSED", "true", "admin", "причина");
+        assertThat(status(id)).isEqualTo("CLOSED");
+    }
+
+    @Test
+    void theOverrideDoesNotOpenAnyOtherStep() {
+        Long id = archivedCall();
+
+        // Two steps at once, and back into PUBLISHED or DRAFT: refused even with the hatch.
+        for (String to : List.of("ACTIVE", "PUBLISHED", "DRAFT")) {
+            assertThatThrownBy(() -> updateInOneTransaction(id, to, "true", "admin", "причина"))
+                    .hasMessageContaining("недозволена промена");
+        }
+        assertThat(status(id)).isEqualTo("ARCHIVED");
+    }
+
+    @Test
+    void theHistoryItselfCannotHoldAnUnexplainedStepBack() {
+        Long id = archivedCall();
+
+        assertThatThrownBy(() -> jdbc.update("""
+                INSERT INTO call_status_change (call_id, from_status, to_status, actor_user)
+                VALUES (?, 'ARCHIVED', 'CLOSED', 'admin')""", id))
+                .hasMessageContaining("call_status_change_reason_ck");
+        assertThatThrownBy(() -> jdbc.update("""
+                INSERT INTO call_status_change (call_id, from_status, to_status, actor_user)
+                VALUES (?, 'CLOSED', 'CLOSED', 'admin')""", id))
+                .hasMessageContaining("call_status_change_no_self_ck");
+        assertThatThrownBy(() -> jdbc.update("""
+                INSERT INTO call_status_change (call_id, from_status, to_status, actor_user)
+                VALUES (-1, 'DRAFT', 'PUBLISHED', 'admin')"""))
+                .hasMessageContaining("call_status_change_call_fk");
     }
 
     // -----------------------------------------------------------------
@@ -357,15 +500,15 @@ class CallConfigurationTest {
         mentors.accredit(
                 jdbc.queryForObject("SELECT id FROM call_study_program WHERE call_id = ?", Long.class, draft),
                 MENTOR, 3);
-        calls.advance(draft, "PUBLISHED");
+        calls.advance(draft, "PUBLISHED", "koordinator");
         assertThat(calls.openProgrammes()).hasSize(1);
 
         // Active: still offered — V1's submission trigger accepts both statuses.
-        calls.advance(draft, "ACTIVE");
+        calls.advance(draft, "ACTIVE", "koordinator");
         assertThat(calls.openProgrammes()).hasSize(1);
 
         // Closed: gone.
-        calls.advance(draft, "CLOSED");
+        calls.advance(draft, "CLOSED", "koordinator");
         assertThat(calls.openProgrammes()).isEmpty();
     }
 
@@ -381,7 +524,7 @@ class CallConfigurationTest {
         calls.updateSchedule(id, LocalDate.now().plusMonths(8),
                 now.minusSeconds(2 * 86_400), now.minusSeconds(86_400), now.plusSeconds(86_400),
                 now.plusSeconds(2 * 86_400), now.plusSeconds(3 * 86_400));
-        calls.advance(id, "PUBLISHED");
+        calls.advance(id, "PUBLISHED", "koordinator");
 
         // Art. 30: past the рок за пријавување it is not open, whatever its status.
         assertThat(status(id)).isEqualTo("PUBLISHED");
@@ -395,7 +538,7 @@ class CallConfigurationTest {
         calls.updateArt20Fields(id, "ФИНКИ, УКИМ", "Критериуми.", null);
         mentors.accredit(addProgramme(id, INF, null), MENTOR, 3);
 
-        assertThatThrownBy(() -> calls.advance(id, "PUBLISHED"))
+        assertThatThrownBy(() -> calls.advance(id, "PUBLISHED", "koordinator"))
                 .hasMessageContaining("call_published_5_months_ck");
     }
 
@@ -447,7 +590,7 @@ class CallConfigurationTest {
     @Test
     void theDeadlinesCannotBeChangedOncePublished() {
         Long id = publishableCall();
-        calls.advance(id, "PUBLISHED");
+        calls.advance(id, "PUBLISHED", "koordinator");
         Instant before = calls.call(id).getSubmissionDeadline();
 
         // thrown as a message key, so the screen can say why without translating anything
@@ -466,7 +609,7 @@ class CallConfigurationTest {
     @Test
     void theDatabaseFreezesEveryDeadlineOfAPublishedCallEvenWithoutTheService() {
         Long id = publishableCall();
-        calls.advance(id, "PUBLISHED");
+        calls.advance(id, "PUBLISHED", "koordinator");
 
         for (String column : List.of("submission_deadline", "preliminary_list_date", "appeal_deadline",
                 "final_list_date", "enrollment_deadline")) {
@@ -477,7 +620,7 @@ class CallConfigurationTest {
                     .hasMessageContaining("cannot be changed once it has been published");
         }
 
-        calls.advance(id, "ACTIVE");
+        calls.advance(id, "ACTIVE", "koordinator");
         assertThatThrownBy(() -> jdbc.update(
                 "UPDATE call SET submission_deadline = submission_deadline + INTERVAL '1 day' WHERE id = ?", id))
                 .hasMessageContaining("status ACTIVE");
@@ -491,13 +634,13 @@ class CallConfigurationTest {
     @Test
     void aPublishedCallCanStillBeWrittenWhenItsDeadlinesDoNotMove() {
         Long id = publishableCall();
-        calls.advance(id, "PUBLISHED");
+        calls.advance(id, "PUBLISHED", "koordinator");
 
         // the same value, named explicitly — exactly what a Hibernate UPDATE does
         assertThat(jdbc.update("UPDATE call SET submission_deadline = submission_deadline, name = 'Конкурс' WHERE id = ?", id))
                 .isEqualTo(1);
-        calls.advance(id, "ACTIVE");
-        calls.advance(id, "CLOSED");
+        calls.advance(id, "ACTIVE", "koordinator");
+        calls.advance(id, "CLOSED", "koordinator");
         assertThat(status(id)).isEqualTo("CLOSED");
     }
 

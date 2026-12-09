@@ -89,9 +89,34 @@ public class AdminController {
 
     @GetMapping("/calls")
     public String calls(Model model) {
-        model.addAttribute("calls", admin.allCalls());
+        var calls = admin.allCalls();
+        model.addAttribute("calls", calls);
         model.addAttribute("corrections", admin.callCorrections());
+        model.addAttribute("statusChanges", admin.callStatusChanges());
+        // Call id → the status a step back leads to; absent when none is allowed.
+        java.util.Map<Long, String> stepBack = new java.util.HashMap<>();
+        for (var c : calls) {
+            String to = admin.callStepBackTarget(c.getStatus());
+            if (to != null) stepBack.put(c.getId(), to);
+        }
+        model.addAttribute("stepBack", stepBack);
         return "admin/calls";
+    }
+
+    /**
+     * Take a конкурс one lifecycle step back (TX.11): ARCHIVED → CLOSED or CLOSED → ACTIVE,
+     * reason required, recorded as the logged-in account. Never back to PUBLISHED or DRAFT.
+     */
+    @PostMapping("/calls/{id}/step-back")
+    public String stepCallBack(@PathVariable Long id, @RequestParam(required = false) String reason,
+                               RedirectAttributes redirect) {
+        try {
+            admin.stepCallBack(id, currentUser.requireUsername(), reason);
+            redirect.addFlashAttribute("noticeKey", "admin.calls.stepBack.notice");
+        } catch (RuntimeException e) {
+            redirect.addFlashAttribute("errorKey", errorKeys.of(e, "admin.calls.stepBack.error"));
+        }
+        return "redirect:/admin/calls";
     }
 
     /** Correct a конкурс's text, at any status. Recorded per field, as the logged-in account. */

@@ -119,7 +119,7 @@ what still bites:
 
 ### Cross-cutting
 
-> Not owned by a slice. TX.11 waits on an open regulatory question — read the note before starting. (TX.8 and TX.10 did too; both took reading A of #5.)
+> Not owned by a slice. TX.8, TX.10 and TX.11 each waited on an open regulatory question; TX.8 and TX.10 took reading A of #5, TX.11 reading C of #7 — all three as assumptions, written up in `open-regulatory-questions.md`.
 
 | ☐ | # | Task | Size | Blocked by | Files |
 |---|---|---|---|---|---|
@@ -133,7 +133,7 @@ what still bites:
 | ✅ | **TX.9** | **Nothing scopes a `COORDINATOR` to a programme.** Any координатор could affix the Art. 32(2) `HEAD` signature to *any* договор, and the same gap applied to `/council/**`. **Closed by V36:** `app_user_study_program` links an account to its programmes, `actor_role.programme_scoped` says which roles are bound, and `ProgrammeAccess` + two triggers enforce it; an administrator assigns programmes at `/admin/coordinators`. See the note below for what it assumed and what it left | **L** | — | `model/`, `db/migration/`, `service/*/impl/` |
 | ✅ | **TX.22** | **The rest of what a координатор can reach was not programme-scoped.** TX.9 covered the договор and `/council/**`; `/reports/**` (годишни извештаи), `/students/**` (статус на студент) and `/review/**` showed every programme to every координатор. **Closed:** the three services take `(role, username)` on every method and ask `ProgrammeAccess`; V37 adds the database guard beside V26's and V35's status guards. `/calls/**` is конкурс-wide and stays unscoped — see the note | M | — | `service/progress/impl/`, `service/admission/impl/AdministrativeReviewServiceImpl`, `web/progress/` |
 | ✅ | **TX.10** | **`application.status` could drift apart from the records that describe it.** `eligibility_outcome` and `doctoral_student` were both written beside a status change and then never re-checked, so an out-of-band edit desynced them: an application could be missing from *both* `/council/queue` and `/council/decided`, or appear in both at once. **Done (V38), the same reading A as TX.8:** the disagreeing state is refused at COMMIT; the совет's decision is withdrawn explicitly by `SYSTEM_ADMIN` at `/admin/applications` (“Повторно отвори академска проверка”), and `ENROLLED` now always has its досие. See the note | M | — | `db/migration/`, `service/*/impl/` |
-| ☐ | **TX.11** | **A конкурс's lifecycle cannot be stepped back, at all.** V15 permits four forward steps and carries no `app.admin_override` hatch, so undoing an accidental archive needs `ALTER TABLE ... DISABLE TRIGGER`. Hit for real on 2026-09-03. **Read `open-regulatory-questions.md` #7 first** — whether reversal is allowed, and how far, is unanswered; `call` also has no status history to audit one with | M | — | `db/migration/`, `service/*/impl/`, `web/common/call/` |
+| ✅ | **TX.11** | **A конкурс's lifecycle cannot be stepped back, at all.** V15 permits four forward steps and carries no `app.admin_override` hatch, so undoing an accidental archive needs `ALTER TABLE ... DISABLE TRIGGER`. Hit for real on 2026-09-03. **Done (V39), reading C of `open-regulatory-questions.md` #7 — an assumption:** `SYSTEM_ADMIN` takes `ARCHIVED → CLOSED` or `CLOSED → ACTIVE` back at `/admin/calls`, one step at a time, reason required, through the override; nothing returns to `PUBLISHED` or `DRAFT`. `call_status_change` now records every step, forward and back. See the note | M | — | `db/migration/`, `service/*/impl/`, `web/common/call/` |
 | ✅ | **TX.12** | **`prior_education` has no database guard at all.** The DRAFT-only rule for adding, editing and deleting a prior study lives solely in `CandidateApplicationServiceImpl.requireDraft` — the table has only a touch trigger. These rows are what U1 and U2 are computed from (Art. 21), so editing one after submission rewrites the basis of a decision | M | — | `db/migration/`, `service/*/impl/` |
 | ✅ | **TX.13** | **Lost updates.** Only `Call` has `@Version`; Hibernate writes every column on UPDATE, so two edits of the same `Application` or `DoctoralAnnualReport` (mentor feedback vs. a student's draft save) silently overwrite each other | M | — | `model/` |
 | ✅ | **TX.14** | **Subject-selection race.** `SubjectEnrolmentServiceImpl.addCourse` checks the upper bounds in Java and V25's trigger takes no lock, so two concurrent adds can give one teacher three electives. Capacity (V3) is safe — it locks `FOR UPDATE` | S | — | `db/migration/` |
@@ -246,6 +246,21 @@ what still bites:
   assumption, not settled law: it is written up under **#3** in
   `open-regulatory-questions.md`, and narrowing it to `DRAFT` is one `if` in
   `AdminServiceImpl.correctCall`.
+- **TX.11 is done (V39). What it decided, and what it left.**
+  - **Reading C of #7, an assumption.** Two steps may be taken back, `ARCHIVED → CLOSED` and
+    `CLOSED → ACTIVE`, one at a time; never into `PUBLISHED` or `DRAFT`, so it stops at the
+    same line as TX.6. Each is an override: `app.admin_override` plus a named actor and a
+    reason, or `call_lifecycle_tg` refuses it, psql included. The only code path is
+    `CallService.stepBack`, reached as `SYSTEM_ADMIN` through `AdminService.stepCallBack`
+    (the lifecycle stays the one place that sets a конкурс's status — `ProjectRulesTest`).
+  - **The history TX.6 said was missing.** `call_status_change` is written by a trigger on
+    every status change, forward or back. A forward step records `app.actor_user` (which
+    `CallService.advance` now always sets — its signature takes the actor) and falls back to
+    the database session user for plain SQL, rather than refusing the fixtures that seed
+    конкурси directly. A step back cannot be recorded without a reason
+    (`call_status_change_reason_ck`). `/admin/calls` shows the history.
+  - **Not covered:** a конкурс archived by hand before V39 has no history of that step, and
+    the coordinator's own screen at `/calls/{id}` does not show the history yet.
 - **TX.11 and TX.6 overlap; do them together.** (TX.6 went first — see above. What TX.11
   still needs is unchanged: `call_correction` records text, not lifecycle steps.) TX.6 wants a `DRAFT` конкурс's рокови
   editable, TX.11 wants a lifecycle step reversible. Both are "undo something about a
@@ -472,7 +487,8 @@ audit, as distinct from "what do I build next" above. Legend: ✅ done · 🟡 p
 
 **Lifecycle** `draft → published → active → closed → archived`: ✅ all five valid, the four
 forward steps enforced as the only legal ones (V15), and all driveable from the screen ·
-cannot be stepped back → **TX.11** · ❓ whether a superseded *published* конкурс must be
+`ARCHIVED → CLOSED` and `CLOSED → ACTIVE` can be taken back by `SYSTEM_ADMIN`, audited, with
+every step recorded in `call_status_change` (V39, **TX.11** — reading C of #7, assumed) · ❓ whether a superseded *published* конкурс must be
 retained as a distinct version is still open (`open-regulatory-questions.md` #3).
 
 ### Управување со слободни места и ментори

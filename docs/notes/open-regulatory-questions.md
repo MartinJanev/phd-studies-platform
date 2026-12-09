@@ -242,7 +242,31 @@ plus dropping V20's trigger.
 
 ## 7. May a конкурс's lifecycle step be reversed?
 
-**Status: open. Encoded reading: no, never — and that reading has now cost us once.**
+**Status: open. Encoded reading since TX.11 (V39): C — two steps back, by audited override
+only. An assumption taken to close TX.11, not an answer; the professor may still overrule it.**
+
+**What is encoded (V39, TX.11).**
+
+- `ARCHIVED → CLOSED` and `CLOSED → ACTIVE` may be taken back, one step at a time. Nothing
+  ever returns to `PUBLISHED` or `DRAFT`: a published конкурс is a public act candidates
+  relied on, the same line V20 (deletion) and V33 (the рокови) draw.
+- A step back is an override: `app.admin_override = 'true'` (V7's hatch), a named actor and a
+  reason, or `call_lifecycle_tg` refuses it, for every writer. The only code path is
+  `CallService.stepBack`, reached as `SYSTEM_ADMIN` from `/admin/calls` ("Врати еден чекор
+  назад"), reason required.
+- `call` now has its history: `call_status_change` records every step, forward and back,
+  with the actor and — required for a step back, by `call_status_change_reason_ck` — the
+  reason. A forward step in plain SQL is recorded against the database session user rather
+  than refused, so the hand-run fixtures keep working.
+- Reopening `CLOSED → ACTIVE` does not reopen submissions behind the deadline: V27's
+  submission window and V33's frozen рокови still apply.
+
+**If the answer is different.** "Never" (A): drop the second branch of
+`enforce_call_lifecycle` in a new migration and the button goes with it; the history stays
+useful either way. "Any step back, by override" (B): widen the pairs there, in
+`call_status_change_reason_ck` and in `CallServiceImpl.STEP_BACK`.
+
+The original analysis is kept below.
 
 V15's trigger encodes the lifecycle as exactly four forward steps and refuses everything
 else, including every step backwards. Its header flags this as an assumption: *"no skips and

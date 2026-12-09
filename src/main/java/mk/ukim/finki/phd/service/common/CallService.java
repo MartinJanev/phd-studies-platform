@@ -105,11 +105,31 @@ public interface CallService {
      * The step's legality is a database rule (V15), as is Art. 20(4)'s five months and
      * Art. 20(3)'s "листа на ментори утврдена пред објавување" — this method sets
      * {@code publishedOn} on the way into PUBLISHED and lets the database judge the rest.
+     *
+     * <p>{@code actorUser} is recorded on the step in {@code call_status_change} (V39).
      */
-    void advance(Long callId, String toStatus);
+    void advance(Long callId, String toStatus, String actorUser);
 
     /** The status this конкурс may move to next, or null when it is ARCHIVED. */
     String nextStatus(String currentStatus);
+
+    /**
+     * Take one lifecycle step back (TX.11): {@code ARCHIVED → CLOSED} or
+     * {@code CLOSED → ACTIVE}, and nothing else — a конкурс never returns to
+     * {@code PUBLISHED} or {@code DRAFT}. Reading C of open question #7, an assumption.
+     *
+     * <p>An override: it opens V7's {@code app.admin_override} hatch for this one statement,
+     * names {@code actorUser} and requires a reason, all of which V39 records. Only
+     * {@code AdminService} calls it, and {@code /admin/**} is {@code SYSTEM_ADMIN}-only.
+     *
+     * @throws IllegalArgumentException {@code admin.calls.stepBack.error.reason} without a reason
+     * @throws IllegalStateException    {@code admin.calls.stepBack.error.notReversible} from any
+     *                                  other status
+     */
+    void stepBack(Long callId, String actorUser, String reason);
+
+    /** The status a step back from {@code currentStatus} leads to, or null when there is none. */
+    String previousStatus(String currentStatus);
 
     /**
      * Every document type with how this конкурс/programme currently treats it (Art. 25).

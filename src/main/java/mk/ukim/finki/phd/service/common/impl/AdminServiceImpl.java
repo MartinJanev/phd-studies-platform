@@ -10,6 +10,9 @@ import mk.ukim.finki.phd.repository.common.StudyProgramRepository;
 import org.springframework.data.domain.Sort;
 import mk.ukim.finki.phd.model.common.Call;
 import mk.ukim.finki.phd.model.common.CallCorrection;
+import mk.ukim.finki.phd.model.common.CallStatusChange;
+import mk.ukim.finki.phd.repository.common.CallStatusChangeRepository;
+import mk.ukim.finki.phd.service.common.CallService;
 import mk.ukim.finki.phd.repository.common.CallCorrectionRepository;
 import mk.ukim.finki.phd.repository.common.CallRepository;
 import mk.ukim.finki.phd.repository.common.ApplicationRepository;
@@ -49,6 +52,8 @@ public class AdminServiceImpl implements AdminService {
     private final AppUserRepository users;
     private final StudyProgramRepository studyProgrammes;
     private final AppUserStudyProgramRepository programmeAssignments;
+    private final CallService callService;
+    private final CallStatusChangeRepository callStatusChanges;
 
     public AdminServiceImpl(ApplicationRepository applications, ApplicationTransitionService transitions,
                             mk.ukim.finki.phd.repository.admission.ApplicationDocumentRepository documents,
@@ -59,7 +64,10 @@ public class AdminServiceImpl implements AdminService {
                             StudentStatusChangeRepository statusChanges,
                             StudentDeadlineExtensionRepository extensions,
                             AppUserRepository users, StudyProgramRepository studyProgrammes,
-                            AppUserStudyProgramRepository programmeAssignments) {
+                            AppUserStudyProgramRepository programmeAssignments,
+                            CallService callService, CallStatusChangeRepository callStatusChanges) {
+        this.callService = callService;
+        this.callStatusChanges = callStatusChanges;
         this.users = users;
         this.studyProgrammes = studyProgrammes;
         this.programmeAssignments = programmeAssignments;
@@ -293,6 +301,26 @@ public class AdminServiceImpl implements AdminService {
     @Transactional(readOnly = true)
     public List<CallCorrection> callCorrections() {
         return callCorrections.findAllForDisplay();
+    }
+
+    // ---- конкурс lifecycle (TX.11) -----------------------------------------
+
+    @Override
+    public void stepCallBack(Long callId, String actorUser, String reason) {
+        // The конкурс lifecycle lives in CallService (and only there may a конкурс's status be
+        // set — ProjectRulesTest); this is the administrator's door to its one override.
+        callService.stepBack(callId, actorUser, reason);
+    }
+
+    @Override
+    public String callStepBackTarget(String currentStatus) {
+        return callService.previousStatus(currentStatus);
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public List<CallStatusChange> callStatusChanges() {
+        return callStatusChanges.findAllForDisplay();
     }
 
     private static String blankToNull(String s) {

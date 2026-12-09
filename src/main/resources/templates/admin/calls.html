@@ -36,6 +36,10 @@
             <td class="row-actions">
                 <button type="button" class="icon-btn" th:title="#{admin.calls.edit}"
                         th:attr="onclick=|document.getElementById('call-edit-${c.id}').showModal()|">✎</button>
+                <!-- TX.11: only ARCHIVED -> CLOSED and CLOSED -> ACTIVE, so only those rows. -->
+                <button th:if="${stepBack[c.id] != null}" type="button" class="icon-btn"
+                        th:title="#{admin.calls.stepBack}"
+                        th:attr="onclick=|document.getElementById('call-back-${c.id}').showModal()|">↶</button>
             </td>
         </tr>
         </tbody>
@@ -73,6 +77,29 @@
         </form>
     </dialog>
 
+    <!-- A step back is an override (V39): it names the actor and needs a reason, and it is
+         recorded in the history below. Nothing goes back to PUBLISHED or DRAFT. -->
+    <dialog th:each="c : ${calls}" th:if="${stepBack[c.id] != null}" th:id="|call-back-${c.id}|" class="modal">
+        <form method="post" th:action="@{/admin/calls/{id}/step-back(id=${c.id})}">
+            <h3 th:text="#{admin.calls.stepBack} + ' — ' + ${c.academicYear}">Step back</h3>
+            <p>
+                <strong th:text="#{'callStatus.' + ${c.status}}">Archived</strong>
+                →
+                <strong th:text="#{'callStatus.' + ${stepBack[c.id]}}">Closed</strong>
+            </p>
+            <p class="hint" th:text="#{admin.calls.stepBack.hint}">Recorded with your name and the reason.</p>
+
+            <label th:for="|r${c.id}|" th:text="#{admin.calls.stepBack.reason}">Reason</label>
+            <textarea th:id="|r${c.id}|" name="reason" rows="2" required></textarea>
+
+            <div class="modal-actions">
+                <button type="button" class="btn ghost" onclick="this.closest('dialog').close()"
+                        th:text="#{admin.calls.cancel}">Cancel</button>
+                <button class="btn danger" type="submit" th:text="#{admin.calls.stepBack.confirm}">Step back</button>
+            </div>
+        </form>
+    </dialog>
+
     <p class="hint" th:text="#{admin.calls.note}">Corrections are recorded. Deadlines are not edited here.</p>
 
     <h2 id="corrections" th:text="#{admin.calls.historyHeading}">Recorded corrections</h2>
@@ -99,6 +126,34 @@
             <td class="prewrap" th:text="${k.oldValue} ?: '—'">old</td>
             <td class="prewrap" th:text="${k.newValue} ?: '—'">new</td>
             <td th:text="${k.actorUser}">admin</td>
+        </tr>
+        </tbody>
+    </table>
+
+    <h2 id="lifecycle" th:text="#{admin.calls.lifecycleHeading}">Lifecycle history</h2>
+    <p th:if="${statusChanges.isEmpty()}" th:text="#{admin.calls.noLifecycle}">No steps recorded yet.</p>
+    <table th:unless="${statusChanges.isEmpty()}">
+        <thead>
+        <tr>
+            <th th:text="#{admin.calls.when}">When</th>
+            <th th:text="#{calls.year}">Call</th>
+            <th th:text="#{admin.calls.step}">Step</th>
+            <th th:text="#{admin.calls.by}">By</th>
+            <th th:text="#{admin.calls.stepBack.reason}">Reason</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="h : ${statusChanges}">
+            <td th:text="${#temporals.format(h.changedAt, 'dd.MM.yyyy HH:mm')}">01.02.2027 10:00</td>
+            <td th:text="${h.call.academicYear}">2026/2027</td>
+            <td>
+                <span th:text="#{'callStatus.' + ${h.fromStatus}}">Archived</span>
+                →
+                <span th:text="#{'callStatus.' + ${h.toStatus}}">Closed</span>
+                <strong th:if="${h.reversal}" class="missing" th:text="'(' + #{admin.calls.reversal} + ')'">(step back)</strong>
+            </td>
+            <td th:text="${h.actorUser}">admin</td>
+            <td class="prewrap" th:text="${h.reason} ?: '—'">misclick</td>
         </tr>
         </tbody>
     </table>

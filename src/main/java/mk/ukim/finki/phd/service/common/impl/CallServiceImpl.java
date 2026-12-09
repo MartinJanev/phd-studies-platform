@@ -12,6 +12,9 @@ import mk.ukim.finki.phd.repository.common.StudyProgramRepository;
 import mk.ukim.finki.phd.repository.common.ApplicationRepository;
 import mk.ukim.finki.phd.model.exceptions.CallNotDeletableException;
 import mk.ukim.finki.phd.service.common.CallService;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.FlushModeType;
+import jakarta.persistence.PersistenceContext;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -27,6 +30,17 @@ public class CallServiceImpl implements CallService {
     /** The lifecycle, in order. V15 enforces the same chain in the database. */
     private static final List<String> LIFECYCLE =
             List.of("DRAFT", "PUBLISHED", "ACTIVE", "CLOSED", "ARCHIVED");
+
+    /**
+     * The steps back V39 permits, by override only: from → to. Nothing returns to PUBLISHED
+     * or DRAFT (open question #7, reading C).
+     */
+    private static final Map<String, String> STEP_BACK = Map.of(
+            "ARCHIVED", "CLOSED",
+            "CLOSED", "ACTIVE");
+
+    @PersistenceContext
+    private EntityManager em;
 
     private final ApplicationRepository applications;
     private final CallRepository calls;
@@ -195,7 +209,7 @@ public class CallServiceImpl implements CallService {
 
     @Override
     @Transactional
-    public void advance(Long callId, String toStatus) {
+    public void advance(Long callId, String toStatus, String actorUser) {
         Call c = call(callId);
         String expected = nextStatus(c.getStatus());
         if (expected == null || !expected.equals(toStatus)) {
@@ -209,8 +223,54 @@ public class CallServiceImpl implements CallService {
             // Art. 20(3): every programme needs accredited mentors — also the DB (V15).
             c.setPublishedOn(LocalDate.now());
         }
+        // V39 records the step. Cleared explicitly so nothing set earlier in this
+        // transaction is attributed to a forward step.
+        setLocal("app.actor_user", actorUser == null ? "" : actorUser);
+        setLocal("app.call_transition_reason", "");
         c.setStatus(toStatus);
         calls.saveAndFlush(c);
+    }
+
+    @Override
+    @Transactional
+    public void stepBack(Long callId, String actorUser, String reason) {
+        if (reason == null || reason.isBlank()) {
+            throw new IllegalArgumentException("admin.calls.stepBack.error.reason");
+        }
+        if (actorUser == null || actorUser.isBlank()) {
+            throw new IllegalArgumentException("actorUser is required — a step back records who took it");
+        }
+        Call c = call(callId);
+        String to = previousStatus(c.getStatus());
+        if (to == null) {
+            // V39 refuses the same; checking here lets the screen say why.
+            throw new IllegalStateException("admin.calls.stepBack.error.notReversible");
+        }
+        // Transaction-scoped (set_config(..., true)): the hatch closes when this call commits.
+        setLocal("app.admin_override", "true");
+        setLocal("app.actor_user", actorUser);
+        setLocal("app.call_transition_reason", reason.strip());
+        c.setStatus(to);
+        calls.saveAndFlush(c);
+        setLocal("app.admin_override", "");
+    }
+
+    @Override
+    public String previousStatus(String currentStatus) {
+        return currentStatus == null ? null : STEP_BACK.get(currentStatus);
+    }
+
+    /**
+     * {@code set_config(key, value, true)} — the parameterisable form of SET LOCAL. Flush mode
+     * COMMIT so the query does not push the pending status change ahead of the setting it
+     * needs; see ApplicationTransitionServiceImpl for the long version.
+     */
+    private void setLocal(String key, String value) {
+        em.createNativeQuery("SELECT set_config(?1, ?2, true)")
+                .setFlushMode(FlushModeType.COMMIT)
+                .setParameter(1, key)
+                .setParameter(2, value)
+                .getSingleResult();
     }
 
     @Override

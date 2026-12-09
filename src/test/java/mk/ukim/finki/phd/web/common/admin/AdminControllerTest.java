@@ -357,6 +357,41 @@ class AdminControllerTest {
                 .andExpect(flash().attribute("errorKey", "constraint.call_selection_criteria_required_ck"));
     }
 
+    // ---- TX.11: stepping a конкурс back --------------------------------------
+
+    @Test
+    void only_a_closed_or_archived_call_is_offered_a_step_back() throws Exception {
+        given(admin.allCalls()).willReturn(List.of(call(1L, "2030/2031", "ARCHIVED"), call(2L, "2031/2032", "ACTIVE")));
+        given(admin.callStepBackTarget("ARCHIVED")).willReturn("CLOSED");
+
+        String html = mvc.perform(get("/admin/calls")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(html).contains("action=\"/admin/calls/1/step-back\"")
+                .doesNotContain("action=\"/admin/calls/2/step-back\"");
+        // the dialog names both ends of the step, and a reason is required in the form too
+        assertThat(html).containsPattern("(?s)call-back-1.*<strong>Архивиран</strong>\\s*→\\s*<strong>Затворен</strong>");
+        assertThat(html).containsPattern("<textarea id=\"r1\" name=\"reason\" rows=\"2\" required");
+    }
+
+    @Test
+    void stepping_back_records_the_admin_and_the_reason() throws Exception {
+        mvc.perform(post("/admin/calls/1/step-back").with(csrf()).param("reason", "архивиран по грешка"))
+                .andExpect(redirectedUrl("/admin/calls"))
+                .andExpect(flash().attribute("noticeKey", "admin.calls.stepBack.notice"));
+
+        then(admin).should().stepCallBack(1L, "admin", "архивиран по грешка");
+    }
+
+    @Test
+    void a_refused_step_back_says_why() throws Exception {
+        willThrow(new IllegalStateException("admin.calls.stepBack.error.notReversible"))
+                .given(admin).stepCallBack(anyLong(), any(), any());
+
+        mvc.perform(post("/admin/calls/1/step-back").with(csrf()).param("reason", "причина"))
+                .andExpect(flash().attribute("errorKey", "admin.calls.stepBack.error.notReversible"));
+    }
+
     @Test
     void a_blank_name_and_an_unexpected_failure_each_get_a_message() throws Exception {
         willThrow(new IllegalArgumentException("admin.calls.error.required"))

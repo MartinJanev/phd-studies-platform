@@ -79,7 +79,6 @@ asc_no_self_ck
 call_academic_year_fmt_ck
 call_academic_year_uq
 call_draft_only_delete_tg
-call_lifecycle_tg
 call_published_on_required_ck
 call_status_ck
 call_study_program_touch_tg

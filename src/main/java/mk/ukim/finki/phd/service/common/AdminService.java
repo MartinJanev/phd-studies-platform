@@ -5,6 +5,7 @@ import mk.ukim.finki.phd.model.common.AppUserStudyProgram;
 import mk.ukim.finki.phd.model.common.Application;
 import mk.ukim.finki.phd.model.common.Call;
 import mk.ukim.finki.phd.model.common.CallCorrection;
+import mk.ukim.finki.phd.model.common.CallStatusChange;
 import mk.ukim.finki.phd.model.common.StudyProgram;
 import mk.ukim.finki.phd.model.enumerations.ApplicationStatus;
 
@@ -51,6 +52,20 @@ public interface AdminService {
 
     /** Every recorded correction, newest first. */
     List<CallCorrection> callCorrections();
+
+    /**
+     * Take a конкурс one lifecycle step back — {@code ARCHIVED → CLOSED} or
+     * {@code CLOSED → ACTIVE} — with a required reason, recorded with {@code actorUser} in
+     * {@code call_status_change} (V39, TX.11). Nothing returns to {@code PUBLISHED} or
+     * {@code DRAFT}. Delegates to {@link CallService#stepBack}, which owns the lifecycle.
+     */
+    void stepCallBack(Long callId, String actorUser, String reason);
+
+    /** Where a step back from {@code currentStatus} would lead, or null when none is allowed. */
+    String callStepBackTarget(String currentStatus);
+
+    /** Every lifecycle step of every конкурс, forward and back, newest first. */
+    List<CallStatusChange> callStatusChanges();
 
     /**
      * The correctable text of a конкурс.
