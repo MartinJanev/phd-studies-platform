@@ -24,6 +24,7 @@ public interface AppealRepository extends JpaRepository<Appeal, Long> {
            JOIN FETCH a.application app
            JOIN FETCH app.callStudyProgram csp
            JOIN FETCH csp.studyProgram
+           JOIN FETCH csp.call
            JOIN FETCH app.candidate
            WHERE a.decision IS NULL
            ORDER BY a.submittedAt

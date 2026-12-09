@@ -89,6 +89,17 @@ public class Call {
     @Column(nullable = false)
     private Instant appealDeadline;
 
+    /**
+     * Art. 30: рок за одлучување по приговори (V41, TX.20). Null on a конкурс that states
+     * none — one created before V41, or a fixture — and then {@link #finalListDate} bounds it.
+     */
+    private Instant appealDecisionDeadline;
+
+    /** The рок by which the совет decides the приговори: the stated one, else the конечна листа. */
+    public Instant effectiveAppealDecisionDeadline() {
+        return appealDecisionDeadline != null ? appealDecisionDeadline : finalListDate;
+    }
+
     @Column(nullable = false)
     private Instant finalListDate;
 

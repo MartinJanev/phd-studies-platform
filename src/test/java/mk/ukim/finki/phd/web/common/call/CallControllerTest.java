@@ -58,7 +58,7 @@ class CallControllerTest {
         Call created = new Call();
         created.setId(7L);
         given(calls.createCall(anyString(), anyString(), any(), anyString(), any(),
-                any(), any(), any(), any(), any())).willReturn(created);
+                any(), any(), any(), any(), any(), any())).willReturn(created);
 
         mvc.perform(post("/calls").with(csrf())
                         .param("academicYear", "2030/2031")
@@ -68,13 +68,14 @@ class CallControllerTest {
                         .param("submissionDeadline", "30.04.2030")
                         .param("preliminaryListDate", "15.05.2030")
                         .param("appealDeadline", "25.05.2030")
+                        .param("appealDecisionDeadline", "05.06.2030")
                         .param("finalListDate", "10.06.2030")
                         .param("enrollmentDeadline", "15.09.2030"))
                 .andExpect(status().is3xxRedirection());
 
         ArgumentCaptor<LocalDate> teaching = ArgumentCaptor.forClass(LocalDate.class);
         then(calls).should().createCall(anyString(), anyString(), any(), anyString(),
-                teaching.capture(), any(), any(), any(), any(), any());
+                teaching.capture(), any(), any(), any(), any(), any(), any());
         // 01.10.2030 is the first of October, not the tenth of January — the ambiguity this
         // whole change exists to remove.
         assertThat(teaching.getValue()).isEqualTo(LocalDate.of(2030, 10, 1));
@@ -88,7 +89,7 @@ class CallControllerTest {
         willThrow(new DataIntegrityViolationException(
                 "ERROR: new row violates check constraint \"call_deadline_order_ck\""))
                 .given(calls).createCall(anyString(), anyString(), any(), anyString(), any(),
-                        any(), any(), any(), any(), any());
+                        any(), any(), any(), any(), any(), any());
 
         mvc.perform(post("/calls").with(csrf())
                         .param("academicYear", "2030/2031")
@@ -98,6 +99,7 @@ class CallControllerTest {
                         .param("submissionDeadline", "30.04.2030")
                         .param("preliminaryListDate", "20.09.2030")
                         .param("appealDeadline", "15.09.2030")
+                        .param("appealDecisionDeadline", "05.06.2030")
                         .param("finalListDate", "10.06.2030")
                         .param("enrollmentDeadline", "15.09.2030"))
                 .andExpect(flash().attribute("errorKey", "constraint.call_deadline_order_ck"));
@@ -229,6 +231,7 @@ class CallControllerTest {
                         .param("submissionDeadline", "30.04.2030")
                         .param("preliminaryListDate", "15.05.2030")
                         .param("appealDeadline", "25.05.2030")
+                        .param("appealDecisionDeadline", "05.06.2030")
                         .param("finalListDate", "10.06.2030")
                         .param("enrollmentDeadline", "15.09.2030"))
                 .andExpect(org.springframework.test.web.servlet.result.MockMvcResultMatchers
@@ -238,7 +241,7 @@ class CallControllerTest {
         ArgumentCaptor<java.time.Instant> submission = ArgumentCaptor.forClass(java.time.Instant.class);
         then(calls).should().updateSchedule(org.mockito.ArgumentMatchers.eq(1L),
                 org.mockito.ArgumentMatchers.eq(LocalDate.of(2030, 10, 1)),
-                submission.capture(), any(), any(), any(), any());
+                submission.capture(), any(), any(), any(), any(), any());
         // a рок entered as a date runs to the end of that day, local time — as on creation
         assertThat(submission.getValue().atZone(java.time.ZoneId.systemDefault()).toLocalDateTime())
                 .isEqualTo(java.time.LocalDateTime.of(2030, 4, 30, 23, 59));
@@ -249,13 +252,14 @@ class CallControllerTest {
     void an_out_of_order_edit_gets_the_same_message_as_an_out_of_order_call() throws Exception {
         willThrow(new DataIntegrityViolationException(
                 "ERROR: new row violates check constraint \"call_deadline_order_ck\""))
-                .given(calls).updateSchedule(any(), any(), any(), any(), any(), any(), any());
+                .given(calls).updateSchedule(any(), any(), any(), any(), any(), any(), any(), any());
 
         mvc.perform(post("/calls/1/schedule").with(csrf())
                         .param("teachingStartsOn", "01.10.2030")
                         .param("submissionDeadline", "30.04.2030")
                         .param("preliminaryListDate", "25.05.2030")
                         .param("appealDeadline", "15.05.2030")
+                        .param("appealDecisionDeadline", "05.06.2030")
                         .param("finalListDate", "10.06.2030")
                         .param("enrollmentDeadline", "15.09.2030"))
                 .andExpect(flash().attribute("errorKey", "constraint.call_deadline_order_ck"));
@@ -266,13 +270,14 @@ class CallControllerTest {
     void an_edit_after_publication_says_why_it_was_refused() throws Exception {
         // a stale page, or a hand-made request: the form is not offered past DRAFT
         willThrow(new IllegalStateException("calls.error.scheduleNotDraft"))
-                .given(calls).updateSchedule(any(), any(), any(), any(), any(), any(), any());
+                .given(calls).updateSchedule(any(), any(), any(), any(), any(), any(), any(), any());
 
         mvc.perform(post("/calls/1/schedule").with(csrf())
                         .param("teachingStartsOn", "01.10.2030")
                         .param("submissionDeadline", "30.04.2030")
                         .param("preliminaryListDate", "15.05.2030")
                         .param("appealDeadline", "25.05.2030")
+                        .param("appealDecisionDeadline", "05.06.2030")
                         .param("finalListDate", "10.06.2030")
                         .param("enrollmentDeadline", "15.09.2030"))
                 .andExpect(flash().attribute("errorKey", "calls.error.scheduleNotDraft"));
@@ -281,6 +286,51 @@ class CallControllerTest {
         mvc.perform(get("/calls/1").flashAttr("errorKey", "calls.error.scheduleNotDraft"))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString(
                         "Роковите може да се менуваат само додека конкурсот е нацрт.")));
+    }
+
+    // ---- TX.20: the рок за одлучување по приговори (Art. 30) -------------------
+
+    @Test
+    @WithMockUser(username = "koordinator", roles = "COORDINATOR")
+    void a_draft_shows_and_edits_the_appeal_decision_deadline() throws Exception {
+        Call c = scheduled("DRAFT");
+        c.setAppealDecisionDeadline(java.time.Instant.parse("2030-06-05T12:00:00Z"));
+
+        String html = mvc.perform(get("/calls/1")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+
+        assertThat(html).contains("Рок за одлучување по приговори", "05.06.2030");
+        assertThat(html).containsPattern("name=\"appealDecisionDeadline\" required\\s+value=\"05.06.2030\"");
+        assertThat(html).doesNotContain("не е утврден посебно");
+    }
+
+    /** A конкурс from before V41 states none: the конечна листа is shown, and said to be the bound. */
+    @Test
+    @WithMockUser(username = "koordinator", roles = "COORDINATOR")
+    void a_call_without_one_shows_the_final_list_date_as_the_bound() throws Exception {
+        scheduled("PUBLISHED");
+
+        mvc.perform(get("/calls/1"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(org.hamcrest.Matchers.containsString("не е утврден посебно")));
+    }
+
+    @Test
+    @WithMockUser(username = "koordinator", roles = "COORDINATOR")
+    void an_appeal_decision_deadline_out_of_order_says_where_it_must_fall() throws Exception {
+        willThrow(new DataIntegrityViolationException(
+                "ERROR: new row violates check constraint \"call_appeal_decision_deadline_order_ck\""))
+                .given(calls).updateSchedule(any(), any(), any(), any(), any(), any(), any(), any());
+
+        mvc.perform(post("/calls/1/schedule").with(csrf())
+                        .param("teachingStartsOn", "01.10.2030")
+                        .param("submissionDeadline", "30.04.2030")
+                        .param("preliminaryListDate", "15.05.2030")
+                        .param("appealDeadline", "25.05.2030")
+                        .param("appealDecisionDeadline", "20.06.2030")
+                        .param("finalListDate", "10.06.2030")
+                        .param("enrollmentDeadline", "15.09.2030"))
+                .andExpect(flash().attribute("errorKey", "constraint.call_appeal_decision_deadline_order_ck"));
     }
 
     // ---- TX.19: the English version (Art. 20(1)) ------------------------------

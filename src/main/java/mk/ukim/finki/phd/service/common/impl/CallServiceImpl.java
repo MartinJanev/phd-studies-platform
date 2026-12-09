@@ -118,7 +118,9 @@ public class CallServiceImpl implements CallService {
     @Transactional
     public Call createCall(String academicYear, String name, String nameEn, String organizerUnit,
                            LocalDate teachingStartsOn, Instant submissionDeadline, Instant preliminaryListDate,
-                           Instant appealDeadline, Instant finalListDate, Instant enrollmentDeadline) {
+                           Instant appealDeadline, Instant appealDecisionDeadline, Instant finalListDate,
+                           Instant enrollmentDeadline) {
+        requireAppealDecisionDeadline(appealDecisionDeadline);
         Call c = new Call();
         c.setAcademicYear(academicYear);
         c.setName(name);
@@ -129,6 +131,7 @@ public class CallServiceImpl implements CallService {
         c.setSubmissionDeadline(submissionDeadline);
         c.setPreliminaryListDate(preliminaryListDate);
         c.setAppealDeadline(appealDeadline);
+        c.setAppealDecisionDeadline(appealDecisionDeadline);
         c.setFinalListDate(finalListDate);
         c.setEnrollmentDeadline(enrollmentDeadline);
         // The database checks the academic-year format, that the deadlines are in order,
@@ -194,6 +197,17 @@ public class CallServiceImpl implements CallService {
         return missing;
     }
 
+    /**
+     * Art. 30 puts the рок за одлучување по приговори in the конкурс, so a конкурс this
+     * application creates or reschedules always states one (TX.20). Only a row written in plain
+     * SQL may lack it (V41 leaves the column nullable for those).
+     */
+    private static void requireAppealDecisionDeadline(Instant appealDecisionDeadline) {
+        if (appealDecisionDeadline == null) {
+            throw new IllegalArgumentException("calls.error.appealDecisionDeadlineRequired");
+        }
+    }
+
     private static boolean hasText(String s) {
         return s != null && !s.isBlank();
     }
@@ -206,8 +220,9 @@ public class CallServiceImpl implements CallService {
     @Override
     @Transactional
     public void updateSchedule(Long callId, LocalDate teachingStartsOn, Instant submissionDeadline,
-                               Instant preliminaryListDate, Instant appealDeadline, Instant finalListDate,
-                               Instant enrollmentDeadline) {
+                               Instant preliminaryListDate, Instant appealDeadline, Instant appealDecisionDeadline,
+                               Instant finalListDate, Instant enrollmentDeadline) {
+        requireAppealDecisionDeadline(appealDecisionDeadline);
         Call c = call(callId);
         // V33 refuses this at the database as well. Checking here is what lets the screen say
         // why, in words, instead of surfacing a trigger's exception.
@@ -218,6 +233,7 @@ public class CallServiceImpl implements CallService {
         c.setSubmissionDeadline(submissionDeadline);
         c.setPreliminaryListDate(preliminaryListDate);
         c.setAppealDeadline(appealDeadline);
+        c.setAppealDecisionDeadline(appealDecisionDeadline);
         c.setFinalListDate(finalListDate);
         c.setEnrollmentDeadline(enrollmentDeadline);
         // The order of the five is call_deadline_order_ck's to judge (V1), as on creation.

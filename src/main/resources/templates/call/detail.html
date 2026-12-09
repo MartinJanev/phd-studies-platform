@@ -57,6 +57,15 @@
             <td th:text="${#temporals.format(call.appealDeadline, 'dd.MM.yyyy')}">01.01.2030</td>
         </tr>
         <tr>
+            <th th:text="#{calls.appealDecisionDeadline}">Appeal decision deadline</th>
+            <td>
+                <span th:text="${#temporals.format(call.effectiveAppealDecisionDeadline(), 'dd.MM.yyyy')}">01.01.2030</span>
+                <!-- A конкурс from before V41 states none; the конечна листа bounds it. -->
+                <span class="hint" th:if="${call.appealDecisionDeadline == null}"
+                      th:text="#{calls.appealDecisionDeadline.implicit}">(the final list date)</span>
+            </td>
+        </tr>
+        <tr>
             <th th:text="#{calls.finalListDate}">Final list</th>
             <td th:text="${#temporals.format(call.finalListDate, 'dd.MM.yyyy')}">01.01.2030</td>
         </tr>
@@ -86,6 +95,13 @@
         <input id="appealDeadline" name="appealDeadline" required
                th:value="${#temporals.format(call.appealDeadline, 'dd.MM.yyyy')}"
                type="text" class="datefield" data-datepicker autocomplete="off" inputmode="numeric" th:placeholder="#{date.placeholder}" th:data-months="#{date.months}" th:data-weekdays="#{date.weekdays}" th:data-today-label="#{date.today}" th:data-clear-label="#{date.clear}" th:data-out-of-range-label="#{date.outOfRange}" data-chain="submissionDeadline|preliminaryListDate|appealDeadline|finalListDate|enrollmentDeadline|teachingStartsOn">
+
+        <!-- TX.20, Art. 30: the рок за одлучување по приговори. Its own chain only, so
+             the other fields keep their bounds; V41 allows it on the конечна листа day itself. -->
+        <label for="appealDecisionDeadline" th:text="#{calls.appealDecisionDeadline}">Appeal decision deadline</label>
+        <input id="appealDecisionDeadline" name="appealDecisionDeadline" required
+               th:value="${call.appealDecisionDeadline != null} ? ${#temporals.format(call.appealDecisionDeadline, 'dd.MM.yyyy')} : ''"
+               type="text" class="datefield" data-datepicker autocomplete="off" inputmode="numeric" th:placeholder="#{date.placeholder}" th:data-months="#{date.months}" th:data-weekdays="#{date.weekdays}" th:data-today-label="#{date.today}" th:data-clear-label="#{date.clear}" th:data-out-of-range-label="#{date.outOfRange}" data-chain="submissionDeadline|preliminaryListDate|appealDeadline|appealDecisionDeadline|finalListDate|enrollmentDeadline|teachingStartsOn">
 
         <label for="finalListDate" th:text="#{calls.finalListDate}">Final list</label>
         <input id="finalListDate" name="finalListDate" required

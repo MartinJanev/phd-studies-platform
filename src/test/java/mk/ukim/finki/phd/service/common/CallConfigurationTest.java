@@ -85,6 +85,7 @@ class CallConfigurationTest {
                 Instant.now().plusSeconds(86_400),
                 Instant.now().plusSeconds(2 * 86_400),
                 Instant.now().plusSeconds(3 * 86_400),
+                Instant.now().plusSeconds(3 * 86_400 + 43_200),   // рок за одлучување по приговори
                 Instant.now().plusSeconds(4 * 86_400),
                 Instant.now().plusSeconds(5 * 86_400)).getId();
     }
@@ -588,6 +589,74 @@ class CallConfigurationTest {
     }
 
     // -----------------------------------------------------------------
+    // TX.20 — the рок за одлучување по приговори (Art. 30, V41)
+    // -----------------------------------------------------------------
+
+    private Instant appealDeadline(Long id) {
+        return calls.call(id).getAppealDeadline();
+    }
+
+    @Test
+    void aNewCallStatesTheDeadlineForDecidingAppeals() {
+        Long id = draftCall();
+
+        var call = calls.call(id);
+        assertThat(call.getAppealDecisionDeadline())
+                .isAfter(call.getAppealDeadline())
+                .isBefore(call.getFinalListDate());
+        assertThat(call.effectiveAppealDecisionDeadline()).isEqualTo(call.getAppealDecisionDeadline());
+    }
+
+    @Test
+    void aCallCannotBeCreatedWithoutIt() {
+        Instant t = Instant.now();
+        assertThatThrownBy(() -> calls.createCall("2031/2032", "Конкурс", null, "ФИНКИ", LocalDate.now().plusMonths(8),
+                t.plusSeconds(86_400), t.plusSeconds(2 * 86_400), t.plusSeconds(3 * 86_400), null,
+                t.plusSeconds(4 * 86_400), t.plusSeconds(5 * 86_400)))
+                .hasMessage("calls.error.appealDecisionDeadlineRequired");
+    }
+
+    /** call_appeal_decision_deadline_order_ck: after filing closes, no later than the конечна листа. */
+    @Test
+    void itFallsAfterTheAppealDeadlineAndNoLaterThanTheFinalList() {
+        Long id = draftCall();
+        Instant appeal = appealDeadline(id);
+        Instant finalList = calls.call(id).getFinalListDate();
+
+        assertThatThrownBy(() -> jdbc.update("UPDATE call SET appeal_decision_deadline = ? WHERE id = ?",
+                java.sql.Timestamp.from(appeal), id))
+                .hasMessageContaining("call_appeal_decision_deadline_order_ck");
+        assertThatThrownBy(() -> jdbc.update("UPDATE call SET appeal_decision_deadline = ? WHERE id = ?",
+                java.sql.Timestamp.from(finalList.plusSeconds(1)), id))
+                .hasMessageContaining("call_appeal_decision_deadline_order_ck");
+
+        // the same moment as the конечна листа is allowed: the совет may decide on the day
+        jdbc.update("UPDATE call SET appeal_decision_deadline = ? WHERE id = ?", java.sql.Timestamp.from(finalList), id);
+        assertThat(calls.call(id).getAppealDecisionDeadline()).isEqualTo(finalList);
+    }
+
+    @Test
+    void itIsFrozenAtPublicationLikeTheOtherFive() {
+        Long id = publishableCall();
+        publish(id);
+
+        assertThatThrownBy(() -> jdbc.update(
+                "UPDATE call SET appeal_decision_deadline = appeal_decision_deadline + INTERVAL '1 hour' WHERE id = ?", id))
+                .hasMessageContaining("cannot be changed once it has been published");
+    }
+
+    /** A конкурс from before V41 (or written in plain SQL) states none: the конечна листа bounds it. */
+    @Test
+    void withoutOneTheFinalListDateIsTheBound() {
+        Long id = draftCall();
+        jdbc.update("UPDATE call SET appeal_decision_deadline = NULL WHERE id = ?", id);
+
+        var call = calls.call(id);
+        assertThat(call.getAppealDecisionDeadline()).isNull();
+        assertThat(call.effectiveAppealDecisionDeadline()).isEqualTo(call.getFinalListDate());
+    }
+
+    // -----------------------------------------------------------------
     // What a candidate is offered (Art. 20(1) — the published конкурс)
     // -----------------------------------------------------------------
 
@@ -631,7 +700,7 @@ class CallConfigurationTest {
         Instant now = Instant.now();
         calls.updateSchedule(id, LocalDate.now().plusMonths(8),
                 now.minusSeconds(2 * 86_400), now.minusSeconds(86_400), now.plusSeconds(86_400),
-                now.plusSeconds(2 * 86_400), now.plusSeconds(3 * 86_400));
+                now.plusSeconds(86_400 + 43_200), now.plusSeconds(2 * 86_400), now.plusSeconds(3 * 86_400));
         publish(id);
 
         // Art. 30: past the рок за пријавување it is not open, whatever its status.
@@ -659,7 +728,8 @@ class CallConfigurationTest {
     private void reschedule(Long id, Instant submission) {
         calls.updateSchedule(id, LocalDate.of(2032, 10, 1), submission,
                 submission.plusSeconds(15 * 86_400), submission.plusSeconds(25 * 86_400),
-                submission.plusSeconds(40 * 86_400), submission.plusSeconds(130 * 86_400));
+                submission.plusSeconds(35 * 86_400), submission.plusSeconds(40 * 86_400),
+                submission.plusSeconds(130 * 86_400));
     }
 
     @Test
@@ -689,7 +759,7 @@ class CallConfigurationTest {
         // приговор before the прелиминарна листа it would be filed against
         assertThatThrownBy(() -> calls.updateSchedule(id, LocalDate.of(2032, 10, 1), APRIL,
                 APRIL.plusSeconds(25 * 86_400), APRIL.plusSeconds(15 * 86_400),
-                APRIL.plusSeconds(40 * 86_400), APRIL.plusSeconds(130 * 86_400)))
+                APRIL.plusSeconds(30 * 86_400), APRIL.plusSeconds(40 * 86_400), APRIL.plusSeconds(130 * 86_400)))
                 .hasMessageContaining("call_deadline_order_ck");
 
         assertThat(calls.call(id).getSubmissionDeadline()).isEqualTo(before);

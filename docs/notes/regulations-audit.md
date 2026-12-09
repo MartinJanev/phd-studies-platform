@@ -97,6 +97,8 @@ Each finding gives the article, what the code does, where, and the fix. The task
   - Make `MET_WITH_EXCEPTION` require an explicit council decision that those conditions are met. That is a human input like U4.
 
 ### RC.9 There is no deadline for *deciding* appeals
+> **Done as TX.20 (V41):** `call.appeal_decision_deadline`, ordered as proposed below; flagged in the совет's inbox, not enforced against a late decision. See `TASKS.md`.
+
 - **Правилник:** Art. 30 puts on the конкурс the рокови *„за пријавување …, за објавување на листите, **за одлучување по приговори** …“*.
 - **Code:** `call` has `appeal_deadline`, which V16 treats as the *filing* deadline. There is no decision deadline. V16's header claims "no sixth column is missing", but Art. 30 names one.
 - **Fix:**
@@ -173,6 +175,8 @@ Each finding gives the article, what the code does, where, and the fix. The task
 - **Code:** `mentor` has only `active`. `professor.title` is free text. Nothing checks either rule. Record the title and accreditation as data and check them when accrediting a mentor for a конкурс.
 
 ### RC.19 The конкурс in English
+> **Done as TX.19 (V40):** every text in both languages, the English required at publication. See `TASKS.md`.
+
 - **Art. 20(1):** on the University's and the units' websites the конкурс *„треба да биде објавен и на англиски јазик“*.
 - **Code:** only `call.name_en` exists. Selection criteria, conditions, fees and other elements are Macedonian only, and `/open-calls` has no English version of them.
 

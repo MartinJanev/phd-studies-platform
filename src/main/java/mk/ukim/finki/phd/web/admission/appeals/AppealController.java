@@ -43,6 +43,9 @@ public class AppealController {
     public String inbox(Model model) {
         model.addAttribute("appeals", appeals.awaitingDecision());
         model.addAttribute("evidenceCounts", appeals.evidenceCounts());
+        // TX.20: each приговор against the конкурс's рок за одлучување (Art. 30). A missed рок
+        // is flagged, not enforced — the decision is still owed to the candidate (V41).
+        model.addAttribute("now", java.time.Instant.now());
         return "appeals/inbox";
     }
 

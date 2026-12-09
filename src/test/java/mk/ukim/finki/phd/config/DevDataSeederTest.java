@@ -26,6 +26,9 @@ class DevDataSeederTest {
             // call_deadline_order_ck
             assertThat(t.submissionDeadline()).isBefore(t.preliminaryListDate());
             assertThat(t.preliminaryListDate()).isBefore(t.appealDeadline());
+            assertThat(t.appealDeadline()).isBefore(t.appealDecisionDeadline());
+            // call_appeal_decision_deadline_order_ck (V41): decided no later than the конечна листа
+            assertThat(t.appealDecisionDeadline()).isBeforeOrEqualTo(t.finalListDate());
             assertThat(t.appealDeadline()).isBefore(t.finalListDate());
             assertThat(t.finalListDate()).isBefore(t.enrollmentDeadline());
             // V1 submission window: Ана's application is on time

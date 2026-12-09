@@ -76,13 +76,14 @@ public class CallController {
                          @RequestParam @DateTimeFormat(pattern = "dd.MM.yyyy") LocalDate submissionDeadline,
                          @RequestParam @DateTimeFormat(pattern = "dd.MM.yyyy") LocalDate preliminaryListDate,
                          @RequestParam @DateTimeFormat(pattern = "dd.MM.yyyy") LocalDate appealDeadline,
+                         @RequestParam @DateTimeFormat(pattern = "dd.MM.yyyy") LocalDate appealDecisionDeadline,
                          @RequestParam @DateTimeFormat(pattern = "dd.MM.yyyy") LocalDate finalListDate,
                          @RequestParam @DateTimeFormat(pattern = "dd.MM.yyyy") LocalDate enrollmentDeadline,
                          RedirectAttributes redirect) {
         try {
             var created = calls.createCall(academicYear, name, nameEn, organizerUnit, teachingStartsOn,
                     endOfDay(submissionDeadline), endOfDay(preliminaryListDate), endOfDay(appealDeadline),
-                    endOfDay(finalListDate), endOfDay(enrollmentDeadline));
+                    endOfDay(appealDecisionDeadline), endOfDay(finalListDate), endOfDay(enrollmentDeadline));
             return "redirect:/calls/" + created.getId();
         } catch (RuntimeException e) {
             // Deadline order, the academic-year format and one-per-year are DB rules. The
@@ -149,13 +150,14 @@ public class CallController {
                                  @RequestParam @DateTimeFormat(pattern = "dd.MM.yyyy") LocalDate submissionDeadline,
                                  @RequestParam @DateTimeFormat(pattern = "dd.MM.yyyy") LocalDate preliminaryListDate,
                                  @RequestParam @DateTimeFormat(pattern = "dd.MM.yyyy") LocalDate appealDeadline,
+                                 @RequestParam @DateTimeFormat(pattern = "dd.MM.yyyy") LocalDate appealDecisionDeadline,
                                  @RequestParam @DateTimeFormat(pattern = "dd.MM.yyyy") LocalDate finalListDate,
                                  @RequestParam @DateTimeFormat(pattern = "dd.MM.yyyy") LocalDate enrollmentDeadline,
                                  RedirectAttributes redirect) {
         try {
             calls.updateSchedule(id, teachingStartsOn, endOfDay(submissionDeadline),
-                    endOfDay(preliminaryListDate), endOfDay(appealDeadline), endOfDay(finalListDate),
-                    endOfDay(enrollmentDeadline));
+                    endOfDay(preliminaryListDate), endOfDay(appealDeadline), endOfDay(appealDecisionDeadline),
+                    endOfDay(finalListDate), endOfDay(enrollmentDeadline));
             redirect.addFlashAttribute("noticeKey", "calls.scheduleSaved");
         } catch (RuntimeException e) {
             // Out of order arrives as constraint.call_deadline_order_ck, a конкурс that is no

@@ -58,6 +58,8 @@ class AppealControllerTest {
         Call call = new Call();
         call.setAcademicYear("2030/2031");
         call.setAppealDeadline(Instant.parse("2030-05-25T21:59:00Z"));
+        call.setAppealDecisionDeadline(Instant.parse("2030-06-05T21:59:00Z"));
+        call.setFinalListDate(Instant.parse("2030-06-10T21:59:00Z"));
 
         CallStudyProgram csp = new CallStudyProgram();
         csp.setCall(call);
@@ -104,6 +106,44 @@ class AppealControllerTest {
                 // T4.4 asks for the образложение and the прилози on the inbox itself
                 .andExpect(content().string(containsString("Просекот е пресметан погрешно.")))
                 .andExpect(content().string(containsString("<td>2</td>")));
+    }
+
+    // ---- TX.20: the рок за одлучување по приговори (Art. 30) -------------------
+
+    @Test
+    void each_appeal_shows_the_deadline_for_deciding_it_and_is_not_flagged_before_it() throws Exception {
+        given(appeals.awaitingDecision()).willReturn(List.of(appeal(null)));
+        given(appeals.evidenceCounts()).willReturn(Map.of());
+
+        mvc.perform(get("/appeals"))
+                .andExpect(content().string(containsString("Рок за одлучување по приговори")))
+                .andExpect(content().string(containsString("05.06.2030")))
+                .andExpect(content().string(not(containsString("рокот помина"))));
+    }
+
+    @Test
+    void an_appeal_past_its_decision_deadline_is_flagged_but_still_listed() throws Exception {
+        Appeal late = appeal(null);
+        late.getApplication().getCallStudyProgram().getCall()
+                .setAppealDecisionDeadline(Instant.parse("2020-06-05T21:59:00Z"));
+        given(appeals.awaitingDecision()).willReturn(List.of(late));
+        given(appeals.evidenceCounts()).willReturn(Map.of());
+
+        mvc.perform(get("/appeals"))
+                .andExpect(content().string(containsString("INF-2030-ABCDEF")))
+                .andExpect(content().string(containsString("рокот помина")));
+    }
+
+    /** A конкурс from before V41 states none: the конечна листа is the deadline shown. */
+    @Test
+    void without_a_stated_deadline_the_final_list_date_is_shown() throws Exception {
+        Appeal legacy = appeal(null);
+        legacy.getApplication().getCallStudyProgram().getCall().setAppealDecisionDeadline(null);
+        given(appeals.awaitingDecision()).willReturn(List.of(legacy));
+        given(appeals.evidenceCounts()).willReturn(Map.of());
+
+        mvc.perform(get("/appeals"))
+                .andExpect(content().string(containsString("10.06.2030")));
     }
 
     @Test

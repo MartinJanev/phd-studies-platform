@@ -55,10 +55,17 @@ public interface CallService {
      */
     List<CallStudyProgram> openProgrammes();
 
-    /** Create a конкурс in DRAFT. Deadline order and the 5-month rule are DB-enforced. */
+    /**
+     * Create a конкурс in DRAFT. Deadline order and the 5-month rule are DB-enforced.
+     *
+     * <p>{@code appealDecisionDeadline} is the рок за одлучување по приговори Art. 30 puts in the
+     * конкурс (TX.20): required, after the appeal deadline and no later than the конечна листа
+     * ({@code call_appeal_decision_deadline_order_ck}, V41).
+     */
     Call createCall(String academicYear, String name, String nameEn, String organizerUnit,
                     LocalDate teachingStartsOn, Instant submissionDeadline, Instant preliminaryListDate,
-                    Instant appealDeadline, Instant finalListDate, Instant enrollmentDeadline);
+                    Instant appealDeadline, Instant appealDecisionDeadline, Instant finalListDate,
+                    Instant enrollmentDeadline);
 
     /**
      * The конкурс-level Art. 20(5) free-text elements: организатор/единица, критериуми за
@@ -114,8 +121,8 @@ public interface CallService {
      * ({@code call_published_5_months_ck}) are still the database's to judge, as on creation.
      */
     void updateSchedule(Long callId, LocalDate teachingStartsOn, Instant submissionDeadline,
-                        Instant preliminaryListDate, Instant appealDeadline, Instant finalListDate,
-                        Instant enrollmentDeadline);
+                        Instant preliminaryListDate, Instant appealDeadline, Instant appealDecisionDeadline,
+                        Instant finalListDate, Instant enrollmentDeadline);
 
     /** Add a study programme to a конкурс (Art. 20(5), Art. 23(2)). */
     void addProgramme(Long callId, Long studyProgramId, ProgrammeConfig config);
