@@ -140,7 +140,7 @@ what still bites:
 | ✅ | **TX.15** | **An appeal-admitted candidate has no rank on the конечна листа.** `FinalListServiceImpl.getRankFromEntries` reads only `PRELIMINARY_ADMITTED`, so rank is NULL for anyone admitted on appeal. Needs a reading of Art. 26(2)/29 first: rank must be inherited, never invented | M | — | `service/*/impl/` |
 | ✅ | **TX.16** | **`application_code` is `VARCHAR(16)`** while the generated code is `<programme>-YYYY-XXXXXX`: a programme code of 5+ characters makes every submission fail as "transition rejected" | S | — | `db/migration/` |
 | ✅ | **TX.17** | **Deleting an annual report with conferences fails** (latent — nothing deletes reports yet). V26's `guard_conference_report_editable` reads the parent's status during the cascade, finds no row, and raises | S | — | `db/migration/` |
-| ☐ | **TX.7** | **Make the mentor's consent screen readable.** One flat row per candidate with a stage dropdown, and a second table of recorded consents that does not say *whose* they are | M | — | `web/enrollment/mentor/`, `templates/mentor/` |
+| ✅ | **TX.7** | **Make the mentor's consent screen readable.** One flat row per candidate with a stage dropdown, and a second table of recorded consents that does not say *whose* they are. **Done:** grouped into “awaiting your consent” and the rest; each candidate's row carries both of their consents (granted/refused and date); the stage is derived from the status (`MentorCandidateRow`), so the dropdown and the anonymous table are gone. See the note | M | — | `web/enrollment/mentor/`, `templates/mentor/` |
 | ☐ | **TX.18** | **Art. 20(4)'s five months is hardcoded.** `call_published_5_months_ck` (V1) writes `INTERVAL '5 months'` into the CHECK, while every other legal number (ECTS, GPA, English level) is configured. Either move it to configuration like the rest, or record in `notes/conventions.md` §4 why a universal Правилник number is the exception | S | — | `db/migration/`, `docs/notes/` |
 | ☐ | **TX.19** | **The конкурс has no English version.** Art. 20(1): *„Конкурсот треба да биде објавен и на англиски јазик“*. `call` has `name_en`, but `admission_conditions`, `selection_criteria`, `other_elements` and the programme texts are one language only, and `/open-calls` shows them as entered | M | — | `db/migration/`, `web/common/call/`, `templates/call/` |
 | ☐ | **TX.20** | **No рок for deciding a приговор.** Art. 30 puts the deadline *„за одлучување по приговори“* in the конкурс; `call` has the filing рок (`appeal_deadline`) but none for the совет's ruling. `final_list_date` bounds it only implicitly. Decide whether a sixth deadline is needed, or whether `final_list_date` is that deadline and say so | S | — | `db/migration/` |
@@ -264,6 +264,15 @@ what still bites:
   version to write. Note it also makes `AcademicReviewServiceTest`'s
   "a_recorded_decision_is_shown_as_stored_even_if_the_data_changes_underneath_it" scenario
   impossible, so that test needs rewriting in the same change.
+- **TX.7 is done. One rule it had to choose.** The stage offered is derived, not picked:
+  **INITIAL** while the application is before the прелиминарна листа (`DRAFT` … `RANKED`),
+  **FINAL** at `FINAL_ACCEPTED`, and **nothing** anywhere else. So the screen no longer
+  offers to change an INITIAL consent once `PRELIMINARY_ACCEPTED` has relied on it, or a
+  FINAL one after `ENROLLED`. That is a UI rule only: `MentorServiceImpl.recordConsent` still
+  accepts any stage at any status, and the open item in `regulations-audit.md` (a consent
+  withdrawn after the transition that needed it) is unchanged. Inside its window a decision
+  can still be changed, and only the opposite answer is offered. `APPEAL_SUBMITTED` gets no
+  INITIAL action, because V3 does not gate the appeal path on it.
 - **TX.7 — the concrete complaints**, from using the screen:
   - `templates/mentor/candidates.html` gives **every** candidate the same row: a stage
     dropdown (INITIAL/FINAL) plus Grant and Refuse. Nothing shows what has already been
