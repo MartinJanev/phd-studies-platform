@@ -56,7 +56,7 @@ public interface AdminService {
     /**
      * Take a конкурс one lifecycle step back — {@code ARCHIVED → CLOSED} or
      * {@code CLOSED → ACTIVE} — with a required reason, recorded with {@code actorUser} in
-     * {@code call_status_change} (V39, TX.11). Nothing returns to {@code PUBLISHED} or
+     * {@code call_status_change} (V51, TX.11). Nothing returns to {@code PUBLISHED} or
      * {@code DRAFT}. Delegates to {@link CallService#stepBack}, which owns the lifecycle.
      */
     void stepCallBack(Long callId, String actorUser, String reason);
@@ -70,7 +70,7 @@ public interface AdminService {
     /**
      * The correctable text of a конкурс, in both languages (Art. 20(1), TX.19).
      *
-     * <p>From publication every text filled in Macedonian needs its English version (V40), so
+     * <p>From publication every text filled in Macedonian needs its English version (V50/V52), so
      * a correction that fills one without the other on a published конкурс is refused.
      *
      * @param nameEn              blank means "same as the назив", as on creation

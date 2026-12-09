@@ -21,9 +21,9 @@ import java.util.Objects;
 
 /**
  * The mentor's written yearly report to the совет на студиската програма, evaluating the
- * student's work (Art. 47(1), TX.21). Maps {@code mentor_report} (V42).
+ * student's work (Art. 47(1), TX.21). Maps {@code mentor_report} (V54).
  *
- * <p>A draft until the mentor submits it; submitted, it is the совет's record and V42 refuses
+ * <p>A draft until the mentor submits it; submitted, it is the совет's record and V54 refuses
  * any change. Not V26's {@link DoctoralAnnualReport}, which the student writes.
  */
 @Entity
@@ -43,7 +43,7 @@ public class MentorReport {
     @JoinColumn(name = "doctoral_student_id", nullable = false)
     private DoctoralStudent student;
 
-    /** The author: the student's own mentor (V42's trigger checks it). */
+    /** The author: the student's own mentor (V54's trigger checks it). */
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
     @JoinColumn(name = "mentor_id", nullable = false)
     private Mentor mentor;

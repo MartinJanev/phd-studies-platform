@@ -18,7 +18,8 @@
     </thead>
     <tbody>
     <tr th:each="r : ${rows}" th:with="a=${r.application}">
-        <td th:text="${a.applicationCode} ?: '—'">INF-…</td>
+        <!-- RC.3, Art. 26(3): the шифра only to those who may know it; others see the id. -->
+        <td th:insert="~{fragments :: appCode(${a.applicationCode}, '#' + ${a.id})}">INF-…</td>
         <td th:text="|${a.candidate.firstName} ${a.candidate.lastName}|">Ана</td>
         <td th:text="${a.callStudyProgram.studyProgram.name}">Информатика</td>
         <td th:text="#{'status.' + ${a.status}}">SUBMITTED</td>

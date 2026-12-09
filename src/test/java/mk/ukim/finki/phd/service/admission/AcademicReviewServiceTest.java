@@ -83,9 +83,9 @@ class AcademicReviewServiceTest {
             -- on КНИ and eligible-with-exception on Информатика, and neither number is in code.
             INSERT INTO call_study_program (id, call_id, study_program_id, available_slots, tuition_amount,
                                             ects_min, ects_min_integrated, gpa_min, gpa_min_exception,
-                                            english_level_min)
-            VALUES (1,1,1,10,60000,300,360,8.00,7.50,'B2'),
-                   (2,1,2,10,60000,300,360,8.00,NULL,'B2');
+                                            english_level_min, gpa_exception_conditions)
+            VALUES (1,1,1,10,60000,300,360,8.00,7.50,'B2','Објавен научен труд од областа.'),
+                   (2,1,2,10,60000,300,360,8.00,NULL,'B2',NULL);
 
             INSERT INTO candidate (id, first_name, last_name, email, date_of_birth, citizenship,
                                    identity_document_type, identity_document_number)
@@ -234,6 +234,23 @@ class AcademicReviewServiceTest {
     }
 
     @Test
+    void the_exception_waits_for_the_council_to_judge_its_conditions() {
+        // Art. 21: below 8 but at least 7.5 „само по исклучок, доколку се исполнети
+        // дополнителните услови утврдени од советот“. Clearing the floor is not enough (RC.8).
+        EligibilityEvaluation pending = service.decide(3L, EnglishProofStatus.PROVEN,
+                HumanDecision.APPROVED, HumanDecision.APPROVED, HumanDecision.PENDING,
+                ActorRole.SP_COUNCIL, "sovet");
+        assertThat(pending.outcome()).isEmpty();
+        assertThat(status(3L)).isEqualTo("UNDER_ACADEMIC_REVIEW");
+
+        EligibilityEvaluation refused = service.decide(3L, EnglishProofStatus.PROVEN,
+                HumanDecision.APPROVED, HumanDecision.APPROVED, HumanDecision.REJECTED,
+                ActorRole.SP_COUNCIL, "sovet");
+        assertThat(refused.outcome()).contains(EligibilityOutcome.INELIGIBLE);
+        assertThat(status(3L)).isEqualTo("INELIGIBLE");
+    }
+
+    @Test
     void the_art_21_exception_route_is_eligible_too_and_shares_the_same_status() {
         // 7.60 clears the programme's 7.50 exception floor but not the ordinary 8.00.
         EligibilityEvaluation evaluation = decide(3L, EnglishProofStatus.PROVEN,
@@ -298,7 +315,7 @@ class AcademicReviewServiceTest {
         // should still be able to put U3, U4 and U5 on the record first — under a single
         // save-and-conclude button the first save closed the gate and froze them at PENDING.
         service.saveAssessment(1L, EnglishProofStatus.UNVERIFIED, HumanDecision.PENDING,
-                HumanDecision.PENDING, ActorRole.SP_COUNCIL, "sovet");
+                HumanDecision.PENDING, HumanDecision.PENDING, ActorRole.SP_COUNCIL, "sovet");
 
         assertThat(status(1L)).isEqualTo("UNDER_ACADEMIC_REVIEW");
         // no overall outcome yet — a partial assessment must not make it look decided
@@ -307,9 +324,9 @@ class AcademicReviewServiceTest {
 
         // come back and complete the rest, as many times as needed
         service.saveAssessment(1L, EnglishProofStatus.PROVEN, HumanDecision.APPROVED,
-                HumanDecision.PENDING, ActorRole.SP_COUNCIL, "sovet");
+                HumanDecision.PENDING, HumanDecision.PENDING, ActorRole.SP_COUNCIL, "sovet");
         service.saveAssessment(1L, EnglishProofStatus.PROVEN, HumanDecision.APPROVED,
-                HumanDecision.APPROVED, ActorRole.SP_COUNCIL, "sovet");
+                HumanDecision.APPROVED, HumanDecision.PENDING, ActorRole.SP_COUNCIL, "sovet");
         assertThat(status(1L)).isEqualTo("UNDER_ACADEMIC_REVIEW");
 
         var c = service.caseFor(1L, ActorRole.SP_COUNCIL, "sovet");
@@ -330,7 +347,7 @@ class AcademicReviewServiceTest {
     void saving_an_assessment_never_transitions_even_when_the_outcome_is_conclusive() {
         // Everything passes for application 2, but saving is not concluding.
         service.saveAssessment(2L, EnglishProofStatus.PROVEN, HumanDecision.APPROVED,
-                HumanDecision.APPROVED, ActorRole.SP_COUNCIL, "sovet");
+                HumanDecision.APPROVED, HumanDecision.PENDING, ActorRole.SP_COUNCIL, "sovet");
 
         assertThat(status(2L)).isEqualTo("UNDER_ACADEMIC_REVIEW");
         assertThat(service.awaitingAcademicReview(ActorRole.SP_COUNCIL, "sovet")).extracting(a -> a.getId()).contains(2L);
@@ -388,18 +405,15 @@ class AcademicReviewServiceTest {
     // ── who may act ─────────────────────────────────────────────────────────────────────
 
     @Test
-    void the_coordinator_may_perform_the_academic_check_as_well_as_the_council() {
-        // The specification gives this check to the координатор in one place and the совет in
-        // another, so V12 grants both. Neither is hardcoded anywhere; if the professor settles
-        // it, one row leaves allowed_transition and this test changes with it.
-        decide(2L, EnglishProofStatus.PROVEN, HumanDecision.APPROVED, HumanDecision.APPROVED,
-                ActorRole.COORDINATOR);
+    void the_coordinator_cannot_conclude_the_academic_check() {
+        // Art. 23(1): the совет decides whether prior studies are appropriate. The координатор
+        // may prepare the assessment, but concluding it is the совет's act; V39 took back the
+        // rows V12 had copied (RC.1).
+        assertThatThrownBy(() -> decide(2L, EnglishProofStatus.PROVEN,
+                HumanDecision.APPROVED, HumanDecision.APPROVED, ActorRole.COORDINATOR))
+                .isInstanceOf(TransitionNotAllowedException.class);
 
-        assertThat(status(2L)).isEqualTo("ELIGIBLE");
-        assertThat(jdbc.queryForObject("""
-                SELECT actor_role FROM application_status_change
-                 WHERE application_id = 2 AND to_status = 'ELIGIBLE'
-                """, String.class)).isEqualTo("COORDINATOR");
+        assertThat(status(2L)).isEqualTo("UNDER_ACADEMIC_REVIEW");
     }
 
     @Test
@@ -551,9 +565,10 @@ class AcademicReviewServiceTest {
 
     // ── helpers ─────────────────────────────────────────────────────────────────────────
 
+    /** The existing scenarios: where the GPA falls in the exception band, the совет grants it. */
     private EligibilityEvaluation decide(Long id, EnglishProofStatus english,
                                          HumanDecision u4, HumanDecision u5, ActorRole role) {
-        return service.decide(id, english, u4, u5, role,
+        return service.decide(id, english, u4, u5, HumanDecision.APPROVED, role,
                 role == ActorRole.COORDINATOR ? "koordinator" : "sovet");
     }
 

@@ -17,6 +17,8 @@ Each finding gives the article, what the code does, where, and the fix. The task
 ## P0: fix first
 
 ### RC.1 ⚖️ The координатор exercises the Совет's legal powers
+> **Fixed 2026-12-08.** `V39__council_powers_to_council.sql` deletes every `COORDINATOR` edge that duplicates an `SP_COUNCIL` one (T5–T9, T13, T14; T18 stays). `SecurityConfig` gives `decide` and `/council/programmes/**` to `SP_COUNCIL` alone; the координатор keeps the queue and "save". Outcome recorded under #4 in `open-regulatory-questions.md`.
+
 - **Правилник:**
   - Art. 23(1): the Совет decides whether prior studies are appropriate.
   - Art. 27(2): the Совет forms both прелиминарни листи.
@@ -34,6 +36,8 @@ Each finding gives the article, what the code does, where, and the fix. The task
   - V12's header already predicted this narrowing.
 
 ### RC.2 The dean's signature on the договор is affixed by the служба
+> **Fixed 2026-12-08** (`V42__dean_actor.sql`). A `DEAN` actor role (demo account `dekan`). `SignatoryRole.forActor` maps only `DEAN` to the dean's signature, and `study_contract_signature_dean_tg` refuses a DEAN row signed by any other account, the administrator included.
+
 - **Правилник:** Art. 32(2) says the договор is signed by the раководител, **the декан/директор** and the student.
 - **Code:** `SignatoryRole.forActor` maps `ADMIN_OFFICE` and `SYSTEM_ADMIN` → `DEAN` (`model/enumerations/SignatoryRole.java`). The records then show a dean's signature that the dean never gave, and enrollment (V6 guard 2) accepts it as one.
 - **Fix:** pick one of these:
@@ -43,6 +47,8 @@ Each finding gives the article, what the code does, where, and the fix. The task
   Either way, stop presenting the служба's click as the dean's signature.
 
 ### RC.3 The шифра is visible next to the name to roles that must not know it
+> **Fixed 2026-12-08.** `templates/fragments.html` `appCode`: CANDIDATE, SP_COUNCIL and SYSTEM_ADMIN see the code; other roles see the name or `#id`. Also covered `review/queue`, `mentor/subjects` and the council screens the координатор can open, which this finding missed. `board/detail` shows codes with no name, as the published lists do, and is unchanged.
+
 - **Правилник:** Art. 26(3) says the шифра is *„позната само на кандидатот и на советот на студиската програма“*. Art. 29(2) publishes the конечна листа under the same шифра.
 - **Code:** these templates show `applicationCode` beside the candidate's name:
   - `review/detail.html` (`ADMIN_OFFICE`)
@@ -54,11 +60,15 @@ Each finding gives the article, what the code does, where, and the fix. The task
 - **Fix:** show the шифра only to `CANDIDATE` (their own) and `SP_COUNCIL`, and to `SYSTEM_ADMIN` if the professor accepts that. Other roles identify an application by name and internal id. Add a `@WebMvcTest` per screen asserting the code is absent.
 
 ### RC.4 The per-teacher subject limit counts generic courses, which Art. 38(3) excludes
+> **Fixed 2026-12-08** (`V41__subject_rules_per_regulation.sql`, `SelectionRules`). Rule 2 counts KNI and INF only. Rule 1 keeps counting the generic elective: the elaborate says „изборните предмети“ there, not „стручни“. That reading is open question #17.
+
 - **Правилник:** Art. 38(3): *„Еден студент … кај еден наставник, може да посетува и да полага најмногу два предмета, при што наставата за предметите за стекнување генерички знаења **не се земаат предвид**.“* Art. 34(1) says both the mandatory courses (Етика, Методологија) and the generic elective are "генерички знаења" courses.
 - **Code:** `SelectionRules.ChosenCourse.isElective()` (`subjects/SelectionRules.java:46`) treats `GENERIC` as counted, and so does V25 (`sce_selection_upper_bounds`, `catalogue IN ('KNI','INF','GENERIC')`). A teacher who teaches a generic course and two advanced ones is wrongly blocked.
 - **Fix:** count only `KNI` and `INF` for rule 2, in Java and in a new migration replacing the V25 function. Check rule 1 (≥ 3 distinct teachers) against the elaborate's wording *„изборните стручни предмети“*; it most likely should exclude `GENERIC` too. Add tests.
 
 ### RC.5 The structure of academic training (Art. 34) and the 30-ECTS semester cap (Art. 74(1)) are not enforced
+> **Fixed 2026-12-08** (`V41`). `study_program.semester_ects_max`, `generic_electives` and `advanced_electives` hold the numbers (defaults 30, 1, 5). The upper bounds are refused on the pick, in Java and in `sce_selection_upper_bounds()`. The full structure is checked on signing (`sce_structure_on_sign_trg`). The mandatory courses are the catalogue's `course.mandatory` rows.
+
 - **Правилник:**
   - Art. 34(1): academic training is exactly **Етика (3) + Методологија (3) + one generic elective from the university list (6) + five advanced courses (6 each)** = 42 ECTS (Art. 33(2)).
   - Art. 74(1): *„Студентите во еден семестар запишуваат до 30 ЕКТС-кредити.“*
@@ -69,6 +79,8 @@ Each finding gives the article, what the code does, where, and the fix. The task
   - Put the numbers in configuration or the catalogue, not literals.
 
 ### RC.6 A прелиминарна листа can be formed before the конкурс has closed
+> **Fixed 2026-12-08.** `V40__preliminary_list_after_call_closed.sql` replaces V21's function: a preliminary list needs the конкурс CLOSED (or ARCHIVED), and a closed конкурс accepts no submission (V27). The line is the status rather than `submission_deadline`; closing before the рок is open question #16. The demo now closes the конкурс before step 05.
+
 - **Правилник:** Art. 26(1): the прелиминарна листа is published *„по завршувањето на Конкурсот“*.
 - **Code:** `AdmissionListServiceImpl.buildPreliminaryLists` (`:106`) and V21 check only that nobody is still under review. Neither checks `call.submission_deadline`. The submission window (V1) stays open, so an application submitted after the list is formed, but before the deadline, appears on **no** list. That is the same "vanishing candidate" defect V19/V21 were written to prevent.
 - **Fix:** in a new migration and in the service, refuse to create a `PRELIMINARY_*` list while `now() <= call.submission_deadline` (or while the call is not yet `CLOSED`).
@@ -78,7 +90,7 @@ Each finding gives the article, what the code does, where, and the fix. The task
 ## P1: fix soon
 
 ### RC.7 ⚖️ The annual report has the wrong author and the wrong recipient
-> **Half done as TX.21 (V42):** the mentor's own report to the `SP_COUNCIL` now exists beside V26. V26's author and approver are still to be confirmed with the professor. See `TASKS.md`.
+> **Half done as TX.21 (V54):** the mentor's own report to the `SP_COUNCIL` now exists beside V26. V26's author and approver are still to be confirmed with the professor. See `TASKS.md`.
 
 - **Правилник:** Art. 47(1): the **ментор** *„поднесува, најмалку еднаш во годината, писмен извештај до соодветниот **совет на студиската програма**, во кој се вреднува успешноста на студентот“*.
 - **Code:** V26 and `AnnualReportServiceImpl` have the **student** write the report, the mentor review it, and the **COORDINATOR** approve it. The Совет never sees it.
@@ -89,6 +101,8 @@ Each finding gives the article, what the code does, where, and the fix. The task
   V26's hardcoded trigger needs replacing anyway (TASKS rule), so do it then.
 
 ### RC.8 The 7.50 GPA exception is granted without its own conditions
+> **Fixed 2026-12-08.** `V48__gpa_exception_conditions.sql` adds `call_study_program.gpa_exception_conditions` and `csp_gpa_exception_conditions_ck` (NOT VALID, so existing rows are not judged retroactively). `EligibilityEvaluator.evaluateU2` grants MET_WITH_EXCEPTION only on the совет's explicit decision (`EligibilityInputs.gpaException`, defaulting to PENDING). The decision is stored as the U2 outcome, read back like U4's.
+
 - **Правилник:** Art. 21: below 8 but at least 7.5 is allowed *„само по исклучок, доколку се исполнети дополнителните услови утврдени од советот на студиската програма“*.
 - **Code:**
   - `EligibilityEvaluator.evaluateU2` (`:75`) returns `MET_WITH_EXCEPTION` as soon as the GPA clears `gpa_min_exception`.
@@ -99,7 +113,8 @@ Each finding gives the article, what the code does, where, and the fix. The task
   - Make `MET_WITH_EXCEPTION` require an explicit council decision that those conditions are met. That is a human input like U4.
 
 ### RC.9 There is no deadline for *deciding* appeals
-> **Done as TX.20 (V41):** `call.appeal_decision_deadline`, ordered as proposed below; flagged in the совет's inbox, not enforced against a late decision. See `TASKS.md`.
+> **Fixed 2026-12-08.** `V46__appeal_decision_deadline.sql` adds `call.appeal_decision_deadline` and `call_appeal_decision_deadline_ck`. It is enforced softly: the совет's inbox marks overdue appeals (`Call.isAppealDecisionOverdue`), because refusing a late decision would strand the candidate's appeal. Older конкурси may leave it NULL.
+> **Also done independently as TX.20** on `cross-cutting-tasks`; merged so that V46 is kept and `V53__appeal_decision_deadline_frozen.sql` adds what TX.20 had beyond it: the рок is frozen after DRAFT with the other five (V33), and the inbox reads `Call.effectiveAppealDecisionDeadline()`, which falls back to the конечна листа when no рок is stated.
 
 - **Правилник:** Art. 30 puts on the конкурс the рокови *„за пријавување …, за објавување на листите, **за одлучување по приговори** …“*.
 - **Code:** `call` has `appeal_deadline`, which V16 treats as the *filing* deadline. There is no decision deadline. V16's header claims "no sixth column is missing", but Art. 30 names one.
@@ -109,6 +124,8 @@ Each finding gives the article, what the code does, where, and the fix. The task
   - Enforce it softly (a warning) or hard; decide which with the professor.
 
 ### RC.10 A mentor's consent can be changed after it has had legal effect
+> **Fixed 2026-12-08.** `V43__mentor_consent_frozen.sql` (`mentor_consent_frozen_tg`) freezes INITIAL from `PRELIMINARY_ACCEPTED` and FINAL from `ENROLLED`, and `MentorServiceImpl.recordConsent` refuses first. `document_ref` stays optional; open question #18.
+
 - **Правилник:** Art. 31: the mentor *потпишува* initial consent when the candidate applies and final consent after admission.
 - **Code:**
   - `MentorServiceImpl.recordConsent` (`:142`) overwrites the consent row at any time, including **granted → refused** after the candidate is `PRELIMINARY_ACCEPTED`, `FINAL_ACCEPTED` or `ENROLLED`.
@@ -119,11 +136,15 @@ Each finding gives the article, what the code does, where, and the fix. The task
   - Decide whether a signed document is required. Art. 31 says *потпишува*.
 
 ### RC.11 The student types their own матичен број
+> **Fixed 2026-12-08.** `V45__matriculation_number_assigned.sql` (`doctoral_student_matriculation_tg`) assigns `<programme code>-<year>-<NNNN>` from one sequence. `EnrollmentService.enroll` no longer takes a number, and the screen asks for none. The format is a placeholder until FINKI's own is known; changing it is one function.
+
 - **Правилник:** Art. 89(1): the матична книга and the досиеја are kept by the unit's служба. Art. 9(2) says the same for personal files.
 - **Code:** `EnrollmentServiceImpl.enroll(applicationId, candidateUsername, matriculationNumber)` (`:168`), called from the candidate's screen (`EnrollmentController:132`). The candidate chooses the number.
 - **Fix:** the служба (`ADMIN_OFFICE`) assigns the матичен број, either generated or entered by the служба. The student only confirms enrollment.
 
 ### RC.12 The mentor list can be changed outside the window Art. 46 allows, and is never confirmed by the Стручен совет
+> **Fixed 2026-12-08.** `V47__mentor_list_window_and_confirmation.sql`: `call_study_program_mentor_window_tg` (no additions after the рок), `call_study_program_mentor_withdrawal_tg` (not while a pending application proposes the mentor), and `call_study_program.mentor_list_confirmed_*`, required for publication (`call_mentor_list_confirmed_tg`) and cleared when a DRAFT's list changes. The board confirms on `/board/programmes/{id}`. Supplements after publication do not need reconfirmation; open question #19.
+
 - **Правилник:**
   - Art. 46(1): the Совет sets the list **before** the конкурс is published.
   - Art. 46(2): it is supplemented with new mentors and freed places *„во рамките на роковите за пријавување“*.
@@ -138,6 +159,8 @@ Each finding gives the article, what the code does, where, and the fix. The task
   - Add a "confirmed by `DOCTORAL_BOARD`" mark required before publication. Confirm with the professor whether to enforce it or only record it.
 
 ### RC.13 Chosen subjects can be changed freely after enrollment
+> **Fixed 2026-12-08.** `V44__subjects_frozen_after_enrollment.sql` (`sce_unsign_after_enrollment_tg`): once ENROLLED, a signature cannot be withdrawn, and V24 already blocks every other change to a signed subject. The молба recorded and decided by `SP_COUNCIL` is follow-up task RC.13b; until it exists, `app.admin_override` carries out a decision taken on paper.
+
 - **Правилник:** Art. 37(3)–(4): a change of chosen subjects needs a **request** (molba) and a fee, and the **Совет decides**.
 - **Code:** `SubjectEnrolmentServiceImpl.withdrawSignature` (`:187`) plus `removeCourse` let the mentor unsign and swap subjects at any time, including after `ENROLLED`. There is no request and no council decision.
 - **Fix:** after `ENROLLED`, withdrawing a signature is possible only through a recorded change request approved by `SP_COUNCIL`. The fee is outside the system; record it as a field if wanted.
@@ -177,7 +200,8 @@ Each finding gives the article, what the code does, where, and the fix. The task
 - **Code:** `mentor` has only `active`. `professor.title` is free text. Nothing checks either rule. Record the title and accreditation as data and check them when accrediting a mentor for a конкурс.
 
 ### RC.19 The конкурс in English
-> **Done as TX.19 (V40):** every text in both languages, the English required at publication. See `TASKS.md`.
+> **Fixed 2026-12-08.** `V50__call_english_version.sql` adds `_en` columns for the organizer, criteria, other elements and each programme's four texts. `call_zenglish_version_tg` and `CallServiceImpl.advance` refuse publication while a text stated in Macedonian has no English. The public конкурс shows the English under `?lang=en` (`fragments :: localized`), and Macedonian where an older конкурс has none.
+> **Also done independently as TX.19** on `cross-cutting-tasks`; merged so that V50 is kept and `V52__call_english_version_complete.sql` adds what TX.19 had beyond it: the English назив is required too, the rule still holds when a published конкурс is corrected, and the refusal names the missing texts (`CallService.missingEnglish` lists the same).
 
 - **Art. 20(1):** on the University's and the units' websites the конкурс *„треба да биде објавен и на англиски јазик“*.
 - **Code:** only `call.name_en` exists. Selection criteria, conditions, fees and other elements are Macedonian only, and `/open-calls` has no English version of them.
@@ -187,6 +211,8 @@ Each finding gives the article, what the code does, where, and the fix. The task
 - Decide whether a mentor's places are per person per конкурс. If so, count across all of that конкурс's programmes.
 
 ### RC.21 The administrator override can reopen decisions the Правилник makes final
+> **Fixed 2026-12-08.** `V49__final_override_needs_a_reason.sql` (`application_final_override_reason_tg`): SYSTEM_ADMIN leaving FINAL_ACCEPTED, FINAL_REJECTED or ENROLLED needs a written reason in `app.transition_note`, which V2 stores in the audit row. `AdminServiceImpl.forceStatus` refuses first, and the admin screen has a reason field. The reason is required, not judged.
+
 - Art. 28(3) makes the appeal decision final, and Art. 29(3) makes the конечна листа final. V10 lets `SYSTEM_ADMIN` move any application from `FINAL_REJECTED` to `FINAL_ACCEPTED`. It is audited, but it needs no reason.
 - **Fix:** require a reason and note on SYSTEM_ADMIN transitions out of a status the Правилник calls final. Better, refuse them unless `app.admin_override` is set explicitly, as V7 does for published lists.
 

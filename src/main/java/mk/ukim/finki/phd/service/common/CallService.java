@@ -60,7 +60,7 @@ public interface CallService {
      *
      * <p>{@code appealDecisionDeadline} is the рок за одлучување по приговори Art. 30 puts in the
      * конкурс (TX.20): required, after the appeal deadline and no later than the конечна листа
-     * ({@code call_appeal_decision_deadline_order_ck}, V41).
+     * ({@code call_appeal_decision_deadline_ck}, V46).
      */
     Call createCall(String academicYear, String name, String nameEn, String organizerUnit,
                     LocalDate teachingStartsOn, Instant submissionDeadline, Instant preliminaryListDate,
@@ -90,13 +90,16 @@ public interface CallService {
     void updateEnglishText(Long callId, String nameEn, String organizerUnitEn, String selectionCriteriaEn,
                            String otherElementsEn);
 
-    /** The English version of one programme's texts (Art. 20(1)); DRAFT only, as {@link #updateProgrammeText}. */
+    /**
+     * The English version of one programme's texts (Art. 20(1)), the 7.50 exception's
+     * conditions (V48) among them; DRAFT only, as {@link #updateProgrammeText}.
+     */
     void updateProgrammeTextEn(Long callStudyProgramId, String otherFeesEn, String admissionConditionsEn,
-                               String additionalConditionsEn);
+                               String additionalConditionsEn, String gpaExceptionConditionsEn);
 
     /**
      * What still has no English version. Empty when the конкурс may be published as far as
-     * Art. 20(1) is concerned. V40 enforces the same rule.
+     * Art. 20(1) is concerned. V50/V52 enforce the same rule.
      */
     List<MissingEnglish> missingEnglish(Long callId);
 
@@ -135,15 +138,21 @@ public interface CallService {
     void updateProgrammeText(Long callStudyProgramId, String otherFees, String admissionConditions,
                              String additionalConditions);
 
+    /** {@link #updateEnglishText} without touching the English назив. */
+    default void updateEnglishVersion(Long callId, String organizerUnitEn, String selectionCriteriaEn,
+                                      String otherElementsEn) {
+        updateEnglishText(callId, null, organizerUnitEn, selectionCriteriaEn, otherElementsEn);
+    }
+
     /**
      * Move the конкурс one step along {@code DRAFT → PUBLISHED → ACTIVE → CLOSED → ARCHIVED}.
      * The step's legality is a database rule (V15), as is Art. 20(4)'s five months and
      * Art. 20(3)'s "листа на ментори утврдена пред објавување" — this method sets
      * {@code publishedOn} on the way into PUBLISHED and lets the database judge the rest.
      *
-     * <p>{@code actorUser} is recorded on the step in {@code call_status_change} (V39).
+     * <p>{@code actorUser} is recorded on the step in {@code call_status_change} (V51).
      *
-     * <p>Publication also needs the English version (Art. 20(1), V40): refused here first, as
+     * <p>Publication also needs the English version (Art. 20(1), V50/V52): refused here first, as
      * {@code calls.error.englishMissing}, so the screen can say so in words.
      */
     void advance(Long callId, String toStatus, String actorUser);
@@ -157,7 +166,7 @@ public interface CallService {
      * {@code PUBLISHED} or {@code DRAFT}. Reading C of open question #7, an assumption.
      *
      * <p>An override: it opens V7's {@code app.admin_override} hatch for this one statement,
-     * names {@code actorUser} and requires a reason, all of which V39 records. Only
+     * names {@code actorUser} and requires a reason, all of which V51 records. Only
      * {@code AdminService} calls it, and {@code /admin/**} is {@code SYSTEM_ADMIN}-only.
      *
      * @throws IllegalArgumentException {@code admin.calls.stepBack.error.reason} without a reason
@@ -203,7 +212,8 @@ public interface CallService {
     record ProgrammeConfig(int availableSlots, BigDecimal tuitionAmount, BigDecimal ectsMin,
                            BigDecimal ectsMinIntegrated, BigDecimal gpaMin, BigDecimal gpaMinException,
                            String englishLevelMin, Short studyDurationYears, String otherFees,
-                           String admissionConditions, String additionalConditions) {}
+                           String admissionConditions, String additionalConditions,
+                           String gpaExceptionConditions) {}
 
     /** How a конкурс/programme treats one document type. */
     enum DocumentRequirement {

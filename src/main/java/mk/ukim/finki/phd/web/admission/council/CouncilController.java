@@ -11,6 +11,7 @@ import mk.ukim.finki.phd.service.admission.AcademicReviewService;
 import mk.ukim.finki.phd.service.admission.AdmissionListService;
 import mk.ukim.finki.phd.service.common.CallService;
 import mk.ukim.finki.phd.service.common.CurrentUser;
+import mk.ukim.finki.phd.web.common.ErrorKeys;
 import mk.ukim.finki.phd.model.exceptions.TransitionNotAllowedException;
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.stereotype.Controller;
@@ -29,11 +30,11 @@ import java.util.Map;
 /**
  * The academic gate (Art. 21–22; spec Фаза 3).
  *
- * <p>Reached by both the координатор and the совет: the specification assigns this check to
- * one in its validation section and to the other in its use-case list, so V12 grants the
- * transitions to both and {@code SecurityConfig} admits both to {@code /council/**}. The
- * acting role always comes from {@link CurrentUser} — never a request parameter, and never a
- * constant — so whichever way the professor settles it, this code does not change.
+ * <p>The совет concludes the check and forms the листи (Art. 11, 23(1), 27(2)). The
+ * координатор reaches the queue and may save an assessment, but since V39 holds none of
+ * these transitions, and {@code SecurityConfig} keeps it off {@code decide} and the list
+ * screens (RC.1). The acting role always comes from {@link CurrentUser} — never a request
+ * parameter, and never a constant.
  *
  * <p>Every call hands the services both the role and the username, reads included: a
  * координатор is bound to their own programmes (V36), and it is the services that filter the
@@ -48,15 +49,18 @@ public class CouncilController {
     private final AdmissionListService admissionLists;
     private final CallService calls;
     private final CurrentUser currentUser;
+    private final ErrorKeys errorKeys;
 
     public CouncilController(AcademicReviewService academicReview,
                              AdmissionListService admissionLists,
                              CallService calls,
-                             CurrentUser currentUser) {
+                             CurrentUser currentUser,
+                             ErrorKeys errorKeys) {
         this.academicReview = academicReview;
         this.admissionLists = admissionLists;
         this.calls = calls;
         this.currentUser = currentUser;
+        this.errorKeys = errorKeys;
     }
 
     @GetMapping
@@ -121,11 +125,12 @@ public class CouncilController {
         } catch (IllegalArgumentException e) {
             redirect.addFlashAttribute("errorKey", "council.lists.error.ranking");
         } catch (IllegalStateException e) {
-            redirect.addFlashAttribute("errorKey", "council.lists.error.alreadyFormed");
+            // the конкурс is still open (V40), or the листи are already formed
+            redirect.addFlashAttribute("errorKey", errorKeys.of(e, "council.lists.error.alreadyFormed"));
         } catch (TransitionNotAllowedException e) {
             redirect.addFlashAttribute("errorKey", "council.error.transition");
         } catch (DataIntegrityViolationException e) {
-            // V21 (still under review) or V3 (mentor capacity / places) refused it; the whole
+            // V40 (конкурс still open), V21 (still under review) or V3 (mentor capacity / places) refused it; the whole
             // build rolled back rather than forming one list and not the other.
             redirect.addFlashAttribute("errorKey", "council.lists.error.refused");
         }
@@ -161,10 +166,11 @@ public class CouncilController {
                        @RequestParam EnglishProofStatus englishProof,
                        @RequestParam HumanDecision appropriateness,
                        @RequestParam HumanDecision additionalConditions,
+                       @RequestParam(defaultValue = "PENDING") HumanDecision gpaException,
                        RedirectAttributes redirect) {
         try {
             academicReview.saveAssessment(id, englishProof, appropriateness, additionalConditions,
-                    role(), user());
+                    gpaException, role(), user());
             redirect.addFlashAttribute("noticeKey", "council.saved.assessment");
         } catch (AcademicGateClosedException e) {
             redirect.addFlashAttribute("errorKey", "council.error.gateClosed");
@@ -178,10 +184,11 @@ public class CouncilController {
                          @RequestParam EnglishProofStatus englishProof,
                          @RequestParam HumanDecision appropriateness,
                          @RequestParam HumanDecision additionalConditions,
+                         @RequestParam(defaultValue = "PENDING") HumanDecision gpaException,
                          RedirectAttributes redirect) {
         try {
             EligibilityEvaluation evaluation = academicReview.decide(
-                    id, englishProof, appropriateness, additionalConditions, role(), user());
+                    id, englishProof, appropriateness, additionalConditions, gpaException, role(), user());
 
             if (evaluation.outcome().isEmpty()) {
                 // Nothing failed and something is still open, so there is no decision to make

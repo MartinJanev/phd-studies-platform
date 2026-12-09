@@ -1,8 +1,11 @@
 package mk.ukim.finki.phd.service.admission;
 
 import mk.ukim.finki.phd.model.enumerations.ActorRole;
+import mk.ukim.finki.phd.model.exceptions.TransitionNotAllowedException;
 import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.TestInfo;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -43,8 +46,15 @@ class AdmissionListServiceTest {
 
     private static final Long CSP = 1L;
 
+    /**
+     * Tags a test that submits a candidature itself, so it needs the конкурс still open and
+     * closes it with {@link #closeTheCall()}. Every other test starts after the close: the
+     * листи come „по завршувањето на Конкурсот“ (Art. 26(1), V40).
+     */
+    private static final String CALL_STILL_OPEN = "call-still-open";
+
     @BeforeEach
-    void seed() {
+    void seed(TestInfo test) {
         jdbc.execute("""
             TRUNCATE admission_list_entry, admission_list, application_condition_result,
                      application_status_change, mentor_consent, call_study_program_mentor, mentor,
@@ -58,7 +68,7 @@ class AdmissionListServiceTest {
             INSERT INTO call (id, academic_year, name, name_en, status, published_on, teaching_starts_on,
                               submission_deadline, preliminary_list_date, appeal_deadline,
                               final_list_date, enrollment_deadline, organizer_unit, selection_criteria)
-            VALUES (1,'2030/2031','Конкурс','Call','PUBLISHED', DATE '2030-03-01', DATE '2030-10-01',
+            VALUES (1,'2030/2031','Конкурс','Call','ACTIVE', DATE '2030-03-01', DATE '2030-10-01',
                     TIMESTAMPTZ '2030-04-30 21:59Z', TIMESTAMPTZ '2030-05-15 10:00Z',
                     TIMESTAMPTZ '2030-05-25 21:59Z', TIMESTAMPTZ '2030-06-10 10:00Z',
                     TIMESTAMPTZ '2030-09-15 21:59Z','ФИНКИ','Просек и истражувачки интерес.');
@@ -100,6 +110,13 @@ class AdmissionListServiceTest {
             INSERT INTO app_user_study_program (app_user_id, study_program_id, assigned_by)
             VALUES (1,1,'test');
             """);
+        if (!test.getTags().contains(CALL_STILL_OPEN)) {
+            closeTheCall();
+        }
+    }
+
+    private void closeTheCall() {
+        jdbc.update("UPDATE call SET status = 'CLOSED' WHERE id = 1");
     }
 
     private static Map<Long, Integer> ranks(long... idsInOrder) {
@@ -175,11 +192,13 @@ class AdmissionListServiceTest {
     }
 
     @Test
+    @Tag(CALL_STILL_OPEN)
     void forming_is_refused_while_a_candidature_is_still_under_review() {
         jdbc.update("""
                 INSERT INTO application (id, candidate_id, call_study_program_id, application_code, status, submitted_at)
                 VALUES (6, 6, 1, 'INF-0006', 'UNDER_ACADEMIC_REVIEW', TIMESTAMPTZ '2030-04-20 15:00Z')
                 """);
+        closeTheCall();
 
         // Art. 26(1): the листа comes "по завршувањето на Конкурсот". Someone still at a gate
         // would appear on neither list and could not appeal a листа they were never on.
@@ -189,11 +208,13 @@ class AdmissionListServiceTest {
     }
 
     @Test
+    @Tag(CALL_STILL_OPEN)
     void the_database_refuses_an_early_preliminary_list_even_without_the_service() {
         jdbc.update("""
                 INSERT INTO application (id, candidate_id, call_study_program_id, application_code, status, submitted_at)
                 VALUES (6, 6, 1, 'INF-0006', 'SUBMITTED', TIMESTAMPTZ '2030-04-20 15:00Z')
                 """);
+        closeTheCall();
 
         assertThatThrownBy(() -> jdbc.update("""
                 INSERT INTO admission_list (call_study_program_id, list_type, published)
@@ -203,10 +224,36 @@ class AdmissionListServiceTest {
     }
 
     @Test
-    void the_coordinator_may_form_the_lists_as_well_as_the_council() {
-        // V12 grants both, because the specification names both.
-        service.buildPreliminaryLists(CSP, ranks(1, 2, 3, 4), ActorRole.COORDINATOR, "koordinator");
-        assertThat(status(1)).isEqualTo("PRELIMINARY_ACCEPTED");
+    @Tag(CALL_STILL_OPEN)
+    void forming_is_refused_while_the_call_is_still_open() {
+        // Art. 26(1): „по завршувањето на Конкурсот“. While candidates may still submit, a
+        // листа formed now would leave every later, in-time submission on no list at all.
+        assertThatThrownBy(() -> service.buildPreliminaryLists(CSP, ranks(1, 2, 3, 4), ActorRole.SP_COUNCIL, "sovet"))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessage("council.lists.error.callOpen");
+        assertThat(count("SELECT count(*) FROM admission_list")).isZero();
+        assertThat(status(1)).isEqualTo("ELIGIBLE");
+    }
+
+    @Test
+    @Tag(CALL_STILL_OPEN)
+    void the_database_refuses_a_list_for_an_open_call_even_without_the_service() {
+        // admission_list_preliminary_readiness_tg, as replaced by V40.
+        assertThatThrownBy(() -> jdbc.update("""
+                INSERT INTO admission_list (call_study_program_id, list_type, published)
+                VALUES (1, 'PRELIMINARY_REJECTED', FALSE)
+                """))
+                .hasStackTraceContaining("по завршувањето на Конкурсот");
+    }
+
+    @Test
+    void only_the_council_forms_the_lists_never_the_coordinator() {
+        // Art. 27(2): the совет forms the прелиминарни листи. V39 took back the rows V12 had
+        // copied to the координатор (RC.1).
+        assertThatThrownBy(() -> service.buildPreliminaryLists(
+                CSP, ranks(1, 2, 3, 4), ActorRole.COORDINATOR, "koordinator"))
+                .isInstanceOf(TransitionNotAllowedException.class);
+        assertThat(status(1)).isEqualTo("ELIGIBLE");
     }
 
     // ── publication ─────────────────────────────────────────────────────────────────────

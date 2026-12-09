@@ -53,8 +53,10 @@ class MentorControllerTest {
         String awaiting = between(html, "id=\"awaiting\"", "id=\"decided\"");
         String decided = html.substring(html.indexOf("id=\"decided\""));
 
-        assertThat(awaiting).contains("INF-0001").doesNotContain("INF-0002");
-        assertThat(decided).contains("INF-0002").doesNotContain("INF-0001");
+        assertThat(awaiting).contains("Ана Кандидат").doesNotContain("Христина Кандидат");
+        assertThat(decided).contains("Христина Кандидат").doesNotContain("Ана Кандидат");
+        // Art. 26(3) (RC.3): the mentor is not among those who may know the шифра.
+        assertThat(html).doesNotContain("INF-0001").doesNotContain("INF-0002");
     }
 
     @Test
@@ -69,8 +71,8 @@ class MentorControllerTest {
         String html = page();
 
         assertThat(html).doesNotContain("<select name=\"stage\"");
-        assertThat(rowOf(html, "INF-0001")).contains("name=\"stage\" value=\"INITIAL\"");
-        assertThat(rowOf(html, "INF-0002")).contains("name=\"stage\" value=\"FINAL\"");
+        assertThat(rowOf(html, "Ана Кандидат")).contains("name=\"stage\" value=\"INITIAL\"");
+        assertThat(rowOf(html, "Христина Кандидат")).contains("name=\"stage\" value=\"FINAL\"");
     }
 
     @Test
@@ -83,7 +85,7 @@ class MentorControllerTest {
         given(mentors.consentsFor("mentor")).willReturn(List.of(
                 consent(provisional, "INITIAL", true, "2026-05-02T10:00:00Z")));
 
-        String row = rowOf(page(), "INF-0001");
+        String row = rowOf(page(), "Ана Кандидат");
 
         assertThat(row).doesNotContain("/consent").doesNotContain("name=\"granted\"");
     }
@@ -100,8 +102,8 @@ class MentorControllerTest {
 
         String html = page();
 
-        assertThat(rowOf(html, "INF-0001")).contains("Ана").contains("01.05.2026").doesNotContain("03.05.2026");
-        assertThat(rowOf(html, "INF-0002")).contains("Христина").contains("03.05.2026").doesNotContain("01.05.2026");
+        assertThat(rowOf(html, "Ана Кандидат")).contains("Ана").contains("01.05.2026").doesNotContain("03.05.2026");
+        assertThat(rowOf(html, "Христина Кандидат")).contains("Христина").contains("03.05.2026").doesNotContain("01.05.2026");
     }
 
     @Test
@@ -115,9 +117,9 @@ class MentorControllerTest {
 
         String html = page();
 
-        assertThat(rowOf(html, "INF-0001"))
+        assertThat(rowOf(html, "Ана Кандидат"))
                 .contains("value=\"false\"").doesNotContain("value=\"true\"");
-        assertThat(rowOf(html, "INF-0002"))
+        assertThat(rowOf(html, "Христина Кандидат"))
                 .contains("value=\"false\"").contains("value=\"true\"");
     }
 
@@ -129,9 +131,9 @@ class MentorControllerTest {
                 .andReturn().getResponse().getContentAsString();
     }
 
-    /** The table row holding the given application code. */
-    private static String rowOf(String html, String code) {
-        int at = html.indexOf(code);
+    /** The table row of the named candidate (the mentor sees no шифра, RC.3). */
+    private static String rowOf(String html, String name) {
+        int at = html.indexOf(name);
         return html.substring(html.lastIndexOf("<tr", at), html.indexOf("</tr>", at));
     }
 

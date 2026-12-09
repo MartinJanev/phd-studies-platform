@@ -15,6 +15,8 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.Hibernate;
+import org.hibernate.annotations.Generated;
+import org.hibernate.generator.EventType;
 
 import java.time.Instant;
 import java.util.Objects;
@@ -40,8 +42,12 @@ public class DoctoralStudent {
     @JoinColumn(name = "application_id", nullable = false, unique = true)
     private Application application;
 
-    /** Матичен број — globally unique. */
-    @Column(nullable = false, length = 32, unique = true)
+    /**
+     * Матичен број — globally unique. Assigned by the database when the досие is inserted
+     * (V45, Art. 89(1): the служба keeps the матична книга); never chosen by the student.
+     */
+    @Generated(event = EventType.INSERT)
+    @Column(insertable = false, nullable = false, length = 32, unique = true)
     private String matriculationNumber;
 
     @Column(nullable = false, length = 32)

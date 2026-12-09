@@ -52,7 +52,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 /** The council's screens, rendered for real — a broken expression fails these at render time. */
 @WebMvcTest(CouncilController.class)
-@Import(SecurityConfig.class)
+@Import({SecurityConfig.class, mk.ukim.finki.phd.web.common.ErrorKeys.class})
 class CouncilControllerTest {
 
     @Autowired MockMvc mvc;
@@ -136,7 +136,7 @@ class CouncilControllerTest {
                 .andExpect(flash().attribute("noticeKey", "council.saved.assessment"));
 
         then(academicReview).should().saveAssessment(1L, EnglishProofStatus.UNVERIFIED,
-                HumanDecision.PENDING, HumanDecision.APPROVED, ActorRole.SP_COUNCIL, "sovet");
+                HumanDecision.PENDING, HumanDecision.APPROVED, HumanDecision.PENDING, ActorRole.SP_COUNCIL, "sovet");
     }
 
     @Test
@@ -180,7 +180,7 @@ class CouncilControllerTest {
     void deciding_conclusively_returns_the_reviewer_to_the_queue() throws Exception {
         given(currentUser.role()).willReturn(Optional.of(ActorRole.SP_COUNCIL));
         given(currentUser.requireUsername()).willReturn("sovet");
-        given(academicReview.decide(eq(1L), any(), any(), any(), any(), any()))
+        given(academicReview.decide(eq(1L), any(), any(), any(), any(), any(), any()))
                 .willReturn(new EligibilityEvaluation(List.of(
                         ConditionResult.met(ConditionCode.U1), ConditionResult.met(ConditionCode.U2),
                         ConditionResult.met(ConditionCode.U3), ConditionResult.met(ConditionCode.U4),
@@ -200,7 +200,7 @@ class CouncilControllerTest {
         given(currentUser.role()).willReturn(Optional.of(ActorRole.SP_COUNCIL));
         given(currentUser.requireUsername()).willReturn("sovet");
         // U4 still open — the one outcome where there is more for this reviewer to do here.
-        given(academicReview.decide(eq(1L), any(), any(), any(), any(), any()))
+        given(academicReview.decide(eq(1L), any(), any(), any(), any(), any(), any()))
                 .willReturn(new EligibilityEvaluation(List.of(
                         ConditionResult.met(ConditionCode.U1), ConditionResult.met(ConditionCode.U2),
                         ConditionResult.met(ConditionCode.U3), ConditionResult.pending(ConditionCode.U4),
@@ -216,11 +216,37 @@ class CouncilControllerTest {
 
     @Test
     @WithMockUser(username = "koordinator", roles = "COORDINATOR")
-    void the_coordinator_reaches_the_same_screens_as_the_council() throws Exception {
-        // V12 grants both, because the specification names both. SecurityConfig must agree.
+    void the_coordinator_sees_the_queue_but_not_the_code() throws Exception {
         given(academicReview.awaitingAcademicReview(any(), any())).willReturn(List.of(application()));
 
-        mvc.perform(get("/council/queue")).andExpect(status().isOk());
+        // Art. 26(3): the шифра is known only to the candidate and the совет (RC.3).
+        mvc.perform(get("/council/queue"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("Ана Стојанова")))
+                .andExpect(content().string(not(containsString("INF-0001"))));
+    }
+
+    @Test
+    @WithMockUser(username = "koordinator", roles = "COORDINATOR")
+    void the_coordinator_prepares_an_assessment_but_the_council_concludes_it() throws Exception {
+        // Art. 11, 23(1), 27(2): concluding the check and forming the листи are acts of the
+        // совет (RC.1). The координатор keeps the queue and "save", nothing that decides.
+        given(currentUser.requireUsername()).willReturn("koordinator");
+
+        mvc.perform(post("/council/applications/1/save").with(csrf())
+                        .param("englishProof", "PROVEN")
+                        .param("appropriateness", "PENDING")
+                        .param("additionalConditions", "APPROVED"))
+                .andExpect(redirectedUrl("/council/applications/1"));
+        mvc.perform(post("/council/applications/1/decide").with(csrf())
+                        .param("englishProof", "PROVEN")
+                        .param("appropriateness", "APPROVED")
+                        .param("additionalConditions", "APPROVED"))
+                .andExpect(status().isForbidden());
+        mvc.perform(get("/council/programmes")).andExpect(status().isForbidden());
+        mvc.perform(get("/council/programmes/1")).andExpect(status().isForbidden());
+        mvc.perform(post("/council/programmes/1/form").with(csrf())).andExpect(status().isForbidden());
+        mvc.perform(post("/council/programmes/1/publish").with(csrf())).andExpect(status().isForbidden());
     }
 
     // ── TX.9: a координатор is bound to their own programmes ────────────────────────────
@@ -236,11 +262,10 @@ class CouncilControllerTest {
 
         mvc.perform(get("/council/queue")).andExpect(status().isOk());
         mvc.perform(get("/council/decided")).andExpect(status().isOk());
-        mvc.perform(get("/council/programmes")).andExpect(status().isOk());
+        // The list screens are the совет's alone since RC.1 (V39).
 
         then(academicReview).should().awaitingAcademicReview(ActorRole.COORDINATOR, "koordinator");
         then(academicReview).should().decidedApplications(ActorRole.COORDINATOR, "koordinator");
-        then(admissionLists).should().programmesFor(any(), eq(ActorRole.COORDINATOR), eq("koordinator"));
     }
 
     @Test
@@ -258,7 +283,7 @@ class CouncilControllerTest {
     @Test
     @WithMockUser(username = "koordinator", roles = "COORDINATOR")
     void deciding_a_case_on_another_programme_is_forbidden() throws Exception {
-        given(academicReview.decide(eq(1L), any(), any(), any(), any(), any()))
+        given(academicReview.decide(eq(1L), any(), any(), any(), any(), any(), any()))
                 .willThrow(new org.springframework.security.access.AccessDeniedException("other programme"));
 
         mvc.perform(post("/council/applications/1/decide").with(csrf())
@@ -393,7 +418,8 @@ class CouncilControllerTest {
                 true,
                 EnglishProofStatus.PROVEN,
                 HumanDecision.APPROVED,
-                HumanDecision.APPROVED);
+                HumanDecision.APPROVED,
+                HumanDecision.REJECTED);
     }
 
     private PriorEducation priorStudy(String kind, String ects, String gpa) {

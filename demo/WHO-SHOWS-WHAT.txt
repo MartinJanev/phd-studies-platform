@@ -270,20 +270,16 @@
 
 
 ================================================================================
- A NOTE ON koordinator AND sovet OVERLAPPING
+ A NOTE ON koordinator AND sovet
 ================================================================================
 
- Both can perform the academic review, and both can create a конкурс. That is
- deliberate, and worth saying if anyone notices:
+ Only sovet concludes the academic review, forms the прелиминарни листи and
+ decides приговори. koordinator can open the queue and SAVE an assessment, but
+ the Conclude button and the list screens are not there for them.
 
- The professor's own specification assigns those jobs to different roles in
- different sections — соодветност/просек/критериуми to the КООРДИНАТОР in the
- validation section, академска проверка to the СОВЕТ in the use-case list. Rather
- than guessing which is right, V12 grants both, and every transition records WHICH
- role actually performed it. So the question can be settled from the data:
-
-   SELECT actor_role, to_status, count(*)
-     FROM application_status_change GROUP BY 1, 2;
-
- Removing one later costs a single migration deleting rows from allowed_transition
- — which is only cheap because no role is hardcoded anywhere in the Java.
+ Worth saying if anyone asks why: the professor's specification assigns the
+ academic check to the КООРДИНАТОР in one section and to the СОВЕТ in another, so
+ V12 first granted both. The Правилник settles it — Art. 11, 23(1), 27(2), 28(2)
+ make these acts of the совет, and it has no координатор at all — so V39 deleted
+ the coordinator's rows from allowed_transition. That cost one migration and one
+ line in SecurityConfig, because no role is hardcoded anywhere in the Java.

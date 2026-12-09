@@ -40,6 +40,8 @@
                         <option th:each="s : ${statuses}" th:if="${s.name() != 'DRAFT'}" th:value="${s}"
                                 th:text="#{'status.' + ${s}}" th:selected="${s.name() == a.status}">X</option>
                     </select>
+                    <!-- Art. 28(3), 29(3): leaving a final status needs a written reason (V49). -->
+                    <input type="text" name="note" maxlength="500" th:placeholder="#{admin.reason}">
                     <button class="btn small" type="submit" th:text="#{admin.setStatus}">Set</button>
                 </form>
                 <form method="post" th:action="@{/admin/applications/{id}/delete(id=${a.id})}" class="inline-form"

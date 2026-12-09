@@ -10,7 +10,7 @@
     <h1 th:text="#{subject.heading}">Subject enrolment</h1>
     <p class="lead">
         <span th:text="${selection.candidateName}">Ана Стојанова</span>
-        · <span th:text="${selection.applicationCode} ?: '—'">КНИ-001</span>
+        · <span th:insert="~{fragments :: appCode(${selection.applicationCode}, '#' + ${selection.applicationId})}">КНИ-001</span>
         · <span th:text="${selection.academicYear}">2026/2027</span>
         · <span th:text="#{'status.' + ${selection.status}}">FINAL_ACCEPTED</span>
     </p>
@@ -31,6 +31,8 @@
                 th:text="#{subject.rules.per-teacher}">At most 2 per teacher</li>
             <li th:classappend="${selection.rules.respectsOtherProgramLimit()} ? 'ok' : 'warn'"
                 th:text="#{subject.rules.other-program(${selection.rules.fromOtherProgram()})}">From other programme</li>
+            <li th:classappend="${selection.rules.isComplete()} ? 'ok' : 'warn'"
+                th:text="#{subject.rules.structure(${selection.rules.missingMandatory()}, ${selection.rules.genericCount()}, ${selection.rules.requiredGeneric()}, ${selection.rules.advancedCount()}, ${selection.rules.requiredAdvanced()})}">Art. 34 structure</li>
             <li th:if="${selection.rules.needsCouncilReview()}" class="warn"
                 th:text="#{subject.rules.council-review}">Council must review</li>
         </ul>
@@ -80,7 +82,8 @@
                                 th:disabled="${!selection.rules.canSign()}"
                                 th:text="#{subject.sign}">Sign</button>
                     </form>
-                    <form th:if="${s.signed}" method="post"
+                    <!-- After enrollment a signed choice changes only on a молба (Art. 37(3)-(4), V44). -->
+                    <form th:if="${s.signed and selection.status != 'ENROLLED'}" method="post"
                           th:action="@{/mentor/candidates/{id}/subjects/{e}/unsign(id=${selection.applicationId},e=${s.enrolmentId})}"
                           class="inline-form">
                         <button class="btn small danger" type="submit"

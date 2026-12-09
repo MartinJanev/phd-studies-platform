@@ -9,7 +9,8 @@ import java.util.Optional;
  * координатор, because раководител vs координатор is still open
  * (open-regulatory-questions.md #4). Mapping an acting user onto a signatory is
  * {@link #forActor(ActorRole)} — change that method if the professor settles the
- * question; do not invent a fourth ActorRole.
+ * question. DEAN is the one signatory that is also an ActorRole (V42, RC.2): Art. 32(2) names
+ * the декан, and nobody else may sign in their place.
  */
 public enum SignatoryRole {
     STUDENT,
@@ -23,9 +24,9 @@ public enum SignatoryRole {
      *   <li>{@code CANDIDATE} → student (the one party the regulation names unambiguously);
      *   <li>{@code COORDINATOR} → head — the spec names the координатор, Art. 32(2) the
      *       раководител; we store HEAD and let the audit trail record who actually signed;
-     *   <li>{@code ADMIN_OFFICE} and {@code SYSTEM_ADMIN} → dean. There is no dean
-     *       {@link ActorRole}; the служба (and the demo admin) stand in until one exists.
-     *       Cheap to reverse: one mapping, no schema change.
+     *   <li>{@code DEAN} → dean, and no one else. The служба and the administrator used to
+     *       stand in, so the records showed a dean's signature the dean never gave (RC.2).
+     *       V42 refuses it in the database too.
      * </ul>
      */
     public static Optional<SignatoryRole> forActor(ActorRole role) {
@@ -35,7 +36,7 @@ public enum SignatoryRole {
         return switch (role) {
             case CANDIDATE -> Optional.of(STUDENT);
             case COORDINATOR -> Optional.of(HEAD);
-            case ADMIN_OFFICE, SYSTEM_ADMIN -> Optional.of(DEAN);
+            case DEAN -> Optional.of(DEAN);
             default -> Optional.empty();
         };
     }

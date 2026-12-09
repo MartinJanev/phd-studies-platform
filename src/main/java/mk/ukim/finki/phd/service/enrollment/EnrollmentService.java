@@ -48,7 +48,11 @@ public interface EnrollmentService {
      */
     void withdrawSignature(Long applicationId, ActorRole actorRole, String actorUsername);
 
-    DoctoralStudent enroll(Long applicationId, String candidateUsername, String matriculationNumber);
+    /**
+     * The candidate confirms enrollment (Art. 32, T17). The матичен број is assigned by the
+     * database (V45); the candidate does not choose it (Art. 89(1), RC.11).
+     */
+    DoctoralStudent enroll(Long applicationId, String candidateUsername);
 
     Optional<DoctoralStudent> dossierForDisplay(Long applicationId);
 }

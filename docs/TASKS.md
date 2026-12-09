@@ -14,8 +14,9 @@ by reading `src/`, not copied forward from an older note.
 
 1. **Pick a task** from [Open tasks](#open-tasks).
 2. **Claim it in the group chat** so two people don't silently start the same one.
-3. **Branch as `feature/TX.4-status-timeline`** and title the PR `TX.4 — …`, so the review
-   and the task line up without anyone explaining which is which.
+3. **Branch as `feature/TX.4-status-timeline`** off `seminars-and-annual-conferences`, and
+   title the PR into that branch `TX.4 — …`, so the review and the task line up without
+   anyone explaining which is which.
 4. **Tick the box in the same PR** that does the work. A task ticked in a later "docs" PR
    is a task that was ticked from memory.
 5. **Read [`STEP-BY-STEP.md`](STEP-BY-STEP.md) §10 first** — it has the real code for
@@ -105,8 +106,9 @@ what still bites:
 - **Creating new document types is deliberately not allowed.** `OTHER` is the escape hatch for
   *"други документи утврдени во конкурсот"*.
 - **Slice 6's source is the elaborate, not the Правилник** — cite its table, not an article.
-  Selection rules are enforced twice (`SelectionRules` + V25); rule 1 is a lower bound, so it
-  is checked at signing, not on insert. Задолжителни предмети are outside every rule. Four
+  Selection rules are enforced twice (`SelectionRules` + V25/V41); rule 1 and the Art. 34(1)
+  structure are lower bounds, so they are checked at signing, not on insert. Задолжителни
+  предмети are outside the elaborate's rules, but Art. 34(1) requires both. Four
   courses have no code in the source — **do not invent them**.
 
 ---
@@ -133,7 +135,7 @@ what still bites:
 | ✅ | **TX.9** | **Nothing scopes a `COORDINATOR` to a programme.** Any координатор could affix the Art. 32(2) `HEAD` signature to *any* договор, and the same gap applied to `/council/**`. **Closed by V36:** `app_user_study_program` links an account to its programmes, `actor_role.programme_scoped` says which roles are bound, and `ProgrammeAccess` + two triggers enforce it; an administrator assigns programmes at `/admin/coordinators`. See the note below for what it assumed and what it left | **L** | — | `model/`, `db/migration/`, `service/*/impl/` |
 | ✅ | **TX.22** | **The rest of what a координатор can reach was not programme-scoped.** TX.9 covered the договор and `/council/**`; `/reports/**` (годишни извештаи), `/students/**` (статус на студент) and `/review/**` showed every programme to every координатор. **Closed:** the three services take `(role, username)` on every method and ask `ProgrammeAccess`; V37 adds the database guard beside V26's and V35's status guards. `/calls/**` is конкурс-wide and stays unscoped — see the note | M | — | `service/progress/impl/`, `service/admission/impl/AdministrativeReviewServiceImpl`, `web/progress/` |
 | ✅ | **TX.10** | **`application.status` could drift apart from the records that describe it.** `eligibility_outcome` and `doctoral_student` were both written beside a status change and then never re-checked, so an out-of-band edit desynced them: an application could be missing from *both* `/council/queue` and `/council/decided`, or appear in both at once. **Done (V38), the same reading A as TX.8:** the disagreeing state is refused at COMMIT; the совет's decision is withdrawn explicitly by `SYSTEM_ADMIN` at `/admin/applications` (“Повторно отвори академска проверка”), and `ENROLLED` now always has its досие. See the note | M | — | `db/migration/`, `service/*/impl/` |
-| ✅ | **TX.11** | **A конкурс's lifecycle cannot be stepped back, at all.** V15 permits four forward steps and carries no `app.admin_override` hatch, so undoing an accidental archive needs `ALTER TABLE ... DISABLE TRIGGER`. Hit for real on 2026-09-03. **Done (V39), reading C of `open-regulatory-questions.md` #7 — an assumption:** `SYSTEM_ADMIN` takes `ARCHIVED → CLOSED` or `CLOSED → ACTIVE` back at `/admin/calls`, one step at a time, reason required, through the override; nothing returns to `PUBLISHED` or `DRAFT`. `call_status_change` now records every step, forward and back. See the note | M | — | `db/migration/`, `service/*/impl/`, `web/common/call/` |
+| ✅ | **TX.11** | **A конкурс's lifecycle cannot be stepped back, at all.** V15 permits four forward steps and carries no `app.admin_override` hatch, so undoing an accidental archive needs `ALTER TABLE ... DISABLE TRIGGER`. Hit for real on 2026-09-03. **Done (V51), reading C of `open-regulatory-questions.md` #7 — an assumption:** `SYSTEM_ADMIN` takes `ARCHIVED → CLOSED` or `CLOSED → ACTIVE` back at `/admin/calls`, one step at a time, reason required, through the override; nothing returns to `PUBLISHED` or `DRAFT`. `call_status_change` now records every step, forward and back. See the note | M | — | `db/migration/`, `service/*/impl/`, `web/common/call/` |
 | ✅ | **TX.12** | **`prior_education` has no database guard at all.** The DRAFT-only rule for adding, editing and deleting a prior study lives solely in `CandidateApplicationServiceImpl.requireDraft` — the table has only a touch trigger. These rows are what U1 and U2 are computed from (Art. 21), so editing one after submission rewrites the basis of a decision | M | — | `db/migration/`, `service/*/impl/` |
 | ✅ | **TX.13** | **Lost updates.** Only `Call` has `@Version`; Hibernate writes every column on UPDATE, so two edits of the same `Application` or `DoctoralAnnualReport` (mentor feedback vs. a student's draft save) silently overwrite each other | M | — | `model/` |
 | ✅ | **TX.14** | **Subject-selection race.** `SubjectEnrolmentServiceImpl.addCourse` checks the upper bounds in Java and V25's trigger takes no lock, so two concurrent adds can give one teacher three electives. Capacity (V3) is safe — it locks `FOR UPDATE` | S | — | `db/migration/` |
@@ -142,9 +144,9 @@ what still bites:
 | ✅ | **TX.17** | **Deleting an annual report with conferences fails** (latent — nothing deletes reports yet). V26's `guard_conference_report_editable` reads the parent's status during the cascade, finds no row, and raises | S | — | `db/migration/` |
 | ✅ | **TX.7** | **Make the mentor's consent screen readable.** One flat row per candidate with a stage dropdown, and a second table of recorded consents that does not say *whose* they are. **Done:** grouped into “awaiting your consent” and the rest; each candidate's row carries both of their consents (granted/refused and date); the stage is derived from the status (`MentorCandidateRow`), so the dropdown and the anonymous table are gone. See the note | M | — | `web/enrollment/mentor/`, `templates/mentor/` |
 | ✅ | **TX.18** | **Art. 20(4)'s five months is hardcoded.** `call_published_5_months_ck` (V1) writes `INTERVAL '5 months'` into the CHECK, while every other legal number (ECTS, GPA, English level) is configured. Either move it to configuration like the rest, or record in `notes/conventions.md` §4 why a universal Правилник number is the exception. **Done — kept in the schema, the reason recorded in `conventions.md` §4 (invariant 7):** it is a rule every конкурс obeys, not a condition a конкурс publishes; a per-конкурс value could only weaken it; and it changes only with the Правилник, which is a migration | S | — | `db/migration/`, `docs/notes/` |
-| ✅ | **TX.19** | **The конкурс has no English version.** Art. 20(1): *„Конкурсот треба да биде објавен и на англиски јазик“*. `call` has `name_en`, but `admission_conditions`, `selection_criteria`, `other_elements` and the programme texts are one language only, and `/open-calls` shows them as entered. **Done (V40):** an English column beside each of the six texts; publication is refused until every text filled in Macedonian has its English (the service lists what is missing, `call_english_version_tg` is the rule); `/open-calls` follows the page language, falling back to Macedonian for a конкурс published before V40. See the note | M | — | `db/migration/`, `web/common/call/`, `templates/call/` |
-| ✅ | **TX.20** | **No рок for deciding a приговор.** Art. 30 puts the deadline *„за одлучување по приговори“* in the конкурс; `call` has the filing рок (`appeal_deadline`) but none for the совет's ruling. `final_list_date` bounds it only implicitly. Decide whether a sixth deadline is needed, or whether `final_list_date` is that deadline and say so. **Done (V41): a sixth рок**, `call.appeal_decision_deadline`, between the filing рок and the конечна листа; required for every new конкурс, frozen at publication, and shown in the совет's inbox with overdue приговори flagged — not enforced against the decision. See the note | S | — | `db/migration/` |
-| ✅ | **TX.21** | **The mentor's yearly report (Art. 47(1); #14 said 45) is not modelled**, and V26's report is authored and approved by different actors than any article names. **Read `open-regulatory-questions.md` #14 first**. **Done (V42): the mentor's report**, `mentor_report` — written by the student's own mentor, submitted to the совет (final, nobody approves it), at least one a year; the совет's `/council/mentor-reports` shows who has none. V26 is untouched: whether it stays is #14's open half. See the note | M | #14 | `db/migration/`, `service/`, `web/progress/` |
+| ✅ | **TX.19** | **The конкурс has no English version.** Art. 20(1): *„Конкурсот треба да биде објавен и на англиски јазик“*. `call` has `name_en`, but `admission_conditions`, `selection_criteria`, `other_elements` and the programme texts are one language only, and `/open-calls` shows them as entered. **Done (V50 + V52):** an English column beside each of the six texts; publication is refused until every text filled in Macedonian has its English (the service lists what is missing, `call_english_version_tg` is the rule); `/open-calls` follows the page language, falling back to Macedonian for a конкурс published before V50 + V52. See the note | M | — | `db/migration/`, `web/common/call/`, `templates/call/` |
+| ✅ | **TX.20** | **No рок for deciding a приговор.** Art. 30 puts the deadline *„за одлучување по приговори“* in the конкурс; `call` has the filing рок (`appeal_deadline`) but none for the совет's ruling. `final_list_date` bounds it only implicitly. Decide whether a sixth deadline is needed, or whether `final_list_date` is that deadline and say so. **Done (V46 + V53): a sixth рок**, `call.appeal_decision_deadline`, between the filing рок and the конечна листа; required for every new конкурс, frozen at publication, and shown in the совет's inbox with overdue приговори flagged — not enforced against the decision. See the note | S | — | `db/migration/` |
+| ✅ | **TX.21** | **The mentor's yearly report (Art. 47(1); #14 said 45) is not modelled**, and V26's report is authored and approved by different actors than any article names. **Read `open-regulatory-questions.md` #14 first**. **Done (V54): the mentor's report**, `mentor_report` — written by the student's own mentor, submitted to the совет (final, nobody approves it), at least one a year; the совет's `/council/mentor-reports` shows who has none. V26 is untouched: whether it stays is #14's open half. See the note | M | #14 | `db/migration/`, `service/`, `web/progress/` |
 
 **⚠️ Notes**
 - **TX.1 edits `messages*.properties`, the highest-collision file on the project.** Add keys
@@ -246,7 +248,7 @@ what still bites:
   assumption, not settled law: it is written up under **#3** in
   `open-regulatory-questions.md`, and narrowing it to `DRAFT` is one `if` in
   `AdminServiceImpl.correctCall`.
-- **TX.11 is done (V39). What it decided, and what it left.**
+- **TX.11 is done (V51). What it decided, and what it left.**
   - **Reading C of #7, an assumption.** Two steps may be taken back, `ARCHIVED → CLOSED` and
     `CLOSED → ACTIVE`, one at a time; never into `PUBLISHED` or `DRAFT`, so it stops at the
     same line as TX.6. Each is an override: `app.admin_override` plus a named actor and a
@@ -259,7 +261,7 @@ what still bites:
     the database session user for plain SQL, rather than refusing the fixtures that seed
     конкурси directly. A step back cannot be recorded without a reason
     (`call_status_change_reason_ck`). `/admin/calls` shows the history.
-  - **Not covered:** a конкурс archived by hand before V39 has no history of that step, and
+  - **Not covered:** a конкурс archived by hand before V51 has no history of that step, and
     the coordinator's own screen at `/calls/{id}` does not show the history yet.
 - **TX.11 and TX.6 overlap; do them together.** (TX.6 went first — see above. What TX.11
   still needs is unchanged: `call_correction` records text, not lifecycle steps.) TX.6 wants a `DRAFT` конкурс's рокови
@@ -279,7 +281,7 @@ what still bites:
   version to write. Note it also makes `AcademicReviewServiceTest`'s
   "a_recorded_decision_is_shown_as_stored_even_if_the_data_changes_underneath_it" scenario
   impossible, so that test needs rewriting in the same change.
-- **TX.21 is done (V42). What it decided, and what it left.**
+- **TX.21 is done (V54). What it decided, and what it left.**
   - **The article is 47(1), not 45.** `regulations.pdf` has the duty under Член 47 став 1;
     Art. 45 is who may be a mentor (RC.18). #14 is corrected.
   - **Only what Art. 47(1) says.** A new table, `mentor_report`, not a change to V26: the
@@ -287,7 +289,7 @@ what still bites:
     `application.proposed_mentor_id`), it is written (no submission without the evaluation),
     it goes to the совет, and *„најмалку еднаш во годината“* is a floor — any number a year,
     one draft at a time. Submitted, it is final: the article gives the совет no approval or
-    send-back step, so none was invented, and V42 refuses any change or deletion.
+    send-back step, so none was invented, and V54 refuses any change or deletion.
   - **The совет reads it; the координатор does not.** `/council/mentor-reports` is
     `SP_COUNCIL` only, ahead of the wider `/council/**` rule. It lists every student enrolled
     by the end of the chosen year (from 1 October, DevDataSeeder's convention) and marks those
@@ -296,17 +298,17 @@ what still bites:
     student with one, with its existing "has reports" reason.
   - **Left open.** V26 is untouched — whether the student's report stays beside this, moves
     to the совет, or goes is #14's open half and RC.7's. A change of mentor (RC.16) will have
-    to teach V42's trigger who the mentor is. Not seeded in the demo data.
-- **TX.20 is done (V41). What it decided, and what it left.**
+    to teach V54's trigger who the mentor is. Not seeded in the demo data.
+- **TX.20 is done (V46 + V53). What it decided, and what it left.**
   - **A sixth рок, not `final_list_date`.** Art. 30 lists the рок *„за одлучување по
     приговори“* apart from the one *„за објавување на листите“*, so the конечна листа is only
     its upper bound. `call.appeal_decision_deadline` sits between them:
     `appeal_deadline < appeal_decision_deadline <= final_list_date`
-    (`call_appeal_decision_deadline_order_ck`), and V33's freeze now covers it. V16's
+    (`call_appeal_decision_deadline_ck`), and V33's freeze now covers it. V16's
     "no sixth column is missing" was wrong; its header is left as written, since a migration
     is history.
   - **Required for new конкурси, nullable in the schema.** `CallService.createCall` and
-    `updateSchedule` refuse without it. A NULL — a конкурс from before V41, or one of the
+    `updateSchedule` refuse without it. A NULL — a конкурс from before V46 + V53, or one of the
     fixtures that INSERT a конкурс directly — means none was stated, and
     `Call.effectiveAppealDecisionDeadline()` then answers `final_list_date`, the bound there
     always was. Nothing was backfilled with a date nobody published.
@@ -316,8 +318,8 @@ what still bites:
     should instead block the конечна листа is still for the professor (RC.9 asked the same).
   - **The date picker** is a day stricter than the schema at the конечна листа end: its chain
     assumes a day between neighbours, so it will not offer the конечна листа's own day, which
-    V41 allows. Typing that date works.
-- **TX.19 is done (V40). What it decided, and what it left.**
+    V46 + V53 allows. Typing that date works.
+- **TX.19 is done (V50 + V52). What it decided, and what it left.**
   - **Required, not optional.** Art. 20(1) says the конкурс *„треба да биде објавен и на
     англиски јазик“*, so the English is a publication rule, not a nicety: on
     `DRAFT → PUBLISHED`, every text filled in Macedonian — on the конкурс and on each
@@ -328,7 +330,7 @@ what still bites:
     administrator's correction (TX.6, which now carries the English too) cannot remove it.
     UPDATE only, like V15's mentor-list rule, so fixtures that INSERT a published конкурс are
     untouched.
-  - **Not migrated.** A конкурс published before V40 keeps no English: there is nothing true
+  - **Not migrated.** A конкурс published before V50 + V52 keeps no English: there is nothing true
     to backfill. `/open-calls` falls back to Macedonian for it, and its first correction must
     supply the English. A programme's texts changed in plain SQL after publication are not
     re-checked; the application edits them only while `DRAFT`.
@@ -384,27 +386,28 @@ what still bites:
 
 | ☐ | # | Task | Prio | Size | Blocked by | Files |
 |---|---|---|---|---|---|---|
-| ☐ | **RC.1** | ⚖️ **Take the Совет's powers back from the координатор.** V12 gave `COORDINATOR` every `SP_COUNCIL` edge (ranking, preliminary outcomes, appeal decisions), and `/council/**` admits it. Art. 11, 23(1), 27(2), 28(2)–(3): these are acts of the Совет, and the Правилник has no координатор. Delete the rows, keep "prepare an assessment" | P0 | M | — | `db/migration/`, `config/SecurityConfig`, `web/admission/council/` |
-| ☐ | **RC.2** | **The dean's signature is affixed by the служба.** `SignatoryRole.forActor` maps `ADMIN_OFFICE`/`SYSTEM_ADMIN` → `DEAN`, but Art. 32(2) requires the декан. Add a dean actor, or record "entered by" separately with an uploaded signed scan | P0 | M | — | `model/enumerations/SignatoryRole`, `service/enrollment/impl/EnrollmentServiceImpl`, `db/migration/` |
-| ☐ | **RC.3** | **The шифра is shown next to the name to the служба, mentors and the enrollment screens.** Art. 26(3): it is known only to the candidate and the Совет. Remove it from `review/detail`, `mentor/candidates`, `enrollment/*`, `admin/applications`, and add tests asserting it is absent | P0 | S | — | `templates/**` |
-| ☐ | **RC.4** | **The per-teacher limit counts generic courses.** Art. 38(3) excludes them. Fix `SelectionRules` and replace V25's function in a new migration. Re-check rule 1's scope against the elaborate | P0 | S | — | `subjects/`, `db/migration/` |
-| ☐ | **RC.5** | **Enforce the Art. 34 structure and the Art. 74(1) cap.** Етика + Методологија + 1 generic + 5 advanced = 42 ECTS, checked at signing. At most 30 ECTS per semester, refused on add (Java + trigger). Numbers from configuration | P0 | M | RC.4 | `service/enrollment/impl/SubjectEnrolmentServiceImpl`, `subjects/`, `db/migration/` |
-| ☐ | **RC.6** | **A прелиминарна листа can be formed before the submission deadline.** Art. 26(1): "по завршувањето на Конкурсот". A later, in-time submission then lands on no list. Refuse while `now() <= submission_deadline` (service + trigger) | P0 | S | — | `service/admission/impl/AdmissionListServiceImpl`, `db/migration/` |
-| ☐ | **RC.7** | ⚖️ **The annual report: wrong author and recipient.** Art. 47(1): the mentor reports to the Совет at least yearly. V26 has the student write and the coordinator approve. Confirm the flow, then rebuild V26's hardcoded guard in V2 style. **Half done by TX.21 (V42):** the mentor's report to the совет now exists; what becomes of V26 is still the professor's | P1 | M | professor | `db/migration/`, `service/progress/impl/AnnualReportServiceImpl`, `web/progress/` |
-| ☐ | **RC.8** | **The 7.50 exception is granted without its own conditions.** Art. 21: only if the Совет's extra conditions are met. Add `gpa_exception_conditions` (required when a floor is set) and an explicit council decision behind `MET_WITH_EXCEPTION` | P1 | M | — | `eligibility/`, `db/migration/`, `web/admission/council/` |
-| ✅ | **RC.9** | **No deadline for deciding appeals.** Art. 30 names one. **Done as TX.20 (V41).** Add `call.appeal_decision_deadline` with the order check, and flag overdue appeals in the inbox | P1 | S | — | `db/migration/`, `web/common/call/`, `web/admission/appeals/` |
-| ☐ | **RC.10** | **A mentor's consent can be withdrawn after it took effect.** Freeze INITIAL from `PRELIMINARY_ACCEPTED` and FINAL from `ENROLLED` (Art. 31). Decide whether the signed document (`document_ref`) is required | P1 | S | — | `db/migration/`, `service/admission/impl/MentorServiceImpl` |
-| ☐ | **RC.11** | **The student types their own матичен број.** Art. 89: the unit's служба keeps the матична книга. Move the assignment to `ADMIN_OFFICE`; the student only confirms enrollment | P1 | S | — | `service/enrollment/impl/EnrollmentServiceImpl`, `web/enrollment/enrollment/` |
-| ☐ | **RC.12** | **The mentor list can change any time and is never confirmed by the Стручен совет.** Art. 46(2): additions only within the application period. Art. 8: board confirmation. Refuse withdrawing a mentor a submitted application proposes | P1 | M | — | `service/admission/impl/MentorServiceImpl`, `db/migration/`, `web/common/call/` |
-| ☐ | **RC.13** | **Subjects can be swapped freely after enrollment.** Art. 37(3)–(4): a request plus a Совет decision. After `ENROLLED`, withdrawing a signature goes through a recorded, council-approved change | P1 | M | — | `service/enrollment/impl/SubjectEnrolmentServiceImpl`, `db/migration/` |
+| ✅ | **RC.1** | ⚖️ **Take the Совет's powers back from the координатор.** V12 gave `COORDINATOR` every `SP_COUNCIL` edge (ranking, preliminary outcomes, appeal decisions), and `/council/**` admits it. Art. 11, 23(1), 27(2), 28(2)–(3): these are acts of the Совет, and the Правилник has no координатор. *Done:* V39 deletes V12's copies of T5–T9, T13, T14; `SecurityConfig` keeps the координатор off `decide` and `/council/programmes/**`; they keep the queue and "save". Tell the professor | P0 | M | — | `db/migration/`, `config/SecurityConfig`, `web/admission/council/` |
+| ✅ | **RC.2** | **The dean's signature is affixed by the служба.** `SignatoryRole.forActor` maps `ADMIN_OFFICE`/`SYSTEM_ADMIN` → `DEAN`, but Art. 32(2) requires the декан. *Done (V42):* a `DEAN` actor and demo account `dekan`; only DEAN maps to the DEAN signature, and the database refuses one signed by any other account | P0 | M | — | `model/enumerations/SignatoryRole`, `service/enrollment/impl/EnrollmentServiceImpl`, `db/migration/` |
+| ✅ | **RC.3** | **The шифра is shown next to the name to the служба, mentors and the enrollment screens.** Art. 26(3): it is known only to the candidate and the Совет. *Done:* one fragment, `fragments :: appCode`, shows it to CANDIDATE, SP_COUNCIL and SYSTEM_ADMIN and a name or `#id` to everyone else, on `review/*`, `council/queue|decided|eligibility`, `mentor/*` and `enrollment/*`. The board's screens show the code without a name, the published form, and stay. Controller tests assert it is absent | P0 | S | — | `templates/**` |
+| ✅ | **RC.4** | **The per-teacher limit counts generic courses.** Art. 38(3) excludes them. Fix `SelectionRules` and replace V25's function in a new migration. Re-check rule 1's scope against the elaborate *Done (V41):* rule 2 counts KNI/INF only, in `SelectionRules` and the database. Rule 1 still counts the generic elective, the elaborate's literal wording; open question #17 | P0 | S | — | `subjects/`, `db/migration/` |
+| ✅ | **RC.5** | **Enforce the Art. 34 structure and the Art. 74(1) cap.** Етика + Методологија + 1 generic + 5 advanced = 42 ECTS, checked at signing. At most 30 ECTS per semester, refused on add (Java + trigger). Numbers from configuration *Done (V41):* `study_program` carries the numbers (30 / 1 / 5). A pick over the cap or past the generic/advanced count is refused; signing needs both mandatory courses, the generic and the advanced ones | P0 | M | RC.4 | `service/enrollment/impl/SubjectEnrolmentServiceImpl`, `subjects/`, `db/migration/` |
+| ✅ | **RC.6** | **A прелиминарна листа can be formed before the submission deadline.** Art. 26(1): "по завршувањето на Конкурсот". A later, in-time submission then lands on no list. *Done:* V40 refuses a preliminary list unless the конкурс is CLOSED or ARCHIVED, when no submission is accepted (V27); the service and the screen say so first. Closing before the рок is open question #16 | P0 | S | — | `service/admission/impl/AdmissionListServiceImpl`, `db/migration/` |
+| ☐ | **RC.7** | ⚖️ **The annual report: wrong author and recipient.** Art. 47(1): the mentor reports to the Совет at least yearly. V26 has the student write and the coordinator approve. Confirm the flow, then rebuild V26's hardcoded guard in V2 style. **Half done by TX.21 (V54):** the mentor's report to the совет now exists; what becomes of V26 is still the professor's | P1 | M | professor | `db/migration/`, `service/progress/impl/AnnualReportServiceImpl`, `web/progress/` |
+| ✅ | **RC.8** | **The 7.50 exception is granted without its own conditions.** Art. 21: only if the Совет's extra conditions are met. Add `gpa_exception_conditions` (required when a floor is set) and an explicit council decision behind `MET_WITH_EXCEPTION` *Done:* V48 requires `gpa_exception_conditions` with any `gpa_min_exception` (new and edited rows; older ones are not judged retroactively); the public конкурс shows them. U2 in the exception band is PENDING until the совет decides those conditions on the academic-review form (`gpaException`, like U4): approved gives MET_WITH_EXCEPTION, refused gives NOT_MET | P1 | M | — | `eligibility/`, `db/migration/`, `web/admission/council/` |
+| ✅ | **RC.9** | **No deadline for deciding appeals.** Art. 30 names one. Add `call.appeal_decision_deadline` with the order check, and flag overdue appeals in the inbox *Done:* V46 adds `call.appeal_decision_deadline` with the order check (`appeal_deadline < it <= final_list_date`); the конкурс form asks for it and the public page shows it. Soft, as decided: the appeals inbox flags overdue ones, and deciding late stays possible | P1 | S | — | `db/migration/`, `web/common/call/`, `web/admission/appeals/` |
+| ✅ | **RC.10** | **A mentor's consent can be withdrawn after it took effect.** Freeze INITIAL from `PRELIMINARY_ACCEPTED` and FINAL from `ENROLLED` (Art. 31). Decide whether the signed document (`document_ref`) is required *Done:* V43 freezes the INITIAL consent from PRELIMINARY_ACCEPTED and the FINAL one from ENROLLED (decision, mentor, stage; the note and document stay editable). Whether the signed document is required is open question #18 | P1 | S | — | `db/migration/`, `service/admission/impl/MentorServiceImpl` |
+| ✅ | **RC.11** | **The student types their own матичен број.** Art. 89: the unit's служба keeps the матична книга. Move the assignment to `ADMIN_OFFICE`; the student only confirms enrollment *Done:* V45 assigns the number when the досие is inserted (`<programme>-<year>-<sequence>`, a placeholder format); the candidate only confirms enrollment | P1 | S | — | `service/enrollment/impl/EnrollmentServiceImpl`, `web/enrollment/enrollment/` |
+| ✅ | **RC.12** | **The mentor list can change any time and is never confirmed by the Стручен совет.** Art. 46(2): additions only within the application period. Art. 8: board confirmation. Refuse withdrawing a mentor a submitted application proposes *Done:* V47: after a published конкурс's рок за пријавување, mentors and places are no longer added (cuts stay possible); a mentor proposed by an application still in the procedure cannot be withdrawn; the Стручен совет confirms each programme's list on its board screen, publication requires it, and a change to a DRAFT's list undoes it | P1 | M | — | `service/admission/impl/MentorServiceImpl`, `db/migration/`, `web/common/call/` |
+| ✅ | **RC.13** | **Subjects can be swapped freely after enrollment.** Art. 37(3)–(4): a request plus a Совет decision. After `ENROLLED`, withdrawing a signature goes through a recorded, council-approved change *Done:* V44 refuses withdrawing a subject's signature once the student is ENROLLED; a selection never signed can still be completed. The молба flow is RC.13b | P1 | M | — | `service/enrollment/impl/SubjectEnrolmentServiceImpl`, `db/migration/` |
+| ☐ | **RC.13b** | **The молба for changing subjects after enrollment** (Art. 37(3)–(4)). A request by the student or mentor naming the subjects to drop and add, decided by `SP_COUNCIL`; an approved one lifts V44's freeze for exactly those subjects. Record the fee as a field if wanted | P1 | M | RC.13 | `db/migration/`, `service/enrollment/`, `web/enrollment/mentor/`, `web/admission/council/` |
 | ☐ | **RC.14** | **One full mentor blocks the whole прелиминарна листа.** The build rolls back on V3's refusal. Proposal: reject that candidate with `NO_MENTOR_CAPACITY` and move the line (Art. 20(3)). Confirm the reading | P1 | M | professor | `service/admission/impl/AdmissionListServiceImpl` |
 | 🟡 | **RC.15** | **The student status lifecycle.** Art. 76 (6 years + up to 2), 77–78 мирување (clock stops), 79 прекин, 86 престанок. **Built (V35, `/students/**`):** four statuses on the досие, мирување periods, extensions, history, the рок computed. **Not built:** nothing is automatic (needs A42.0d), the mentor's place is not freed (77(5), 86(2) → RC.16), and the assumptions wait on `open-regulatory-questions.md` #15 | P2 | L | design | `model/`, `db/migration/`, `service/` |
 | ☐ | **RC.16** | **Mentor appointment, change and comentor are missing.** Art. 11, 47(2)–(5) (comentor at most 3 students), 48 (change procedure). Today the mentor is `proposed_mentor_id` forever | P2 | L | design | `model/`, `db/migration/`, `web/admission/council/` |
 | ☐ | **RC.17** | **Earned credits and grades are missing.** Needed for Art. 50 (60 ECTS before the topic), 62 (154 ECTS before the thesis) and 74(2) (re-enrol failed subjects). Every later gate depends on it | P2 | L | design | `model/`, `db/migration/` |
 | ☐ | **RC.18** | **Mentor eligibility is not checked.** Art. 45: ред./вонр. професор accredited by the Одбор. Art. 13(3): the раководител is an accredited mentor | P2 | S | — | `model/common/Professor`, `service/admission/impl/MentorServiceImpl` |
-| ✅ | **RC.19** | **The конкурс has no English version beyond its title** (Art. 20(1)). **Done as TX.19 (V40).** | P2 | M | — | `db/migration/`, `web/common/call/`, `templates/` |
+| ✅ | **RC.19** | **The конкурс has no English version beyond its title** (Art. 20(1)) *Done (also as TX.19; merged as V50 + V52):* V50 adds an English twin of every Art. 20(5) text (`call` and `call_study_program`, `*_en`), edited on the конкурс and programme screens. Publication requires the English for every text stated in Macedonian; `/open-calls?lang=en` shows it (`fragments :: localized`) | P2 | M | — | `db/migration/`, `web/common/call/`, `templates/` |
 | ☐ | **RC.20** | **Mentor capacity is counted per programme, not per mentor.** Decide whether places are per person per конкурс (Art. 20(3)), and if so count across programmes in V3's logic | P2 | S | professor | `db/migration/` |
-| ☐ | **RC.21** | **The admin override can reopen final decisions without a reason** (Art. 28(3), 29(3)). Require a reason, or an explicit `app.admin_override`, for moves out of final statuses | P2 | S | — | `db/migration/`, `service/common/impl/AdminServiceImpl` |
+| ✅ | **RC.21** | **The admin override can reopen final decisions without a reason** (Art. 28(3), 29(3)). Require a reason, or an explicit `app.admin_override`, for moves out of final statuses *Done:* V49 requires a written reason (at least 10 characters, in the audit note) when SYSTEM_ADMIN moves an application out of FINAL_ACCEPTED, FINAL_REJECTED or ENROLLED; the admin screen asks for it. FINAL_ACCEPTED -> ENROLLED is exempt: it carries the decision out | P2 | S | — | `db/migration/`, `service/common/impl/AdminServiceImpl` |
 
 **⚠️ Notes**
 - **RC.1 contradicts V12 on purpose.** V12 permitted both roles until real use showed who does the work. The Правилник answers that question without waiting for usage data. Tell the professor, and record the outcome under #4 in `open-regulatory-questions.md`.
@@ -434,7 +437,7 @@ what still bites:
 > come before the seminar review loop (steps 19–23):** КОНФ-1 has no prerequisite, so students meet it
 > first (semester II), and once commissions exist it runs end to end without the review loop.
 >
-> **Branch** as `feature/A42.<n>-…`. **Migrations** take the next free number when the task starts (V33 at v2.3.0), so they follow build order; each cites its article, docx
+> **Branch** as `feature/A42.<n>-…` off `seminars-and-annual-conferences`. **Migrations** take the next free number when the task starts (V33 at v2.3.0), so they follow build order; each cites its article, docx
 > section or diagram. **With every task**, not as a separate step: strings go in all three
 > `messages*` bundles (no hardcoded flash messages, see TX.1), every DB rule gets a constraint test,
 > and every new controller gets a `@WebMvcTest`.
@@ -538,13 +541,13 @@ audit, as distinct from "what do I build next" above. Legend: ✅ done · 🟡 p
 | услов/доказ за англиски | ✅ (`english_level_min`) |
 | рокови (сите пет) | ✅ ordered and enforced · editable while `DRAFT`, frozen from publication (V33, **TX.6**) |
 | **други елементи** | ✅ `call.other_elements` (V15) |
-| објава и на англиски јазик (Art. 20(1)) | ✅ every text in both languages, the English required at publication (V40, **TX.19**) |
-| рок за одлучување по приговори (Art. 30) | ✅ `appeal_decision_deadline`, ordered between the filing рок and the конечна листа, frozen at publication; overdue приговори flagged in the inbox (V41, **TX.20**) |
+| објава и на англиски јазик (Art. 20(1)) | ✅ every text in both languages, the English required at publication (V50 + V52, **TX.19**) |
+| рок за одлучување по приговори (Art. 30) | ✅ `appeal_decision_deadline`, ordered between the filing рок and the конечна листа, frozen at publication; overdue приговори flagged in the inbox (V46 + V53, **TX.20**) |
 
 **Lifecycle** `draft → published → active → closed → archived`: ✅ all five valid, the four
 forward steps enforced as the only legal ones (V15), and all driveable from the screen ·
 `ARCHIVED → CLOSED` and `CLOSED → ACTIVE` can be taken back by `SYSTEM_ADMIN`, audited, with
-every step recorded in `call_status_change` (V39, **TX.11** — reading C of #7, assumed) · ❓ whether a superseded *published* конкурс must be
+every step recorded in `call_status_change` (V51, **TX.11** — reading C of #7, assumed) · ❓ whether a superseded *published* конкурс must be
 retained as a distinct version is still open (`open-regulatory-questions.md` #3).
 
 ### Управување со слободни места и ментори

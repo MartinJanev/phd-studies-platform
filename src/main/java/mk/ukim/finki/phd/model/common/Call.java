@@ -58,7 +58,7 @@ public class Call {
     @Column(columnDefinition = "text")
     private String otherElements;
 
-    // ---- the English version (Art. 20(1), V40, TX.19) -------------------------
+    // ---- the English version (Art. 20(1), V50 + V52) ----------------------------
     // Required on the step into PUBLISHED for every text that is filled in Macedonian; the
     // назив already had its pair (nameEn) from V1.
 
@@ -90,8 +90,9 @@ public class Call {
     private Instant appealDeadline;
 
     /**
-     * Art. 30: рок за одлучување по приговори (V41, TX.20). Null on a конкурс that states
-     * none — one created before V41, or a fixture — and then {@link #finalListDate} bounds it.
+     * Art. 30: рок за одлучување по приговори (V46; frozen after DRAFT by V53). Null on a
+     * конкурс that states none — one created before V46, or a fixture — and then
+     * {@link #finalListDate} bounds it.
      */
     private Instant appealDecisionDeadline;
 
@@ -105,6 +106,11 @@ public class Call {
 
     @Column(nullable = false)
     private Instant enrollmentDeadline;
+
+    /** Whether the рок for deciding приговори has passed (soft: flagged, not enforced, V46). */
+    public boolean isAppealDecisionOverdue() {
+        return appealDecisionDeadline != null && Instant.now().isAfter(appealDecisionDeadline);
+    }
 
     @Override
     public boolean equals(Object o) {

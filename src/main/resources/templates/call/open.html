@@ -33,6 +33,10 @@
                 <th th:text="#{calls.appealDeadline}">Appeal deadline</th>
                 <td th:text="${#temporals.format(programmes[0].call.appealDeadline, 'dd.MM.yyyy')}">25.01.2027</td>
             </tr>
+            <tr th:if="${programmes[0].call.appealDecisionDeadline != null}">
+                <th th:text="#{calls.appealDecisionDeadline}">Appeal decision deadline</th>
+                <td th:text="${#temporals.format(programmes[0].call.appealDecisionDeadline, 'dd.MM.yyyy')}">05.02.2027</td>
+            </tr>
             <tr>
                 <th th:text="#{calls.appealDecisionDeadline}">Appeal decision deadline</th>
                 <td th:text="${#temporals.format(programmes[0].call.effectiveAppealDecisionDeadline(), 'dd.MM.yyyy')}">05.02.2027</td>
@@ -74,6 +78,9 @@
                     <div class="hint" th:if="${p.admissionConditions}" th:text="${@bilingual.pick(p.admissionConditions, p.admissionConditionsEn)}">…</div>
                     <div class="hint" th:if="${p.additionalConditions}"
                          th:text="|#{calls.additionalConditions}: ${@bilingual.pick(p.additionalConditions, p.additionalConditionsEn)}|">…</div>
+                    <!-- Art. 21: the 7.50 exception, and the conditions the совет sets for it (V48). -->
+                    <div class="hint" th:if="${p.gpaMinException}"
+                         th:text="|#{calls.gpaException} ${p.gpaMinException}: ${@bilingual.pick(p.gpaExceptionConditions ?: '—', p.gpaExceptionConditionsEn)}|">…</div>
                     <div class="hint" th:if="${p.otherFees}"
                          th:text="|#{calls.otherFees}: ${@bilingual.pick(p.otherFees, p.otherFeesEn)}|">…</div>
                 </td>

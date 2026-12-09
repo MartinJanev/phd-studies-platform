@@ -194,7 +194,7 @@ class OpenCallControllerTest {
                 .andExpect(content().string(not(containsString("GPA and relevance"))));
     }
 
-    /** A конкурс published before V40 has no English version: show what there is, not nothing. */
+    /** A конкурс published before V50 has no English version: show what there is, not nothing. */
     @Test
     void a_text_with_no_english_version_falls_back_to_macedonian() throws Exception {
         given(calls.openProgrammes()).willReturn(List.of(programme(5L, call(1L, "Конкурс"), "Информатика")));

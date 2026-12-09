@@ -159,10 +159,11 @@ refuses anything else. Which edges exist and why: [`transition-map.md`](transiti
 |---|---|---|
 | `CANDIDATE` | Кандидат | Acts only on their own application |
 | `ADMIN_OFFICE` | Административна служба | Document completeness |
-| `COORDINATOR` | Координатор | Конкурс setup; **also** academic review — see §6. Bound to the programmes assigned to the account (V36): ask `ProgrammeAccess`, never assume "any coordinator" |
+| `COORDINATOR` | Координатор | Конкурс setup; may *prepare* an academic assessment, never conclude it (V39). Bound to the programmes assigned to the account (V36): ask `ProgrammeAccess`, never assume "any coordinator" |
 | `MENTOR` | Ментор | Art. 31 consent; performs no status transition of its own |
 | `SP_COUNCIL` | Совет на студиската програма | The legal acts (Art. 23(1)) |
 | `DOCTORAL_BOARD` | Стручен совет за докторски студии | Authors every `FINAL_*` |
+| `DEAN` | Декан/директор | Signs the договор (Art. 32(2)); performs no status transition (V42) |
 | `SYSTEM_ADMIN` | Систем администратор | Unrestricted (V10); still fully audited |
 
 Authorization is enforced **per transition, in the database**. `SecurityConfig`'s URL rules are
@@ -183,18 +184,12 @@ reading methods too — and asks `ProgrammeAccess`: `scopeOf(...)` to filter a l
 contradict each other in places. Where they do, both readings are encoded and the question is
 left open. That duplication is a decision; removing it is a regression.
 
-- **Who performs the academic review — координатор or совет?** The spec's validation section
-  says координатор, its use-case list says совет, its workflow says "Совет/комисија".
-  `V12__coordinator_academic_review.sql` grants the transitions to **both**. The same applies to
-  who creates a конкурс. It will be settled from real use, not by re-reading the document —
-  every transition records the role that made it:
-
-  ```sql
-  SELECT actor_role, to_status, count(*) FROM application_status_change GROUP BY 1, 2;
-  ```
-
-  Settling it then costs one migration deleting `allowed_transition` rows and one line in
-  `SecurityConfig` — **only while nobody hardcodes a role.**
+- **Who creates a конкурс — координатор or совет?** The spec's use-case list says
+  координатор, its workflow Фаза 1 says совет, and `/calls/**` admits both. It will be settled
+  from real use. *Settled since:* who performs the academic review. The spec contradicted
+  itself and V12 granted both, but the Правилник makes it the совет's act (Art. 11, 23(1),
+  27(2), 28(2)–(3)), so V39 removed the координатор's rows — one migration and one
+  `SecurityConfig` line, as predicted, because nobody had hardcoded a role (RC.1).
 - **The unanswered regulatory questions** — one конкурс per year, which list is appealable,
   what "верзионирање" means, раководител vs координатор, the досие after a reversed enrollment,
   and more — are each in [`open-regulatory-questions.md`](open-regulatory-questions.md) with the

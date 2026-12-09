@@ -50,34 +50,33 @@
 
         <label for="teachingStartsOn" th:text="#{calls.teachingStarts}">Teaching starts</label>
         <input id="teachingStartsOn" name="teachingStartsOn" required
-               data-chain="submissionDeadline|preliminaryListDate|appealDeadline|finalListDate|enrollmentDeadline|teachingStartsOn"
+               data-chain="submissionDeadline|preliminaryListDate|appealDeadline|appealDecisionDeadline|finalListDate|enrollmentDeadline|teachingStartsOn"
                type="text" class="datefield" data-datepicker autocomplete="off" inputmode="numeric" th:placeholder="#{date.placeholder}" th:data-months="#{date.months}" th:data-weekdays="#{date.weekdays}" th:data-today-label="#{date.today}" th:data-clear-label="#{date.clear}" th:data-out-of-range-label="#{date.outOfRange}">
 
         <label for="submissionDeadline" th:text="#{calls.submissionDeadline}">Submission deadline</label>
         <input id="submissionDeadline" name="submissionDeadline" required
-               type="text" class="datefield" data-datepicker autocomplete="off" inputmode="numeric" th:placeholder="#{date.placeholder}" th:data-months="#{date.months}" th:data-weekdays="#{date.weekdays}" th:data-today-label="#{date.today}" th:data-clear-label="#{date.clear}" th:data-out-of-range-label="#{date.outOfRange}" data-chain="submissionDeadline|preliminaryListDate|appealDeadline|finalListDate|enrollmentDeadline|teachingStartsOn">
+               type="text" class="datefield" data-datepicker autocomplete="off" inputmode="numeric" th:placeholder="#{date.placeholder}" th:data-months="#{date.months}" th:data-weekdays="#{date.weekdays}" th:data-today-label="#{date.today}" th:data-clear-label="#{date.clear}" th:data-out-of-range-label="#{date.outOfRange}" data-chain="submissionDeadline|preliminaryListDate|appealDeadline|appealDecisionDeadline|finalListDate|enrollmentDeadline|teachingStartsOn">
 
         <label for="preliminaryListDate" th:text="#{calls.preliminaryListDate}">Preliminary list</label>
         <input id="preliminaryListDate" name="preliminaryListDate" required
-               type="text" class="datefield" data-datepicker autocomplete="off" inputmode="numeric" th:placeholder="#{date.placeholder}" th:data-months="#{date.months}" th:data-weekdays="#{date.weekdays}" th:data-today-label="#{date.today}" th:data-clear-label="#{date.clear}" th:data-out-of-range-label="#{date.outOfRange}" data-chain="submissionDeadline|preliminaryListDate|appealDeadline|finalListDate|enrollmentDeadline|teachingStartsOn">
+               type="text" class="datefield" data-datepicker autocomplete="off" inputmode="numeric" th:placeholder="#{date.placeholder}" th:data-months="#{date.months}" th:data-weekdays="#{date.weekdays}" th:data-today-label="#{date.today}" th:data-clear-label="#{date.clear}" th:data-out-of-range-label="#{date.outOfRange}" data-chain="submissionDeadline|preliminaryListDate|appealDeadline|appealDecisionDeadline|finalListDate|enrollmentDeadline|teachingStartsOn">
 
         <label for="appealDeadline" th:text="#{calls.appealDeadline}">Appeal deadline</label>
         <input id="appealDeadline" name="appealDeadline" required
-               type="text" class="datefield" data-datepicker autocomplete="off" inputmode="numeric" th:placeholder="#{date.placeholder}" th:data-months="#{date.months}" th:data-weekdays="#{date.weekdays}" th:data-today-label="#{date.today}" th:data-clear-label="#{date.clear}" th:data-out-of-range-label="#{date.outOfRange}" data-chain="submissionDeadline|preliminaryListDate|appealDeadline|finalListDate|enrollmentDeadline|teachingStartsOn">
+               type="text" class="datefield" data-datepicker autocomplete="off" inputmode="numeric" th:placeholder="#{date.placeholder}" th:data-months="#{date.months}" th:data-weekdays="#{date.weekdays}" th:data-today-label="#{date.today}" th:data-clear-label="#{date.clear}" th:data-out-of-range-label="#{date.outOfRange}" data-chain="submissionDeadline|preliminaryListDate|appealDeadline|appealDecisionDeadline|finalListDate|enrollmentDeadline|teachingStartsOn">
 
-        <!-- TX.20, Art. 30: the рок за одлучување по приговори. Its own chain only, so
-             the other fields keep their bounds; V41 allows it on the конечна листа day itself. -->
+        <!-- Art. 30: рок за одлучување по приговори (V46). -->
         <label for="appealDecisionDeadline" th:text="#{calls.appealDecisionDeadline}">Appeal decision deadline</label>
         <input id="appealDecisionDeadline" name="appealDecisionDeadline" required
                type="text" class="datefield" data-datepicker autocomplete="off" inputmode="numeric" th:placeholder="#{date.placeholder}" th:data-months="#{date.months}" th:data-weekdays="#{date.weekdays}" th:data-today-label="#{date.today}" th:data-clear-label="#{date.clear}" th:data-out-of-range-label="#{date.outOfRange}" data-chain="submissionDeadline|preliminaryListDate|appealDeadline|appealDecisionDeadline|finalListDate|enrollmentDeadline|teachingStartsOn">
 
         <label for="finalListDate" th:text="#{calls.finalListDate}">Final list</label>
         <input id="finalListDate" name="finalListDate" required
-               type="text" class="datefield" data-datepicker autocomplete="off" inputmode="numeric" th:placeholder="#{date.placeholder}" th:data-months="#{date.months}" th:data-weekdays="#{date.weekdays}" th:data-today-label="#{date.today}" th:data-clear-label="#{date.clear}" th:data-out-of-range-label="#{date.outOfRange}" data-chain="submissionDeadline|preliminaryListDate|appealDeadline|finalListDate|enrollmentDeadline|teachingStartsOn">
+               type="text" class="datefield" data-datepicker autocomplete="off" inputmode="numeric" th:placeholder="#{date.placeholder}" th:data-months="#{date.months}" th:data-weekdays="#{date.weekdays}" th:data-today-label="#{date.today}" th:data-clear-label="#{date.clear}" th:data-out-of-range-label="#{date.outOfRange}" data-chain="submissionDeadline|preliminaryListDate|appealDeadline|appealDecisionDeadline|finalListDate|enrollmentDeadline|teachingStartsOn">
 
         <label for="enrollmentDeadline" th:text="#{calls.enrollmentDeadline}">Enrollment deadline</label>
         <input id="enrollmentDeadline" name="enrollmentDeadline" required
-               type="text" class="datefield" data-datepicker autocomplete="off" inputmode="numeric" th:placeholder="#{date.placeholder}" th:data-months="#{date.months}" th:data-weekdays="#{date.weekdays}" th:data-today-label="#{date.today}" th:data-clear-label="#{date.clear}" th:data-out-of-range-label="#{date.outOfRange}" data-chain="submissionDeadline|preliminaryListDate|appealDeadline|finalListDate|enrollmentDeadline|teachingStartsOn">
+               type="text" class="datefield" data-datepicker autocomplete="off" inputmode="numeric" th:placeholder="#{date.placeholder}" th:data-months="#{date.months}" th:data-weekdays="#{date.weekdays}" th:data-today-label="#{date.today}" th:data-clear-label="#{date.clear}" th:data-out-of-range-label="#{date.outOfRange}" data-chain="submissionDeadline|preliminaryListDate|appealDeadline|appealDecisionDeadline|finalListDate|enrollmentDeadline|teachingStartsOn">
 
         <p class="hint" th:text="#{calls.rules}">Deadlines must be in order; publication at least 5 months before teaching starts (Art. 20(4)).</p>
         <button class="btn" type="submit" th:text="#{calls.create}">Create</button>

@@ -71,8 +71,10 @@ class AnnualReportServiceTest {
             INSERT INTO app_user (username,password_hash,full_name,email,role,candidate_id,active)
             VALUES ('ana','x','Ana A','ana@example.mk','CANDIDATE',1,TRUE);
             -- V36: the раководител signs for their own programme; this one is assigned to it.
+            -- V42 (RC.2): the dean signs as the dean.
             INSERT INTO app_user (username,password_hash,full_name,email,role,active)
-            VALUES ('coordinator','x','Coordinator','coordinator@example.mk','COORDINATOR',TRUE);
+            VALUES ('coordinator','x','Coordinator','coordinator@example.mk','COORDINATOR',TRUE),
+                   ('dekan','x','Декан','dekan@finki.mk','DEAN',TRUE);
             INSERT INTO app_user_study_program (app_user_id, study_program_id, assigned_by)
             SELECT id, 1, 'test' FROM app_user WHERE username = 'coordinator';
             INSERT INTO application (id,candidate_id,call_study_program_id,application_code,status,submitted_at,proposed_mentor_id)
@@ -82,8 +84,8 @@ class AnnualReportServiceTest {
         enrollment.generateContract(1L, "ana", null);
         enrollment.sign(1L, ActorRole.CANDIDATE, "ana");
         enrollment.sign(1L, ActorRole.COORDINATOR, "coordinator");
-        enrollment.sign(1L, ActorRole.ADMIN_OFFICE, "dean-office");
-        studentId = enrollment.enroll(1L, "ana", "M-2030-001").getId();
+        enrollment.sign(1L, ActorRole.DEAN, "dekan");
+        studentId = enrollment.enroll(1L, "ana").getId();
     }
 
     private AnnualReportForm form(String researchProgress) {

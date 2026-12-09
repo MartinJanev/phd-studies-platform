@@ -71,14 +71,20 @@ class AdminServiceTest {
                               submission_deadline, preliminary_list_date, appeal_deadline,
                               final_list_date, enrollment_deadline, organizer_unit, selection_criteria,
                               organizer_unit_en, selection_criteria_en)
-            VALUES (1,'2030/2031','Call','Call','PUBLISHED',DATE '2030-03-01',DATE '2030-10-01',
+            VALUES (1,'2030/2031','Call 1','Call 1','ACTIVE',DATE '2030-03-01',DATE '2030-10-01',
                     TIMESTAMPTZ '2030-04-30 21:59Z',TIMESTAMPTZ '2030-05-15 10:00Z',
                     TIMESTAMPTZ '2030-05-25 21:59Z',TIMESTAMPTZ '2030-06-10 10:00Z',
                     TIMESTAMPTZ '2030-09-15 21:59Z','FINKI','Selection criteria',
+                    'FCSE','Selection criteria'),
+                   (2,'2031/2032','Call','Call','PUBLISHED',DATE '2031-03-01',DATE '2031-10-01',
+                    TIMESTAMPTZ '2031-04-30 21:59Z',TIMESTAMPTZ '2031-05-15 10:00Z',
+                    TIMESTAMPTZ '2031-05-25 21:59Z',TIMESTAMPTZ '2031-06-10 10:00Z',
+                    TIMESTAMPTZ '2031-09-15 21:59Z','FINKI','Selection criteria',
                     'FCSE','Selection criteria');
             INSERT INTO call_study_program (id, call_id, study_program_id, available_slots, tuition_amount,
                                             ects_min, ects_min_integrated, gpa_min, english_level_min)
-            VALUES (1,1,1,10,60000,300,360,8.00,'B2');
+            VALUES (1,1,1,10,60000,300,360,8.00,'B2'),
+                   (2,2,1,10,60000,300,360,8.00,'B2');
             INSERT INTO candidate (id, first_name, last_name, email, date_of_birth, citizenship,
                                    identity_document_type, identity_document_number)
             VALUES (1,'Ana','A','ana@example.mk',DATE '1998-04-12','MK','NATIONAL_ID','120'),
@@ -87,12 +93,14 @@ class AdminServiceTest {
             INSERT INTO application (id,candidate_id,call_study_program_id,application_code,status,submitted_at)
             VALUES (1,1,1,'INF-0001','PRELIMINARY_REJECTED',now());
             -- V7: an entry of a published list is immutable (Art. 29(3)), so application 1
-            -- cannot be deleted. Formed before application 2 exists, which V21 would count.
+            -- cannot be deleted. The list needs a closed конкурс (V40), and application 2 an
+            -- open one, so 2 belongs to the next year's конкурс.
+            UPDATE call SET status = 'CLOSED' WHERE id = 1;
             INSERT INTO admission_list (id, call_study_program_id, list_type) VALUES (1,1,'PRELIMINARY_REJECTED');
             INSERT INTO admission_list_entry (admission_list_id, application_id) VALUES (1,1);
             UPDATE admission_list SET published = TRUE, published_at = now(), published_by = 'sovet' WHERE id = 1;
             INSERT INTO application (id,candidate_id,call_study_program_id,application_code,status,submitted_at)
-            VALUES (2,2,1,'INF-0002','SUBMITTED',now());
+            VALUES (2,2,2,'INF-0002','SUBMITTED',now());
             """);
     }
 
@@ -156,9 +164,9 @@ class AdminServiceTest {
     }
 
     // ---- TX.6: correcting a конкурс ------------------------------------------
-    // The seeded конкурс 1 is PUBLISHED — the case the coordinator's own screen refuses.
+    // The seeded конкурс 2 is PUBLISHED — the case the coordinator's own screen refuses.
 
-    private static final long CALL = 1L;
+    private static final long CALL = 2L;
 
     private static AdminService.CallText seededText() {
         return new AdminService.CallText("Call", "Call", "FINKI", "Selection criteria", null);
@@ -172,11 +180,11 @@ class AdminServiceTest {
 
     @Test
     void a_published_call_can_be_corrected_and_each_changed_field_is_recorded() {
-        admin.correctCall(CALL, new AdminService.CallText("Конкурс 2030/2031", "Call", "FINKI",
+        admin.correctCall(CALL, new AdminService.CallText("Конкурс 2031/2032", "Call", "FINKI",
                 "Просек 60%, интерес 40%.", null), "admin");
 
         assertThat(jdbc.queryForMap("SELECT name, name_en, organizer_unit, selection_criteria FROM call WHERE id = ?", CALL))
-                .containsEntry("name", "Конкурс 2030/2031")
+                .containsEntry("name", "Конкурс 2031/2032")
                 .containsEntry("name_en", "Call")
                 .containsEntry("organizer_unit", "FINKI")
                 .containsEntry("selection_criteria", "Просек 60%, интерес 40%.");
@@ -187,7 +195,7 @@ class AdminServiceTest {
         assertThat(corrections().get(0))
                 .containsEntry("field", "name")
                 .containsEntry("old_value", "Call")
-                .containsEntry("new_value", "Конкурс 2030/2031")
+                .containsEntry("new_value", "Конкурс 2031/2032")
                 .containsEntry("call_status", "PUBLISHED")
                 .containsEntry("actor_user", "admin");
         assertThat(corrections().get(1))
@@ -205,7 +213,7 @@ class AdminServiceTest {
 
     @Test
     void an_optional_field_can_be_filled_in_and_cleared_again() {
-        // A published конкурс: the Macedonian text comes with its English (V40, TX.19).
+        // A published конкурс: the Macedonian text comes with its English (V52, TX.19).
         admin.correctCall(CALL, new AdminService.CallText("Call", "Call", "FINKI", "Selection criteria",
                 "  Пријавите се поднесуваат електронски.  ", null, null, "Applications are filed online."), "admin");
         admin.correctCall(CALL, new AdminService.CallText("Call", "Call", "FINKI", "Selection criteria",
@@ -305,7 +313,7 @@ class AdminServiceTest {
 
         assertThat(listed).extracting(c -> c.getNewValue()).containsExactly("Second", "First");
         // readable outside a transaction, which is how the template reads it (open-in-view is off)
-        assertThat(listed.get(0).getCall().getAcademicYear()).isEqualTo("2030/2031");
+        assertThat(listed.get(0).getCall().getAcademicYear()).isEqualTo("2031/2032");
         assertThat(listed.get(0).getCallStatus()).isEqualTo("PUBLISHED");
     }
 
@@ -313,11 +321,48 @@ class AdminServiceTest {
     void the_audit_table_refuses_a_row_that_changes_nothing_or_names_no_call() {
         assertThatThrownBy(() -> jdbc.update("""
                 INSERT INTO call_correction (call_id, field, old_value, new_value, call_status, actor_user)
-                VALUES (1, 'name', 'same', 'same', 'PUBLISHED', 'admin')"""))
+                VALUES (2, 'name', 'same', 'same', 'PUBLISHED', 'admin')"""))
                 .hasMessageContaining("call_correction_changed_ck");
         assertThatThrownBy(() -> jdbc.update("""
                 INSERT INTO call_correction (call_id, field, old_value, new_value, call_status, actor_user)
                 VALUES (999, 'name', 'old', 'new', 'PUBLISHED', 'admin')"""))
                 .hasMessageContaining("call_correction_call_fk");
+    }
+
+    /** A candidate on the конечна листа's rejected side, on the open конкурс (csp 2). */
+    private void finallyRejected(long applicationId) {
+        jdbc.update("""
+            INSERT INTO candidate (id, first_name, last_name, email, date_of_birth, citizenship,
+                                   identity_document_type, identity_document_number)
+            VALUES (3, 'Vera', 'V', 'vera@example.mk', DATE '1996-02-11', 'MK', 'NATIONAL_ID', '140')
+            """);
+        jdbc.update("""
+            INSERT INTO application (id, candidate_id, call_study_program_id, application_code, status, submitted_at)
+            VALUES (?, 3, 2, 'INF-0003', 'FINAL_REJECTED', now())
+            """, applicationId);
+    }
+
+    @Test
+    void leaving_a_final_decision_needs_a_written_reason() {
+        // Art. 28(3) and 29(3): the appeal decision and the конечна листа are final. The
+        // administrator may still correct one, but not silently (RC.21).
+        finallyRejected(3L);
+
+        assertThatThrownBy(() -> admin.forceStatus(3L, ApplicationStatus.PRELIMINARY_REJECTED, "admin", null))
+                .hasMessage("admin.error.reasonRequired");
+        assertThatThrownBy(() -> admin.forceStatus(3L, ApplicationStatus.PRELIMINARY_REJECTED, "admin", "too short"))
+                .hasMessage("admin.error.reasonRequired");
+
+        // application_final_override_reason_tg: the database refuses it too
+        assertThatThrownBy(() -> new TransactionTemplate(txManager).executeWithoutResult(tx -> {
+            jdbc.execute("SET LOCAL app.actor_role = 'SYSTEM_ADMIN'");
+            jdbc.execute("SET LOCAL app.actor_user = 'admin'");
+            jdbc.update("UPDATE application SET status = 'PRELIMINARY_REJECTED' WHERE id = 3");
+        })).hasStackTraceContaining("чл. 29");
+
+        admin.forceStatus(3L, ApplicationStatus.PRELIMINARY_REJECTED, "admin",
+                "Решение на советот бр. 12: повторно бодирање по судска одлука");
+        assertThat(jdbc.queryForObject("SELECT status FROM application WHERE id = 3", String.class))
+                .isEqualTo("PRELIMINARY_REJECTED");
     }
 }

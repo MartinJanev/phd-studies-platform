@@ -130,6 +130,14 @@ two words denote the same person, the glossary needs the synonym recorded. If th
 distinct roles (a coordinator who runs admissions vs. a head who signs contracts), then
 `StudyProgram` needs two references and the authorization model needs both.
 
+**Narrowed 2026-12-08 (RC.1, V39).** Whichever answer holds, the Правилник gives the
+раководител no power to decide in the совет's place: Art. 13–14 have them convene the совет
+and sign its acts. So the academic check, the прелиминарни листи and the приговор went back
+to `SP_COUNCIL` alone. The координатор keeps конкурс setup, saving an assessment, T18
+(withdrawal) and the `HEAD` signature on the договор. ⚖️ This departs from the professor's
+spec, which names the координатор for the check in one place; tell the professor when this
+is merged.
+
 ---
 
 ## 5. What happens to the студентско досие when an enrollment is reversed?
@@ -242,10 +250,10 @@ plus dropping V20's trigger.
 
 ## 7. May a конкурс's lifecycle step be reversed?
 
-**Status: open. Encoded reading since TX.11 (V39): C — two steps back, by audited override
+**Status: open. Encoded reading since TX.11 (V51): C — two steps back, by audited override
 only. An assumption taken to close TX.11, not an answer; the professor may still overrule it.**
 
-**What is encoded (V39, TX.11).**
+**What is encoded (V51, TX.11).**
 
 - `ARCHIVED → CLOSED` and `CLOSED → ACTIVE` may be taken back, one step at a time. Nothing
   ever returns to `PUBLISHED` or `DRAFT`: a published конкурс is a public act candidates
@@ -411,7 +419,7 @@ year/semester, and someone must own advancing it. That is a module of its own.
 
 ## 14. Who writes the yearly report, and who receives it?
 
-**Status: half settled. The mentor's report is modelled (V42, TX.21); whether V26 stays is
+**Status: half settled. The mentor's report is modelled (V54, TX.21); whether V26 stays is
 open. Encoded reading (V26): the student writes it, the mentor reviews it, the coordinator
 approves it.**
 
@@ -431,10 +439,69 @@ and its workflow may come from faculty practice rather than from the Прави�
 - If V26 is a faculty practice on top of Art. 47(1), both documents should exist and the
   mentor's report was still missing.
 
-Either way it is the mentor's Art. 47(1) report that was missing — **V42 adds it** as its own
+Either way it is the mentor's Art. 47(1) report that was missing — **V54 adds it** as its own
 table (`mentor_report`): the mentor writes, the совет receives, nobody approves; whether V26 stays is the
 open part. Applied migrations are not edited, so the citation lands in V26's successor, not
 in V26.
+
+## 16. May a конкурс be closed before its рок за пријавување?
+
+**Status: open. Encoded reading (V40): yes. Nothing ties closing (V15's ACTIVE → CLOSED)
+to `submission_deadline`.**
+
+Art. 26(1) forms the прелиминарна листа *„по завршувањето на Конкурсот“*. V40 reads
+„завршување“ as the конкурс's CLOSED status: once closed, no submission is accepted (V27),
+so a list formed then cannot miss a candidate. Art. 30 puts the рок за пријавување on the
+конкурс, and candidates plan by it.
+
+**What breaks if wrong:** a конкурс closed early would cut off candidates who are still
+inside the published рок. The fix is one more check in V15's lifecycle trigger: refuse
+ACTIVE → CLOSED while `now() <= submission_deadline`. It was not added because the live
+demo applies and forms lists on the same конкурс within minutes. That check belongs in V15's
+successor, together with a way for the demo to move time.
+
+## 17. Does the generic elective count towards „минимум 3 различни наставници“?
+
+**Status: open. Encoded reading (V25, unchanged by V41): yes.**
+
+The elaborate's rule 1 asks for *„минимум 3 (тројца) различни наставници на изборните
+предмети“*; its rule 2 limits a teacher to *„најмногу 2 изборни **стручни** предмети“*. Art.
+38(3) of the Правилник leaves the generic courses out of the per-teacher limit, so V41
+narrowed rule 2 to the advanced (KNI, INF) courses. Rule 1 does not say „стручни“, and the
+generic elective is an изборен предмет, so it still counts there.
+
+**What breaks if wrong:** if rule 1 also means the стручни only, a selection whose third
+teacher teaches only the generic course is signed when it should not be. The fix is one
+word in `SelectionRules.evaluate` (count `isAdvanced()` towards `distinct`) and the same
+`catalogue IN ('KNI','INF')` in `sce_min_distinct_teachers_on_sign()`, in a new migration.
+
+## 18. Must the mentor's signed consent be attached?
+
+**Status: open. Encoded reading (V3, V43): no. `mentor_consent.document_ref` is optional.**
+
+Art. 31 says the mentor *„потпишува“* each consent. Today the mentor's click in the system is
+the consent; nothing holds a signed paper. V43 freezes the decision once it has had effect
+but leaves `document_ref` editable, so a scan can be attached later.
+
+**What breaks if wrong:** if the signature must be on paper, a click is not a consent and V3
+admits candidates without one. The fix is a CHECK (or V3's gate) requiring `document_ref`
+when `granted`, plus an upload on the mentor's screen.
+
+## 19. Does a supplement to the mentor list need the Стручен совет again?
+
+**Status: open. Encoded reading (V47): no. The board confirms the list before publication.
+A change while the конкурс is a DRAFT undoes that confirmation. The supplements Art. 46(2)
+allows during the application period do not.**
+
+Art. 8 has the Стручен совет *„ја потврдува листата на слободни ментори“*. Art. 46(2) lets the
+совет supplement the list with new mentors and freed places within the application period,
+and says nothing about confirming the supplement.
+
+**What breaks if wrong:** if every version of the list needs the board, a mentor added after
+publication supervises without a confirmation. The fix is to drop the `c.status = 'DRAFT'`
+condition in `clear_mentor_list_confirmation()`. Then the screens must tell candidates that
+a mentor is "pending confirmation", and decide whether such a mentor can already be
+proposed.
 
 ---
 

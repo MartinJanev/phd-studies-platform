@@ -114,6 +114,9 @@ public class AdminServiceImpl implements AdminService {
         applications.deleteById(applicationId);
     }
 
+    /** The statuses the Правилник makes final (Art. 29(3)) or executed (Art. 32). Mirrors V49. */
+    private static final java.util.Set<String> FINAL = java.util.Set.of("FINAL_ACCEPTED", "FINAL_REJECTED", "ENROLLED");
+
     @Override
     @Transactional
     public void forceStatus(Long applicationId, ApplicationStatus toStatus, String actorUser, String note) {
@@ -125,6 +128,13 @@ public class AdminServiceImpl implements AdminService {
         }
         Application a = applications.findById(applicationId)
                 .orElseThrow(() -> new IllegalArgumentException("no application " + applicationId));
+
+        // Art. 28(3), 29(3): leaving a final decision is a correction of a legal act, and it
+        // needs a written reason (RC.21; V49 refuses it too).
+        boolean carriesItOut = "FINAL_ACCEPTED".equals(a.getStatus()) && toStatus == ApplicationStatus.ENROLLED;
+        if (FINAL.contains(a.getStatus()) && !carriesItOut && (note == null || note.strip().length() < 10)) {
+            throw new IllegalArgumentException("admin.error.reasonRequired");
+        }
 
         // V34 refuses this at the database; said here first so the screen can name the way
         // out instead of "a database rule refused it".
@@ -287,7 +297,7 @@ public class AdminServiceImpl implements AdminService {
                 c::setSelectionCriteria, actorUser);
         correct(c, "otherElements", c.getOtherElements(), blankToNull(text.otherElements()),
                 c::setOtherElements, actorUser);
-        // The English version (TX.19). null = not sent, so left as stored; V40 judges the pair.
+        // The English version (TX.19). null = not sent, so left as stored; V52 judges the pair.
         if (text.organizerUnitEn() != null) {
             correct(c, "organizerUnitEn", c.getOrganizerUnitEn(), blankToNull(text.organizerUnitEn()),
                     c::setOrganizerUnitEn, actorUser);
@@ -301,7 +311,7 @@ public class AdminServiceImpl implements AdminService {
                     c::setOtherElementsEn, actorUser);
         }
 
-        // Art. 20(1): past DRAFT, every Macedonian text needs its English (V40). Checked here as
+        // Art. 20(1): past DRAFT, every Macedonian text needs its English (V52). Checked here as
         // well so the screen can say so in words; the database is the rule.
         if (!"DRAFT".equals(c.getStatus())
                 && (needsEnglish(c.getOrganizerUnit(), c.getOrganizerUnitEn())
@@ -311,7 +321,7 @@ public class AdminServiceImpl implements AdminService {
         }
 
         // Flushed here so a refusal — V15 will not let a published конкурс lose its критериуми,
-        // V40 its English version — is thrown inside this call, and the correction rows roll back with it.
+        // V52 its English version — is thrown inside this call, and the correction rows roll back with it.
         calls.saveAndFlush(c);
     }
 
@@ -351,7 +361,7 @@ public class AdminServiceImpl implements AdminService {
         return callStatusChanges.findAllForDisplay();
     }
 
-    /** Filled in Macedonian and not in English — the pair V40 refuses past DRAFT. */
+    /** Filled in Macedonian and not in English — the pair V52 refuses past DRAFT. */
     private static boolean needsEnglish(String mk, String en) {
         return mk != null && !mk.isBlank() && (en == null || en.isBlank());
     }

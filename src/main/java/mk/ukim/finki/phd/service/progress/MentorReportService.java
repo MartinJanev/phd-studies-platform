@@ -24,7 +24,7 @@ public interface MentorReportService {
 
     /**
      * Save the mentor's draft for one student — the open draft if there is one, a new one
-     * otherwise (one draft at a time per student, V42).
+     * otherwise (one draft at a time per student, V54).
      *
      * @throws org.springframework.security.access.AccessDeniedException when the student is not this mentor's
      * @throws IllegalArgumentException {@code mentorReport.error.year} for a malformed academic year
@@ -32,7 +32,7 @@ public interface MentorReportService {
     MentorReport saveDraft(String mentorUsername, Long studentId, String academicYear, String evaluation);
 
     /**
-     * Submit the draft to the совет. Final: V42 refuses any later change.
+     * Submit the draft to the совет. Final: V54 refuses any later change.
      *
      * @throws IllegalStateException {@code mentorReport.error.empty} without a written evaluation,
      *                               {@code mentorReport.error.submitted} when it already was

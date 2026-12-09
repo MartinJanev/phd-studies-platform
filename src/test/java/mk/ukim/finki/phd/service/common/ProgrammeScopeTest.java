@@ -189,21 +189,22 @@ class ProgrammeScopeTest {
                 .isInstanceOf(AccessDeniedException.class);
         // saving makes no transition, so only the service stands in the way of this one
         assertThatThrownBy(() -> academicReview.saveAssessment(KNI_APP, EnglishProofStatus.PROVEN,
-                HumanDecision.APPROVED, HumanDecision.APPROVED, COORDINATOR, "k.inf"))
+                HumanDecision.APPROVED, HumanDecision.APPROVED, HumanDecision.PENDING, COORDINATOR, "k.inf"))
                 .isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> academicReview.decide(KNI_APP, EnglishProofStatus.PROVEN,
-                HumanDecision.APPROVED, HumanDecision.APPROVED, COORDINATOR, "k.inf"))
+                HumanDecision.APPROVED, HumanDecision.APPROVED, HumanDecision.PENDING, COORDINATOR, "k.inf"))
                 .isInstanceOf(AccessDeniedException.class);
 
         assertThat(status(KNI_APP)).isEqualTo("UNDER_ACADEMIC_REVIEW");
         assertThat(count("SELECT count(*) FROM application_condition_result WHERE application_id = 2")).isZero();
     }
 
+    /** Since RC.1 (V39) the совет concludes the check; the координатор sees it, scoped. */
     @Test
-    void a_coordinator_decides_their_own_programme_and_then_sees_it_among_the_decided() {
+    void a_coordinator_sees_a_decision_on_their_own_programme_among_the_decided() {
         assertThat(academicReview.caseFor(INF_APP, COORDINATOR, "k.inf").open()).isTrue();
         academicReview.decide(INF_APP, EnglishProofStatus.PROVEN, HumanDecision.APPROVED,
-                HumanDecision.APPROVED, COORDINATOR, "k.inf");
+                HumanDecision.APPROVED, HumanDecision.PENDING, ActorRole.SP_COUNCIL, "sovet");
 
         assertThat(status(INF_APP)).isEqualTo("ELIGIBLE");
         assertThat(academicReview.decidedApplications(COORDINATOR, "k.inf"))

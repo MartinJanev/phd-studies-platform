@@ -23,6 +23,10 @@ public interface ApplicationRepository extends JpaRepository<Application, Long> 
     long countByCallStudyProgramIdAndProposedMentorIdAndStatusIn(
             Long callStudyProgramId, Long proposedMentorId, Collection<String> statuses);
 
+    /** Applications still in the procedure that propose this mentor (V47, Art. 46). */
+    long countByCallStudyProgramIdAndProposedMentorIdAndStatusNotIn(
+            Long callStudyProgramId, Long proposedMentorId, Collection<String> statuses);
+
     /**
      * For screens: pulls in the programme and конкурс a template will display. The
      * associations are LAZY and {@code open-in-view} is off, so a plain finder would

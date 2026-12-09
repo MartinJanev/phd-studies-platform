@@ -44,6 +44,7 @@ to settle before continuing — half the confusing failures below are just Docke
 ```sh
 git clone https://github.com/MartinJanev/phd-studies-platform.git
 cd phd-studies-platform
+git checkout seminars-and-annual-conferences   # current work; main holds the last release
 ```
 
 ## 3. Point the build at Java 17
@@ -135,9 +136,10 @@ Every one uses the password **`lozinka`**:
 |---|---|---|
 | `ana` | Кандидат | Apply, add prior education, upload documents, submit |
 | `sluzba` | Административна служба | Check document completeness, send on or reject |
-| `koordinator` | Координатор | Create and publish конкурси; review annual doctoral reports |
+| `koordinator` | Координатор | Create and publish конкурси (publishing needs the Стручен совет's confirmed mentor lists and an English version of every text, V47/V50); review annual doctoral reports |
 | `sovet` | Совет на студиската програма | Eligibility, ranking, прелиминарни листи, приговори |
-| `strucen` | Стручен совет за докторски студии | Confirm and publish the конечна листа |
+| `strucen` | Стручен совет за докторски студии | Confirm each programme's mentor list before a конкурс is published; confirm and publish the конечна листа |
+| `dekan` | Декан | Sign the договор за студирање as the dean (Art. 32(2)) |
 | `mentor` | Ментор | Grant Art. 31 consent; pick and sign an accepted candidate's subjects; review assigned doctoral students' annual reports |
 | `admin` | Систем администратор | Switch into any role, force a status, edit/delete |
 
@@ -195,12 +197,13 @@ the candidate portal — is the reference for how a screen is built.
 ## 9. Branch
 
 ```sh
-git checkout main
+git checkout seminars-and-annual-conferences
 git pull
 git checkout -b feature/TX.4-status-timeline
 ```
 
-**Never commit to `main`.** One branch per task. Put the task ID from `TASKS.md` in the
+**Never commit to `main`.** Work branches off `seminars-and-annual-conferences` and merges
+back into it; that branch goes to `main` as a whole when slice 8 is done. One branch per task. Put the task ID from `TASKS.md` in the
 branch name and the PR title, so the review and the task line up without anyone explaining
 which is which.
 
@@ -409,7 +412,7 @@ here — rejections are the thing that gets audited, and they are legal acts.
 
 ```sh
 git push -u origin feature/TX.4-status-timeline
-gh pr create --base main --fill      # or open it on github.com
+gh pr create --base seminars-and-annual-conferences --fill      # or open it on github.com
 ```
 
 **Reviewers are requested automatically** from `.github/CODEOWNERS` (@MartinJanev,

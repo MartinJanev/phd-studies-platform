@@ -21,10 +21,11 @@ INSERTs/DELETEs a row, never a logic rewrite. Verified: 13/13 SQL assertions in
   from ENROLLED. Reverse: add/remove generated rows.
 - **D4 — legal acts are SP_COUNCIL**, Coordinator stays operational (Art. 23(1)).
   Reverse: change `actor_role` on the affected rows.
-  ⚠️ **Already partly reversed.** `V12__coordinator_academic_review.sql` also granted the
-  academic-review transitions to `COORDINATOR`, so both roles now hold them. That was not a
-  correction of D4 but an acknowledgement that the spec never settled the question — the
-  reversal cost predicted here (rows in `allowed_transition`) is exactly what it cost.
+  **Applied again since V39.** `V12__coordinator_academic_review.sql` had copied every
+  `SP_COUNCIL` edge to `COORDINATOR`, because the spec never settled who performs the
+  academic check. The Правилник does settle it (Art. 11, 19(2), 23(1), 27(2), 28(2)–(3)), so
+  `V39__council_powers_to_council.sql` deleted those copies (RC.1). Both moves cost exactly
+  what this line predicted: rows in `allowed_transition`.
 - **D5 — ELIGIBLE_WITH_EXCEPTION stays an outcome, not a status** — lands on the
   eligibility table in V4, no V2 state.
 - **D6 — actor reaches the trigger** via `SET LOCAL app.actor_role` / `app.actor_user`;
@@ -45,7 +46,7 @@ the service (the argument in
   `allowed_transition` for the acting role, and (b) writes the audit row. The single
   unbypassable funnel.
 
-V10 and V12 have added rows to `allowed_transition` since.
+V10 and V12 have added rows to `allowed_transition` since; V39 removed V12's again.
 
 ## The 14 states
 
@@ -61,16 +62,16 @@ Terminal (no outgoing edge): **ENROLLED, FINAL_REJECTED, WITHDRAWN**.
 |---|---|---|
 | `CANDIDATE` | Кандидат | submit, appeal, confirm enrollment |
 | `ADMIN_OFFICE` | Административна служба | completeness check |
-| `COORDINATOR` | Координатор на студиска програма | operational: creates/configures the конкурс, prepares lists — **and the academic review, see below** |
+| `COORDINATOR` | Координатор на студиска програма | operational: creates/configures the конкурс; may prepare (save) an academic assessment, never conclude it |
 | `SP_COUNCIL` | Совет на студиска програма | the legal acts: eligibility, ranking, preliminary list, appeal decision (Art. 23(1), 27(2), 28) |
 | `DOCTORAL_BOARD` | Стручен совет за докторски студии | determines the final list (Art. 29(2)) |
-| `SYSTEM_ADMIN` | Систем администратор | **any** transition, including backwards moves no regulation provides for (V10). For demos and unblocking development; audited like every other role |
+| `DEAN` | Декан/директор | signs the договор (Art. 32(2)); no transition, like `MENTOR` (V42) |
+| `SYSTEM_ADMIN` | Систем администратор | **any** transition, including backwards moves no regulation provides for (V10). For demos and unblocking development; audited like every other role. Leaving `FINAL_*` or `ENROLLED` needs a written reason in the audit note (V49, Art. 28(3), 29(3)) |
 
-> ⚠️ **`COORDINATOR` is no longer operational-only.** `V12__coordinator_academic_review.sql`
-> grants it the academic-review transitions **as well as** `SP_COUNCIL`, because the
-> professor's spec contradicts itself about who performs them. Both are permitted on
-> purpose, as a deliberate ambiguity. D4 above is therefore no longer applied
-> as written.
+> **`COORDINATOR` is operational again.** V12 had granted it the academic-review and list
+> transitions as well as `SP_COUNCIL`, because the professor's spec contradicts itself. The
+> Правилник makes them acts of the совет and has no координатор, so V39 took them back
+> (RC.1). The координатор may still *save* an assessment, which changes no status.
 
 `Mentor` and `WebsiteAdministrator` drive no status transition — mentor consent is recorded
 on `mentor_consent` (V3) and *gates* the council's and board's moves rather than being a
@@ -87,9 +88,9 @@ Guard = a precondition the trigger (or an existing V1 constraint) enforces beyon
 | T2 | SUBMITTED | UNDER_ADMINISTRATIVE_REVIEW | ADMIN_OFFICE | — | spec ph3.1 |
 | T3 | UNDER_ADMINISTRATIVE_REVIEW | UNDER_ACADEMIC_REVIEW | ADMIN_OFFICE | documents complete | spec ph3.1→3.2 |
 | T4 | UNDER_ADMINISTRATIVE_REVIEW | INELIGIBLE | ADMIN_OFFICE | reason = `INCOMPLETE_DOCUMENTS` | invariant 5 |
-| T5 | UNDER_ACADEMIC_REVIEW | ELIGIBLE | SP_COUNCIL *(and COORDINATOR, V12)* | U1–U5 met (U4 is a human decision) | Art. 23(1); spec ph3.2 |
-| T6 | UNDER_ACADEMIC_REVIEW | INELIGIBLE | SP_COUNCIL *(and COORDINATOR, V12)* | reason ∈ {`INSUFFICIENT_ECTS`, `INSUFFICIENT_GPA`, `NO_ENGLISH_PROOF`, `PRIOR_STUDIES_NOT_APPROPRIATE`, `ADDITIONAL_CONDITIONS_UNMET`, `NO_MENTOR_CAPACITY`} | invariant 5; spec reasons list |
-| T7 | ELIGIBLE | RANKED | SP_COUNCIL *(and COORDINATOR, V12)* | — | spec ph3.3 |
+| T5 | UNDER_ACADEMIC_REVIEW | ELIGIBLE | SP_COUNCIL | U1–U5 met (U4 is a human decision) | Art. 23(1); spec ph3.2 |
+| T6 | UNDER_ACADEMIC_REVIEW | INELIGIBLE | SP_COUNCIL | reason ∈ {`INSUFFICIENT_ECTS`, `INSUFFICIENT_GPA`, `NO_ENGLISH_PROOF`, `PRIOR_STUDIES_NOT_APPROPRIATE`, `ADDITIONAL_CONDITIONS_UNMET`, `NO_MENTOR_CAPACITY`} | invariant 5; spec reasons list |
+| T7 | ELIGIBLE | RANKED | SP_COUNCIL | — | spec ph3.3 |
 | T8 | RANKED | PRELIMINARY_ACCEPTED | SP_COUNCIL | accepted count ≤ `available_slots` (+ mentor capacity, V3) | Art. 20(3), 27(2); spec ph4 |
 | T9 | RANKED | PRELIMINARY_REJECTED | SP_COUNCIL | — | Art. 27(2); spec ph4 |
 | T10 | PRELIMINARY_ACCEPTED | FINAL_ACCEPTED | DOCTORAL_BOARD | — | Art. 29(2) |

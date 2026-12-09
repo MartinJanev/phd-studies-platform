@@ -63,6 +63,7 @@ public interface AcademicReviewService {
                                          EnglishProofStatus englishProof,
                                          HumanDecision appropriateness,
                                          HumanDecision additionalConditions,
+                                         HumanDecision gpaException,
                                          ActorRole role,
                                          String actorUser);
 
@@ -84,6 +85,7 @@ public interface AcademicReviewService {
                                  EnglishProofStatus englishProof,
                                  HumanDecision appropriateness,
                                  HumanDecision additionalConditions,
+                                 HumanDecision gpaException,
                                  ActorRole role,
                                  String actorUser);
 
@@ -124,6 +126,7 @@ public interface AcademicReviewService {
                            boolean decisionRecorded,
                            EnglishProofStatus recordedEnglishProof,
                            HumanDecision recordedAppropriateness,
-                           HumanDecision recordedAdditionalConditions) {
+                           HumanDecision recordedAdditionalConditions,
+                           HumanDecision recordedGpaException) {
     }
 }

@@ -51,6 +51,8 @@
 
  [ ] Конкурси -> open 2026/2027
  [ ] Point at: organiser, selection criteria, 5 deadlines, places per programme
+ [ ] Open the public page (Отворени конкурси) and switch to EN: the конкурс in English
+     (Art. 20(1); a конкурс cannot be published without it, V50)
  [ ] Go back, start a NEW конкурс
  [ ] Click "Рок за пријавување", pick a date
  [ ] Now click "Рок за приговор" -> everything before that date is GREYED OUT
@@ -120,6 +122,11 @@
 --------------------------------------------------------------------------------
 
  [ ] Прелиминарни листи -> Информатика
+     ** The screen first says the конкурс is still open: Art. 26(1) forms the lists
+        „по завршувањето на Конкурсот“. Show that, then: **
+ [ ] [ koordinator ] Конкурси -> 2026/2027 -> advance it ACTIVE, then CLOSED
+     (from now on nobody can apply — that is why the lists may be formed)
+ [ ] Back as sovet: Прелиминарни листи -> Информатика
      ** If you have NOT yet decided Вера, the screen REFUSES to form the lists and
         names who is still under review. Show that first if you can. **
  [ ] 3 eligible candidates, 2 PLACES. Set the order. Form the lists.
@@ -157,8 +164,10 @@
  [ ] As strucen: Стручен совет -> Утврди конечна листа -> Објави
  [ ] As ana: Запишување -> Генерирај договор
  [ ] Try to confirm enrollment with ONE signature -> REFUSED
- [ ] Collect all three:  ana (студент) | koordinator (раководител) | sluzba (декан)
- [ ] Confirm enrollment with a матичен број
+ [ ] Collect all three:  ana (студент) | koordinator (раководител) | dekan (декан)
+     (sluzba sees the договор but has no button: only the dean signs as the dean, V42)
+ [ ] Confirm enrollment -> the матичен број is ASSIGNED (ana does not type it:
+     Art. 89 — the служба keeps the матична книга, V45)
 
  SAY: "Article 32 wants three signatures — the student, the programme head and the dean.
        The refusal at one signature is a trigger counting them at the moment of

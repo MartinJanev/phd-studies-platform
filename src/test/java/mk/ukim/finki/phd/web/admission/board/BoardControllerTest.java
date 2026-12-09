@@ -62,6 +62,8 @@ class BoardControllerTest {
     @MockBean FinalListService finalLists;
     @MockBean ApplicationRepository applications;
     @MockBean CurrentUser currentUser;
+    /** RC.12: the board confirms each programme's mentor list (Art. 8). */
+    @MockBean mk.ukim.finki.phd.service.admission.MentorService mentors;
 
     @BeforeEach
     void stubs() {

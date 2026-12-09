@@ -52,7 +52,7 @@ public class MentorReportServiceImpl implements MentorReportService {
         validateAcademicYear(academicYear);
         DoctoralStudent student = students.findById(studentId)
                 .orElseThrow(() -> new IllegalArgumentException("no doctoral student " + studentId));
-        // V42 refuses it too; refused here so the screen gets a 403 rather than a constraint.
+        // V54 refuses it too; refused here so the screen gets a 403 rather than a constraint.
         if (!mentor.getId().equals(student.getApplication().getProposedMentorId())) {
             throw new AccessDeniedException("this student is not assigned to this mentor");
         }
@@ -74,7 +74,7 @@ public class MentorReportServiceImpl implements MentorReportService {
         if (!report.isDraft()) {
             throw new IllegalStateException("mentorReport.error.submitted");
         }
-        // „писмен извештај“ — V42's mentor_report_evaluation_ck says the same.
+        // „писмен извештај“ — V54's mentor_report_evaluation_ck says the same.
         if (report.getEvaluation().isBlank()) {
             throw new IllegalStateException("mentorReport.error.empty");
         }

@@ -162,7 +162,7 @@ class CallControllerTest {
                 // not a database rule — nothing in the Правилник puts the deadlines before the
                 // start of teaching, so it is not greyed out as if it were law elsewhere.
                 .andExpect(content().string(org.hamcrest.Matchers.containsString(
-                        "data-chain=\"submissionDeadline|preliminaryListDate|appealDeadline|finalListDate|enrollmentDeadline|teachingStartsOn\"")))
+                        "data-chain=\"submissionDeadline|preliminaryListDate|appealDeadline|appealDecisionDeadline|finalListDate|enrollmentDeadline|teachingStartsOn\"")))
                 .andExpect(content().string(org.hamcrest.Matchers.containsString("dd.mm.yyyy")))
                 // and the native control is gone, or the format would follow the browser again
                 .andExpect(content().string(org.hamcrest.Matchers.not(
@@ -319,7 +319,7 @@ class CallControllerTest {
     @WithMockUser(username = "koordinator", roles = "COORDINATOR")
     void an_appeal_decision_deadline_out_of_order_says_where_it_must_fall() throws Exception {
         willThrow(new DataIntegrityViolationException(
-                "ERROR: new row violates check constraint \"call_appeal_decision_deadline_order_ck\""))
+                "ERROR: new row violates check constraint \"call_appeal_decision_deadline_ck\""))
                 .given(calls).updateSchedule(any(), any(), any(), any(), any(), any(), any(), any());
 
         mvc.perform(post("/calls/1/schedule").with(csrf())
@@ -330,7 +330,7 @@ class CallControllerTest {
                         .param("appealDecisionDeadline", "20.06.2030")
                         .param("finalListDate", "10.06.2030")
                         .param("enrollmentDeadline", "15.09.2030"))
-                .andExpect(flash().attribute("errorKey", "constraint.call_appeal_decision_deadline_order_ck"));
+                .andExpect(flash().attribute("errorKey", "constraint.call_appeal_decision_deadline_ck"));
     }
 
     // ---- TX.19: the English version (Art. 20(1)) ------------------------------

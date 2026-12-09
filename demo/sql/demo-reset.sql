@@ -63,6 +63,15 @@ DELETE FROM app_user WHERE email IN
 DELETE FROM candidate WHERE email IN
     ('bojan@example.mk', 'vera@example.mk', 'goran@example.mk', 'marija@example.mk', 'nikola@example.mk');
 
+-- Step 05 closes the конкурс before forming the листи (Art. 26(1), V40), and V15 lets a
+-- конкурс's lifecycle move only forwards, on purpose. A reset is the one place that needs it
+-- backwards, so it lifts that one trigger for this one statement, inside this transaction,
+-- and only for the демо конкурс, which DevDataSeeder created PUBLISHED. Before the inserts
+-- below: a closed конкурс accepts no submission (V27).
+ALTER TABLE call DISABLE TRIGGER call_lifecycle_tg;
+UPDATE call SET status = 'PUBLISHED' WHERE status IN ('ACTIVE', 'CLOSED');
+ALTER TABLE call ENABLE TRIGGER call_lifecycle_tg;
+
 -- Two places, three eligible candidates: the capacity line becomes visible.
 UPDATE call_study_program SET available_slots = 2 WHERE id = 1;   -- ИНФ 2026/2027
 
@@ -85,6 +94,13 @@ SELECT v.username,
   JOIN (VALUES ('bojan@example.mk','bojan'), ('vera@example.mk','vera'),
                ('goran@example.mk','goran'), ('marija@example.mk','marija'),
                ('nikola@example.mk','nikola')) AS v(email, username) ON v.email = c.email;
+
+-- The dean signs the договор (Art. 32(2), V42). A database seeded before V42 has no such
+-- account, so make sure it exists; on a fresh one DevDataSeeder already created it.
+INSERT INTO app_user (username, password_hash, full_name, email, role, active)
+SELECT 'dekan', (SELECT password_hash FROM app_user WHERE username = 'ana'),
+       'Декан', 'dekan@finki.ukim.mk', 'DEAN', TRUE
+ WHERE NOT EXISTS (SELECT 1 FROM app_user WHERE username = 'dekan');
 
 -- ---------------------------------------------------------------------------
 -- The candidatures, staged at the point each screen needs

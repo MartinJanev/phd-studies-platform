@@ -116,8 +116,8 @@ src/main/java/mk/ukim/finki/phd/config/SecurityConfig.java
 
 | Thing | Rule | Example |
 |---|---|---|
-| **Migration** | `V<n>__snake_case.sql`, plain sequential integer. **Claim the number in the group chat first.** Cite the Правилник article in a header comment. **Never edit an applied one** — Flyway checksums them | `V26__call_status_history.sql` |
-| **Branch** | `feature/<task-id>-short-name`, using the ID from `TASKS.md` | `feature/TX.4-status-timeline` |
+| **Migration** | `V<n>__snake_case.sql`, plain sequential integer. **Claim the number in the group chat first.** Cite the Правилник article in a header comment. **Never edit an applied one** — Flyway checksums them | `V29__prior_education_guard.sql` |
+| **Branch** | `feature/<task-id>-short-name`, using the ID from `TASKS.md`, off `seminars-and-annual-conferences` (PR back into it, never into `main`) | `feature/TX.4-status-timeline` |
 | **PR title** | Starts with the task ID | `TX.4 — status history timeline` |
 | **Entity** | Singular, matching the table in `@Table(name = ...)` | `AdmissionListEntry` → `admission_list_entry` |
 | **Service** | Interface `XService` in `service/<section>/`, impl `XServiceImpl` in `service/<section>/impl/` | `AppealService` / `AppealServiceImpl` |
@@ -134,7 +134,7 @@ glossary in [`conventions.md`](conventions.md): don't invent translations and do
 
 ## 4. The migrations, at a glance
 
-Flyway V1–V26, applied. Each cites the regulation article it enforces; each constraint is
+Flyway V1–V32 and V39 onward, applied. Each cites the regulation article it enforces; each constraint is
 tested against a real PostgreSQL 17. **Except V26**, which arrived from upstream with no
 citation and no constraint tests yet.
 
@@ -165,7 +165,27 @@ citation and no constraint tests yet.
 | **V24** | subject enrolment and the mentor's signature |
 | **V25** | the elaborate's four subject-selection rules |
 | **V26** | annual progress reports and conference participation for enrolled students |
+| **V27** | column-scoped triggers re-check only when their columns actually change |
+| **V28** | `application_code` wide enough for every programme code (Art. 26(3)) |
+| **V29** | prior education frozen once the application leaves DRAFT (Art. 21, 23(1)) |
+| **V30** | subject selection locks, so concurrent adds cannot break V25's upper bounds |
+| **V31** | V26's conference guard lets `ON DELETE CASCADE` through |
+| **V32** | `version` columns on `application` and the annual report: JPA refuses a write from a stale copy instead of silently losing the other edit |
+| **V39** | the совет's acts are the совет's again: V12's `COORDINATOR` copies of T5–T9, T13, T14 deleted (RC.1, Art. 11, 23(1), 27(2), 28) |
+| **V40** | a прелиминарна листа only once the конкурс is CLOSED, when nobody can still apply (RC.6, Art. 26(1)) |
+| **V41** | subject selection per the Правилник: generic courses not counted per teacher (Art. 38(3)), the Art. 34(1) structure on signing, at most 30 ECTS a semester (Art. 74(1)); the numbers on `study_program` (RC.4, RC.5) |
+| **V42** | the `DEAN` actor; a DEAN signature on the договор must come from a DEAN account (RC.2, Art. 32(2)) |
+| **V43** | a mentor's consent is frozen once it has had legal effect: INITIAL from admission, FINAL from enrollment (RC.10, Art. 31) |
+| **V44** | after enrollment a subject's signature cannot be withdrawn: changes need a молба and the совет (RC.13, Art. 37(3)-(4)) |
+| **V45** | the матичен број is assigned on enrollment, never typed by the student (RC.11, Art. 89(1)) |
+| **V46** | the рок for deciding приговори, between filing and the конечна листа; overdue appeals are flagged, not refused (RC.9, Art. 30) |
+| **V47** | the mentor list: no additions after the рок за пријавување, no withdrawal under a pending candidate, confirmed by the Стручен совет before publication (RC.12, Art. 8, 46) |
+| **V48** | the 7.50 exception carries the совет's own conditions, and is granted only when the совет finds them met (RC.8, Art. 21) |
+| **V49** | the administrator leaves a final decision only with a written reason in the audit trail (RC.21, Art. 28(3), 29(3)) |
+| **V50** | the конкурс in English: an `_en` twin of every Art. 20(5) text, required for publication (RC.19, Art. 20(1)) |
 
 **There is no V13.** The number was skipped while numbering and never existed in any branch.
-Nothing is missing; don't go looking for it. **The next free number is one past the highest
-in `ls src/main/resources/db/migration/`.**
+Nothing is missing; don't go looking for it. **V33–V38 are claimed on `cross-cutting-tasks`**
+and arrive when it merges, which should happen before V39–V42 reach a shared database
+(Flyway refuses a lower number after a higher one). **The next free number is one past the
+highest claimed, here or on an open branch; claim it in the group chat.**

@@ -28,11 +28,11 @@
         <tr th:each="a : ${applications}">
             <td>
                 <a th:href="@{/council/applications/{id}(id=${a.id})}"
-                   th:text="${a.applicationCode}">INF-0001</a>
+                   th:insert="~{fragments :: appCode(${a.applicationCode}, '#' + ${a.id})}">INF-0001</a>
             </td>
-            <!-- Not anonymised: Art. 26(3) applies to the PUBLISHED листи, and the code↔identity
-                 mapping is expressly known to the совет на студиската програма. This is that
-                 council's own working screen. -->
+            <!-- The name is the совет's working view. The шифра beside it is shown only to the
+                 совет itself (Art. 26(3)); the координатор, who prepares assessments here, sees
+                 the internal id (fragments :: appCode). -->
             <td th:text="|${a.candidate.firstName} ${a.candidate.lastName}|">Ана Стојанова</td>
             <td th:text="${a.callStudyProgram.studyProgram.name}">Информатика</td>
             <td th:text="${#temporals.format(a.submittedAt, 'dd.MM.yyyy HH:mm')}">20.04.2026 10:00</td>

@@ -22,7 +22,6 @@ admission_list_csp_fk
 admission_list_csp_type_uq
 admission_list_final_readiness_tg
 admission_list_immutable_tg
-admission_list_preliminary_readiness_tg
 admission_list_published_shape_ck
 ale_application_fk
 ale_immutable_tg
@@ -137,9 +136,7 @@ professor_first_name_ck
 professor_last_name_ck
 sce_application_fk
 sce_course_fk
-sce_min_distinct_teachers_on_sign_trg
 sce_require_final_accepted_trg
-sce_selection_upper_bounds_trg
 sce_signed_is_frozen_trg
 sce_signed_not_deletable_trg
 scs_contract_fk

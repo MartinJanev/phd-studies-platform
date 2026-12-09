@@ -90,11 +90,12 @@
         </p>
         <button class="btn" type="submit" th:text="#{calls.saveDetails}">Save</button>
     </form>
+
     <p class="hint" th:unless="${editable}" th:text="#{calls.notEditable}">
         A published конкурс can no longer be edited.
     </p>
 
-    <!-- TX.19. Art. 20(1): the English version of the three texts above (V40). -->
+    <!-- TX.19 / RC.19. Art. 20(1): the English version of the texts above (V50, V52). -->
     <h2 id="english" th:text="#{calls.englishHeading}">English version</h2>
     <table>
         <tbody>
@@ -109,6 +110,10 @@
         <tr>
             <th th:text="#{calls.additionalConditions}">Additional conditions (U5)</th>
             <td class="prewrap" th:text="${programme.additionalConditionsEn} ?: '—'">—</td>
+        </tr>
+        <tr>
+            <th th:text="#{calls.gpaExceptionConditions}">Exception conditions</th>
+            <td class="prewrap" th:text="${programme.gpaExceptionConditionsEn} ?: '—'">—</td>
         </tr>
         </tbody>
     </table>
@@ -125,6 +130,10 @@
         <label for="additionalConditionsEn" th:text="#{calls.additionalConditions}">Additional conditions</label>
         <textarea id="additionalConditionsEn" name="additionalConditionsEn" lang="en" rows="3"
                   th:text="${programme.additionalConditionsEn}"></textarea>
+
+        <label for="gpaExceptionConditionsEn" th:text="#{calls.gpaExceptionConditions}">Exception conditions</label>
+        <textarea id="gpaExceptionConditionsEn" name="gpaExceptionConditionsEn" lang="en" rows="2"
+                  th:text="${programme.gpaExceptionConditionsEn}"></textarea>
 
         <p class="hint" th:text="#{calls.englishHint}">Required before publication for every text filled in Macedonian.</p>
         <button class="btn" type="submit" th:text="#{calls.saveDetails}">Save</button>

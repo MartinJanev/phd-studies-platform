@@ -7,7 +7,7 @@
     <p class="notice" th:if="${noticeKey}" th:text="#{${noticeKey}}"></p>
     <p class="error"  th:if="${errorKey}"  th:text="#{${errorKey}}"></p>
 
-    <h1 th:text="${app.applicationCode}">INF-0001</h1>
+    <h1 th:insert="~{fragments :: appCode(${app.applicationCode}, |${app.candidate.firstName} ${app.candidate.lastName}|)}">INF-0001</h1>
     <p class="lead">
         <span th:text="${app.callStudyProgram.studyProgram.name}">Информатика</span>
         · <span th:text="${app.callStudyProgram.call.academicYear}">2026/2027</span>

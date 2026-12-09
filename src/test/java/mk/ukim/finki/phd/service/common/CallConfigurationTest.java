@@ -95,21 +95,21 @@ class CallConfigurationTest {
         Long id = draftCall();
         calls.updateArt20Fields(id, "ФИНКИ, УКИМ", "Просек 60%, истражувачки интерес 40%.", null);
         mentors.accredit(addProgramme(id, INF, null), MENTOR, 3);
-        translate(id);
+        readyToPublish(id);
         return id;
     }
 
     private Long addProgramme(Long callId, long studyProgramId, Short duration) {
         calls.addProgramme(callId, studyProgramId, new CallService.ProgrammeConfig(
                 10, new BigDecimal("60000"), new BigDecimal("300"), new BigDecimal("360"),
-                new BigDecimal("8.00"), null, "B2", duration, null, null, null));
+                new BigDecimal("8.00"), null, "B2", duration, null, null, null, null));
         return jdbc.queryForObject("""
                 SELECT id FROM call_study_program WHERE call_id = ? AND study_program_id = ?
                 """, Long.class, callId, studyProgramId);
     }
 
     /**
-     * Art. 20(1), V40: a конкурс is published with an English version of every text it has.
+     * Art. 20(1), V50/V52: a конкурс is published with an English version of every text it has.
      * Filled in for the конкурс and each of its programmes, so the tests about other
      * publication rules test those rules and not this one. Empty Macedonian texts may still
      * carry English; that is allowed.
@@ -117,13 +117,14 @@ class CallConfigurationTest {
     private void translate(Long callId) {
         calls.updateEnglishText(callId, "Call", "FCSE, UKIM", "Criteria in English.", "Other elements.");
         for (var p : calls.programmesOf(callId)) {
-            calls.updateProgrammeTextEn(p.getId(), "Other fees.", "Admission conditions.", "Additional conditions.");
+            calls.updateProgrammeTextEn(p.getId(), "Other fees.", "Admission conditions.", "Additional conditions.",
+                    "Conditions for the GPA exception.");
         }
     }
 
     /** The coordinator's publish step, with the English version in place. */
     private void publish(Long callId) {
-        translate(callId);
+        readyToPublish(callId);
         calls.advance(callId, "PUBLISHED", "koordinator");
     }
 
@@ -287,6 +288,7 @@ class CallConfigurationTest {
     void publicationIsRefusedWithoutStudyProgrammes() {
         Long id = draftCall();
         calls.updateArt20Fields(id, "ФИНКИ, УКИМ", "Критериуми.", null);
+        english(id);
 
         // Art. 20(5): a конкурс with no programmes advertises no places.
         assertThatThrownBy(() -> publish(id))
@@ -300,6 +302,7 @@ class CallConfigurationTest {
         Long id = draftCall();
         calls.updateArt20Fields(id, "ФИНКИ, УКИМ", "Критериуми.", null);
         addProgramme(id, INF, null);
+        english(id);
 
         assertThatThrownBy(() -> publish(id))
                 .hasMessageContaining("без акредитирани ментори");
@@ -320,6 +323,7 @@ class CallConfigurationTest {
     void publicationIsRefusedWithoutSelectionCriteria() {
         Long id = draftCall();
         mentors.accredit(addProgramme(id, INF, null), MENTOR, 3);
+        readyToPublish(id);
         // Everything else is in place; only the criteria are missing.
         assertThatThrownBy(() -> publish(id))
                 .hasMessageContaining("call_selection_criteria_required_ck");
@@ -358,7 +362,7 @@ class CallConfigurationTest {
     }
 
     // -----------------------------------------------------------------
-    // TX.11 — stepping back, and the lifecycle history (V39)
+    // TX.11 — stepping back, and the lifecycle history (V51)
     // -----------------------------------------------------------------
 
     /** A конкурс driven all the way to ARCHIVED by the coordinator. */
@@ -501,16 +505,17 @@ class CallConfigurationTest {
     }
 
     // -----------------------------------------------------------------
-    // TX.19 — the English version (Art. 20(1), V40 call_english_version_tg)
+    // TX.19 — the English version (Art. 20(1), V50 + V52 call_zenglish_version_tg)
     // -----------------------------------------------------------------
 
-    /** Everything publication needs except the English version. */
+    /** Everything publication needs except the English version (Art. 8 included). */
     private Long untranslatedCall() {
         Long id = draftCall();
         calls.updateArt20Fields(id, "ФИНКИ, УКИМ", "Просек 60%, истражувачки интерес 40%.", null);
         Long csp = addProgramme(id, INF, null);
         mentors.accredit(csp, MENTOR, 3);
         calls.updateProgrammeText(csp, null, "Завршен втор циклус, 300 ЕКТС.", null);
+        confirmMentorLists(id);   // Art. 8 (RC.12), so only Art. 20(1) stands in the way
         return id;
     }
 
@@ -533,14 +538,14 @@ class CallConfigurationTest {
     void anEmptyMacedonianTextNeedsNoTranslation() {
         Long id = untranslatedCall();
         calls.updateEnglishText(id, "Call", "FCSE, UKIM", "GPA 60%, research interest 40%.", null);
-        calls.updateProgrammeTextEn(calls.programmesOf(id).get(0).getId(), null, "Completed second cycle, 300 ECTS.", null);
+        calls.updateProgrammeTextEn(calls.programmesOf(id).get(0).getId(), null, "Completed second cycle, 300 ECTS.", null, null);
 
         assertThat(calls.missingEnglish(id)).isEmpty();
         calls.advance(id, "PUBLISHED", "koordinator");
         assertThat(status(id)).isEqualTo("PUBLISHED");
     }
 
-    /** The rule belongs to the database (call_english_version_tg), so plain SQL meets it too. */
+    /** The rule belongs to the database (call_zenglish_version_tg), so plain SQL meets it too. */
     @Test
     void theDatabaseRefusesPublicationWithoutTheEnglishVersionEvenWithoutTheService() {
         Long id = untranslatedCall();
@@ -576,7 +581,7 @@ class CallConfigurationTest {
         assertThatThrownBy(() -> calls.updateEnglishText(id, "Call", "FCSE", "Criteria.", null))
                 .hasMessageContaining("DRAFT");
         Long csp = calls.programmesOf(id).get(0).getId();
-        assertThatThrownBy(() -> calls.updateProgrammeTextEn(csp, null, "Conditions.", null))
+        assertThatThrownBy(() -> calls.updateProgrammeTextEn(csp, null, "Conditions.", null, null))
                 .hasMessageContaining("DRAFT");
     }
 
@@ -589,7 +594,7 @@ class CallConfigurationTest {
     }
 
     // -----------------------------------------------------------------
-    // TX.20 — the рок за одлучување по приговори (Art. 30, V41)
+    // TX.20 — the рок за одлучување по приговори (Art. 30, V46 + V53)
     // -----------------------------------------------------------------
 
     private Instant appealDeadline(Long id) {
@@ -616,7 +621,7 @@ class CallConfigurationTest {
                 .hasMessage("calls.error.appealDecisionDeadlineRequired");
     }
 
-    /** call_appeal_decision_deadline_order_ck: after filing closes, no later than the конечна листа. */
+    /** call_appeal_decision_deadline_ck: after filing closes, no later than the конечна листа. */
     @Test
     void itFallsAfterTheAppealDeadlineAndNoLaterThanTheFinalList() {
         Long id = draftCall();
@@ -625,10 +630,10 @@ class CallConfigurationTest {
 
         assertThatThrownBy(() -> jdbc.update("UPDATE call SET appeal_decision_deadline = ? WHERE id = ?",
                 java.sql.Timestamp.from(appeal), id))
-                .hasMessageContaining("call_appeal_decision_deadline_order_ck");
+                .hasMessageContaining("call_appeal_decision_deadline_ck");
         assertThatThrownBy(() -> jdbc.update("UPDATE call SET appeal_decision_deadline = ? WHERE id = ?",
                 java.sql.Timestamp.from(finalList.plusSeconds(1)), id))
-                .hasMessageContaining("call_appeal_decision_deadline_order_ck");
+                .hasMessageContaining("call_appeal_decision_deadline_ck");
 
         // the same moment as the конечна листа is allowed: the совет may decide on the day
         jdbc.update("UPDATE call SET appeal_decision_deadline = ? WHERE id = ?", java.sql.Timestamp.from(finalList), id);
@@ -714,9 +719,100 @@ class CallConfigurationTest {
         Long id = draftCall("2031/2032", LocalDate.now().plusMonths(2));
         calls.updateArt20Fields(id, "ФИНКИ, УКИМ", "Критериуми.", null);
         mentors.accredit(addProgramme(id, INF, null), MENTOR, 3);
+        readyToPublish(id);
 
         assertThatThrownBy(() -> publish(id))
                 .hasMessageContaining("call_published_5_months_ck");
+    }
+
+    // ── Art. 8: the Стручен совет confirms the mentor list before publication (RC.12) ─────
+
+    /** Art. 8: „ја потврдува листата на слободни ментори“ — done before every publication. */
+    private void confirmMentorLists(Long callId) {
+        jdbc.queryForList("SELECT id FROM call_study_program WHERE call_id = ?", Long.class, callId)
+                .forEach(csp -> mentors.confirmMentorList(csp, "strucen"));
+    }
+
+    @Test
+    void publicationNeedsTheBoardsConfirmationOfTheMentorList() {
+        Long id = draftCall();
+        calls.updateArt20Fields(id, "ФИНКИ, УКИМ", "Критериуми.", null);
+        mentors.accredit(addProgramme(id, INF, null), MENTOR, 3);   // not confirmed
+
+        assertThatThrownBy(() -> calls.advance(id, "PUBLISHED", "koordinator"))
+                .hasMessage("calls.error.mentorListUnconfirmed");
+        // call_mentor_list_confirmed_tg: the database refuses it too
+        assertThatThrownBy(() -> jdbc.update(
+                "UPDATE call SET status = 'PUBLISHED', published_on = current_date WHERE id = ?", id))
+                .hasStackTraceContaining("чл. 8");
+
+        readyToPublish(id);
+        calls.advance(id, "PUBLISHED", "koordinator");
+        assertThat(status(id)).isEqualTo("PUBLISHED");
+    }
+
+    @Test
+    void aListChangedAfterConfirmationMustBeConfirmedAgain() {
+        Long id = publishableCall();   // confirmed
+        Long csp = jdbc.queryForObject("SELECT id FROM call_study_program WHERE call_id = ?", Long.class, id);
+        mentors.accredit(csp, MENTOR, 4);
+
+        assertThatThrownBy(() -> calls.advance(id, "PUBLISHED", "koordinator"))
+                .hasMessage("calls.error.mentorListUnconfirmed");
+    }
+
+    // ── Art. 20(1): the конкурс is published in English too (RC.19) ──────────────────────
+
+    /** Art. 20(1): an English counterpart for every text the конкурс states in Macedonian. */
+    private void english(Long callId) {
+        calls.updateEnglishVersion(callId, "FINKI, UKIM", "GPA 60%, research interest 40%.",
+                "Applications are submitted electronically.");
+        jdbc.queryForList("SELECT id FROM call_study_program WHERE call_id = ?", Long.class, callId)
+                .forEach(csp -> calls.updateProgrammeTextEn(csp, "Other fees.", "Admission conditions.",
+                        "Additional conditions.", "Conditions for the GPA exception."));
+    }
+
+    /** Everything publication needs that these tests do not test: Art. 8 and Art. 20(1). */
+    private void readyToPublish(Long callId) {
+        confirmMentorLists(callId);
+        translate(callId);
+    }
+
+    @Test
+    void publicationNeedsTheEnglishVersion() {
+        Long id = draftCall();
+        calls.updateArt20Fields(id, "ФИНКИ, УКИМ", "Критериуми.", null);
+        mentors.accredit(addProgramme(id, INF, null), MENTOR, 3);
+        confirmMentorLists(id);   // everything but the English version
+
+        assertThatThrownBy(() -> calls.advance(id, "PUBLISHED", "koordinator"))
+                .hasMessage("calls.error.englishMissing");
+        // call_zenglish_version_tg: the database refuses it too
+        assertThatThrownBy(() -> jdbc.update(
+                "UPDATE call SET status = 'PUBLISHED', published_on = current_date WHERE id = ?", id))
+                .hasStackTraceContaining("чл. 20");
+
+        english(id);
+        calls.advance(id, "PUBLISHED", "koordinator");
+        assertThat(status(id)).isEqualTo("PUBLISHED");
+    }
+
+    @Test
+    void aProgrammeTextInMacedonianNeedsItsEnglishToo() {
+        Long id = draftCall();
+        calls.updateArt20Fields(id, "ФИНКИ, УКИМ", "Критериуми.", null);
+        Long csp = addProgramme(id, INF, null);
+        mentors.accredit(csp, MENTOR, 3);
+        confirmMentorLists(id);
+        calls.updateEnglishVersion(id, "FINKI, UKIM", "Criteria.", null);
+        calls.updateProgrammeText(csp, null, "Услови за запишување.", null);   // no English yet
+
+        assertThatThrownBy(() -> calls.advance(id, "PUBLISHED", "koordinator"))
+                .hasMessage("calls.error.englishMissing");
+
+        calls.updateProgrammeTextEn(csp, null, "Admission conditions.", null, null);
+        calls.advance(id, "PUBLISHED", "koordinator");
+        assertThat(status(id)).isEqualTo("PUBLISHED");
     }
 
     // -----------------------------------------------------------------

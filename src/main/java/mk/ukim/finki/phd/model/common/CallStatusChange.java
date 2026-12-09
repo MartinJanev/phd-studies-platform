@@ -17,7 +17,7 @@ import java.time.Instant;
 import java.util.Objects;
 
 /**
- * One step of a конкурс's lifecycle, forward or back. Maps {@code call_status_change} (V39).
+ * One step of a конкурс's lifecycle, forward or back. Maps {@code call_status_change} (V51).
  *
  * <p>Read-only from Java: the rows are written by {@code call_status_change_tg} whenever
  * {@code call.status} changes, so no writer can skip them. A step back carries a reason.

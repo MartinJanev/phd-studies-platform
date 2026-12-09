@@ -176,13 +176,14 @@ public class CallController {
                                @RequestParam BigDecimal ectsMinIntegrated,
                                @RequestParam BigDecimal gpaMin,
                                @RequestParam(required = false) BigDecimal gpaMinException,
+                               @RequestParam(required = false) String gpaExceptionConditions,
                                @RequestParam(defaultValue = "B2") String englishLevelMin,
                                @RequestParam(required = false) Short studyDurationYears,
                                RedirectAttributes redirect) {
         try {
             calls.addProgramme(id, studyProgramId, new CallService.ProgrammeConfig(
                     availableSlots, tuitionAmount, ectsMin, ectsMinIntegrated, gpaMin, gpaMinException,
-                    englishLevelMin, studyDurationYears, null, null, null));
+                    englishLevelMin, studyDurationYears, null, null, null, gpaExceptionConditions));
             redirect.addFlashAttribute("noticeKey", "calls.programmeAdded");
         } catch (RuntimeException e) {
             redirect.addFlashAttribute("errorKey", errorKeys.of(e, "calls.error.programme"));
@@ -236,6 +237,24 @@ public class CallController {
         return "redirect:/calls/" + id + "/programmes/" + cspId;
     }
 
+    /** Art. 20(1): one programme's texts in English (TX.19, RC.19). DRAFT only. */
+    @PostMapping("/{id}/programmes/{cspId}/text-en")
+    public String updateProgrammeTextEn(@PathVariable Long id, @PathVariable Long cspId,
+                                        @RequestParam(required = false) String otherFeesEn,
+                                        @RequestParam(required = false) String admissionConditionsEn,
+                                        @RequestParam(required = false) String additionalConditionsEn,
+                                        @RequestParam(required = false) String gpaExceptionConditionsEn,
+                                        RedirectAttributes redirect) {
+        try {
+            calls.updateProgrammeTextEn(cspId, otherFeesEn, admissionConditionsEn, additionalConditionsEn,
+                    gpaExceptionConditionsEn);
+            redirect.addFlashAttribute("noticeKey", "calls.detailsSaved");
+        } catch (RuntimeException e) {
+            redirect.addFlashAttribute("errorKey", errorKeys.of(e, "calls.error.text"));
+        }
+        return "redirect:/calls/" + id + "/programmes/" + cspId + "#english";
+    }
+
     /** Art. 20(5) per-programme prose: другите давачки, услови, дополнителни услови. */
     @PostMapping("/{id}/programmes/{cspId}/text")
     public String updateProgrammeText(@PathVariable Long id, @PathVariable Long cspId,
@@ -250,22 +269,6 @@ public class CallController {
             redirect.addFlashAttribute("errorKey", errorKeys.of(e, "calls.error.text"));
         }
         return "redirect:/calls/" + id + "/programmes/" + cspId;
-    }
-
-    /** Art. 20(1): the English version of one programme's texts (TX.19). DRAFT only. */
-    @PostMapping("/{id}/programmes/{cspId}/text-en")
-    public String updateProgrammeTextEn(@PathVariable Long id, @PathVariable Long cspId,
-                                        @RequestParam(required = false) String otherFeesEn,
-                                        @RequestParam(required = false) String admissionConditionsEn,
-                                        @RequestParam(required = false) String additionalConditionsEn,
-                                        RedirectAttributes redirect) {
-        try {
-            calls.updateProgrammeTextEn(cspId, otherFeesEn, admissionConditionsEn, additionalConditionsEn);
-            redirect.addFlashAttribute("noticeKey", "calls.detailsSaved");
-        } catch (RuntimeException e) {
-            redirect.addFlashAttribute("errorKey", errorKeys.of(e, "calls.error.text"));
-        }
-        return "redirect:/calls/" + id + "/programmes/" + cspId + "#english";
     }
 
     @GetMapping("/{id}/programmes/{cspId}/mentors")

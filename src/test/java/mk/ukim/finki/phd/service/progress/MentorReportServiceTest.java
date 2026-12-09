@@ -23,7 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * TX.21: the mentor's written yearly report to the совет (Art. 47(1)), through V42's real guards.
+ * TX.21: the mentor's written yearly report to the совет (Art. 47(1)), through V54's real guards.
  *
  * <p>Ana (student 1) and Bojan (student 2) were admitted under mentor 1 ({@code mentor1});
  * Vera (student 3) under mentor 2 ({@code mentor2}), and enrolled only in 2026.
@@ -58,7 +58,7 @@ class MentorReportServiceTest {
                      study_program RESTART IDENTITY CASCADE
             """);
         // Students who enrolled earlier: the admission gates are not under test, so the rows
-        // are placed with the triggers off for this transaction only. V42's guard is live.
+        // are placed with the triggers off for this transaction only. V54's guard is live.
         new TransactionTemplate(txManager).executeWithoutResult(tx -> {
             jdbc.execute("SET LOCAL session_replication_role = replica");
             jdbc.execute("""
@@ -116,7 +116,7 @@ class MentorReportServiceTest {
         assertThat(service.reportsFor("mentor2")).isEmpty();
     }
 
-    /** V42 {@code mentor_report_guard_tg}: the author is the student's mentor, checked below the service too. */
+    /** V54 {@code mentor_report_guard_tg}: the author is the student's mentor, checked below the service too. */
     @Test
     void the_database_refuses_a_report_by_someone_other_than_the_students_mentor() {
         assertThatThrownBy(() -> jdbc.update(
@@ -144,7 +144,7 @@ class MentorReportServiceTest {
         assertThat(filed.getSubmittedAt()).isNotNull();
     }
 
-    /** V42 {@code mentor_report_evaluation_ck}: „писмен извештај“. */
+    /** V54 {@code mentor_report_evaluation_ck}: „писмен извештај“. */
     @Test
     void an_empty_report_is_not_submitted() {
         MentorReport draft = service.saveDraft("mentor1", ANA, YEAR, "   ");
@@ -157,7 +157,7 @@ class MentorReportServiceTest {
                 .hasMessageContaining("mentor_report_evaluation_ck");
     }
 
-    /** V42 {@code mentor_report_submitted_shape_ck}: submitted exactly when it says by whom and when. */
+    /** V54 {@code mentor_report_submitted_shape_ck}: submitted exactly when it says by whom and when. */
     @Test
     void a_submitted_report_says_who_submitted_it_and_when() {
         MentorReport draft = written(ANA);
@@ -166,7 +166,7 @@ class MentorReportServiceTest {
                 .hasMessageContaining("mentor_report_submitted_shape_ck");
     }
 
-    /** V42 {@code mentor_report_guard_tg}: once with the совет, the report is the совет's record. */
+    /** V54 {@code mentor_report_guard_tg}: once with the совет, the report is the совет's record. */
     @Test
     void a_submitted_report_cannot_be_changed_or_deleted() {
         MentorReport draft = written(ANA);
@@ -192,7 +192,7 @@ class MentorReportServiceTest {
         assertThat(service.reportsFor("mentor1")).hasSize(2).noneMatch(MentorReport::isDraft);
     }
 
-    /** V42 {@code mentor_report_status_ck}: a draft or submitted — no approval state exists to be in. */
+    /** V54 {@code mentor_report_status_ck}: a draft or submitted — no approval state exists to be in. */
     @Test
     void there_is_no_approved_or_returned_state() {
         MentorReport draft = written(ANA);
@@ -203,7 +203,7 @@ class MentorReportServiceTest {
                 .hasMessageContaining("mentor_report_status_ck");
     }
 
-    /** V42 {@code mentor_report_one_draft_uq}: one draft at a time per student. */
+    /** V54 {@code mentor_report_one_draft_uq}: one draft at a time per student. */
     @Test
     void the_database_holds_one_draft_per_student() {
         written(ANA);
@@ -213,7 +213,7 @@ class MentorReportServiceTest {
                 .hasMessageContaining("mentor_report_one_draft_uq");
     }
 
-    /** V42 {@code mentor_report_year_ck}. */
+    /** V54 {@code mentor_report_year_ck}. */
     @Test
     void the_academic_year_is_two_consecutive_years() {
         assertThatThrownBy(() -> service.saveDraft("mentor1", ANA, "2025/2027", "x"))
@@ -259,7 +259,7 @@ class MentorReportServiceTest {
 
     // ---- Kept, never cascaded ---------------------------------------------------
 
-    /** V42 {@code mentor_report_student_fk} (ON DELETE RESTRICT), and undoEnrollment's own refusal. */
+    /** V54 {@code mentor_report_student_fk} (ON DELETE RESTRICT), and undoEnrollment's own refusal. */
     @Test
     void a_student_reported_on_to_the_council_is_not_unenrolled() {
         written(ANA);
@@ -271,7 +271,7 @@ class MentorReportServiceTest {
     }
 
     /**
-     * V42 {@code mentor_report_mentor_fk} (ON DELETE RESTRICT). Mentor 3 is referenced by
+     * V54 {@code mentor_report_mentor_fk} (ON DELETE RESTRICT). Mentor 3 is referenced by
      * nothing but the report, placed past the trigger, so the FK is the only thing refusing.
      */
     @Test

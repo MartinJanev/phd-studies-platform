@@ -28,9 +28,10 @@ VALUES (1, '2026/2027', 'Конкурс', 'Call', 'PUBLISHED', DATE '2026-03-01'
         TIMESTAMPTZ '2026-06-10 12:00+02', TIMESTAMPTZ '2026-09-15 23:59+02', 'Просек и релевантност на истражувачкиот интерес.');
 -- csp 1 (INF) GRANTS the 7.50 exception; csp 2 (KNI) does NOT.
 INSERT INTO call_study_program (id, call_id, study_program_id, available_slots, tuition_amount,
-                                ects_min, ects_min_integrated, gpa_min, gpa_min_exception, english_level_min) VALUES
-  (1, 1, 1, 10, 60000, 300, 360, 8.00, 7.50, 'B2'),
-  (2, 1, 2, 10, 60000, 300, 360, 8.00, NULL, 'B2');
+                                ects_min, ects_min_integrated, gpa_min, gpa_min_exception, english_level_min,
+                                gpa_exception_conditions) VALUES
+  (1, 1, 1, 10, 60000, 300, 360, 8.00, 7.50, 'B2', 'Објавен научен труд од областа.'),
+  (2, 1, 2, 10, 60000, 300, 360, 8.00, NULL, 'B2', NULL);
 INSERT INTO candidate (id, first_name, last_name, email, date_of_birth, citizenship,
                        identity_document_type, identity_document_number)
 SELECT g, 'C'||g, 'T', 'c'||g||'@e.mk', DATE '1997-01-01', 'MK', 'NATIONAL_ID', '9'||g FROM generate_series(1,4) g;
