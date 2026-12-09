@@ -105,6 +105,25 @@ wherever a constraint can express them, in the database.
 7. **Configuration over code.** Conditions, criteria, required documents, slot counts and
    deadlines are configured per `Call` / `StudyProgram`.
 
+   **The one deliberate exception: Art. 20(4)'s five months** (`call_published_5_months_ck`,
+   V1, `INTERVAL '5 months'` in the CHECK). It stays in the schema, for three reasons:
+   - **It is not a condition the конкурс publishes; it is a rule the конкурс must obey.**
+     ECTS, GPA, the English level and the U5 conditions are configured per
+     `call_study_program` because Art. 20(5) puts the *услови за запишување* in each конкурс
+     and the Правилник lets them differ by programme (the 7.50 exception, 360 ECTS for
+     integrated studies, Art. 22's additional conditions). Art. 20(4) binds the faculty's
+     publication of every конкурс alike and has no per-конкурс or per-programme value.
+   - **Configuring it could only weaken it.** A per-конкурс value would still need a floor of
+     five months to stay lawful, so it could never be anything but five months or more — and
+     "more" is already allowed, since publishing earlier satisfies the CHECK. The setting
+     would only add a way to undercut the law.
+   - **It changes only when the Правилник does,** and an amended Правилник is a migration,
+     like every other rule encoded from it (the lifecycle, the transition matrix).
+
+   This applies to universal Правилник rules only. A number the Правилник lets a programme
+   or a конкурс set belongs in configuration. If a later Правилник lets the notice period
+   vary, move it then, onto `call`, with five months as the default.
+
 ### Eligibility conditions
 
 | | Condition | Computed? |
