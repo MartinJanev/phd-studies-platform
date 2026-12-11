@@ -174,6 +174,27 @@ src/main/java/mk/ukim/finki/phd/service/admission/impl/CandidateApplicationServi
 src/main/resources/templates/candidate/application-detail.html
 ```
 
+### E-mail (optional)
+
+The app sends its e-mails itself, but it hands each one to an **SMTP mail server**, which
+delivers it to the inbox. Until a mail server is configured, the default
+`phd.mail.transport=log` only writes one log line per mail (masked address and subject,
+never the body) instead of sending it. So you need nothing extra to run the app, and a
+test copy with demo data can never e-mail a real person.
+
+To see the mails the app sends, run **Mailpit**. It is a mail server for development: it
+catches everything and shows it in a browser, and nothing reaches a real inbox:
+
+```sh
+docker run -d --name phd-mail -p 1025:1025 -p 8025:8025 axllent/mailpit
+./mvnw spring-boot:run "-Dspring-boot.run.profiles=dev,mailpit"   # quoted: PowerShell splits it otherwise
+```
+
+Open **http://localhost:8025** to read the mails. The settings are in
+`src/main/resources/application-mailpit.properties`. Production needs FINKI's SMTP relay and
+sender address instead (open question E6 in
+[`notes/seminars-conferences-tasks.md`](notes/seminars-conferences-tasks.md)).
+
 ## 7. Run the whole test suite
 
 Now that Docker is up, run everything. This boots a throwaway PostgreSQL 17 via

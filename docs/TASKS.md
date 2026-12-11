@@ -490,7 +490,7 @@ what still bites:
 
 | ☐ | Step | # | Task | Size | Blocked by | Files |
 |---|---|---|---|---|---|---|
-| ☐ | 26 | **A42.8a** | **Mail infrastructure.** `spring-boot-starter-mail`, `phd.mail.*` / `spring.mail.*`, `Mailer` with `LoggingMailer` and `SmtpMailer`, Mailpit for dev | S | E1, E6 | `pom.xml`, `config/`, `service/` |
+| ✅ | 26 | **A42.8a** | **Mail infrastructure.** `spring-boot-starter-mail`, `phd.mail.*` / `spring.mail.*`, `Mailer` with `LoggingMailer` and `SmtpMailer`, Mailpit for dev. *Built with `phd.mail.transport=log` as the default; E6 (FINKI's relay and sender address) is still open and only changes properties, not code* | S | E1, E6 | `pom.xml`, `config/`, `service/` |
 | ☐ | 26 | **A42.8b** | **`notification_outbox` migration.** `recipient_user_id` (FK `app_user`), address at send time, template, JSON params, locale, status PENDING / SENT / FAILED / NO_ADDRESS, attempts, `last_error`, timestamps, source link | S | E1, E2 | `db/migration/` |
 | ☐ | 27 | **A42.8c** | **`NotificationService.enqueue(...)`.** Outbox row plus in-app notice in the caller's transaction; recipients resolved through `app_user`; duplicates removed by `lower(email)` | M | A42.8b, E3, E4 | `service/` |
 | ☐ | 28 | **A42.8d** | **Dispatcher.** `@EnableScheduling`, batches with `SKIP LOCKED`, retry with backoff, FAILED after N attempts; tests with `LoggingMailer` | M | A42.8a, A42.8b | `service/impl/` |
