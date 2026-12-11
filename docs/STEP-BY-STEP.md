@@ -44,7 +44,7 @@ to settle before continuing — half the confusing failures below are just Docke
 ```sh
 git clone https://github.com/MartinJanev/phd-studies-platform.git
 cd phd-studies-platform
-git checkout seminars-and-annual-conferences   # current work; main holds the last release
+git checkout develop   # current work; main holds the last release
 ```
 
 ## 3. Point the build at Java 17
@@ -197,12 +197,12 @@ the candidate portal — is the reference for how a screen is built.
 ## 9. Branch
 
 ```sh
-git checkout seminars-and-annual-conferences
+git checkout develop
 git pull
 git checkout -b feature/TX.4-status-timeline
 ```
 
-**Never commit to `main`.** Work branches off `seminars-and-annual-conferences` and merges
+**Never commit to `main`.** Work branches off `develop` and merges
 back into it; that branch goes to `main` as a whole when slice 8 is done. One branch per task. Put the task ID from `TASKS.md` in the
 branch name and the PR title, so the review and the task line up without anyone explaining
 which is which.
@@ -412,7 +412,7 @@ here — rejections are the thing that gets audited, and they are legal acts.
 
 ```sh
 git push -u origin feature/TX.4-status-timeline
-gh pr create --base seminars-and-annual-conferences --fill      # or open it on github.com
+gh pr create --base develop --fill      # or open it on github.com
 ```
 
 **Reviewers are requested automatically** from `.github/CODEOWNERS` (@MartinJanev,

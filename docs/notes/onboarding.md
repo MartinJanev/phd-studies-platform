@@ -117,7 +117,7 @@ src/main/java/mk/ukim/finki/phd/config/SecurityConfig.java
 | Thing | Rule | Example |
 |---|---|---|
 | **Migration** | `V<n>__snake_case.sql`, plain sequential integer. **Claim the number in the group chat first.** Cite the Правилник article in a header comment. **Never edit an applied one** — Flyway checksums them | `V29__prior_education_guard.sql` |
-| **Branch** | `feature/<task-id>-short-name`, using the ID from `TASKS.md`, off `seminars-and-annual-conferences` (PR back into it, never into `main`) | `feature/TX.4-status-timeline` |
+| **Branch** | `feature/<task-id>-short-name`, using the ID from `TASKS.md`, off `develop` (PR back into it, never into `main`) | `feature/TX.4-status-timeline` |
 | **PR title** | Starts with the task ID | `TX.4 — status history timeline` |
 | **Entity** | Singular, matching the table in `@Table(name = ...)` | `AdmissionListEntry` → `admission_list_entry` |
 | **Service** | Interface `XService` in `service/<section>/`, impl `XServiceImpl` in `service/<section>/impl/` | `AppealService` / `AppealServiceImpl` |
