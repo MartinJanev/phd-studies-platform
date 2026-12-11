@@ -281,6 +281,20 @@ what still bites:
   version to write. Note it also makes `AcademicReviewServiceTest`'s
   "a_recorded_decision_is_shown_as_stored_even_if_the_data_changes_underneath_it" scenario
   impossible, so that test needs rewriting in the same change.
+- **RC.18 is done for Art. 45 (V55). What it decided, and what it left.**
+  - **The data is the elaborate's Табела 8.1**, seeded as reference data like V23: 46
+    accredited mentors with their звање and the Одбор's решение. Three of them (Илиевска,
+    П. Рибарски, Китановски) are not in Табела 7.1 and are added as professors. Табела 8.2
+    (six pending requests) is not seeded: those people are not accredited yet.
+  - **Two columns carry Art. 45(1):** `academic_rank` (FULL, ASSOCIATE, ASSISTANT) and
+    `retired`. Employment *„во мирување“* is eligible at both ranks, so it has no column.
+  - **Checked where the list is made:** `call_study_program_mentor_eligibility_tg` and
+    `MentorServiceImpl.accredit` refuse a доцент or a retired вонреден професор, and the
+    picker no longer offers them. A rank changed after the list is made is not re-checked.
+  - **Left open.** A missing решение or звање is let through (open question #20). Art. 13(3)
+    waits on #4: there is no раководител person to check. *„Од соодветната научна област“*
+    has no data.
+  - **Tests.** The four SQL scripts that seed their own mentors first delete V55's.
 - **TX.21 is done (V54). What it decided, and what it left.**
   - **The article is 47(1), not 45.** `regulations.pdf` has the duty under Член 47 став 1;
     Art. 45 is who may be a mentor (RC.18). #14 is corrected.
@@ -404,7 +418,7 @@ what still bites:
 | 🟡 | **RC.15** | **The student status lifecycle.** Art. 76 (6 years + up to 2), 77–78 мирување (clock stops), 79 прекин, 86 престанок. **Built (V35, `/students/**`):** four statuses on the досие, мирување periods, extensions, history, the рок computed. **Not built:** nothing is automatic (needs A42.0d), the mentor's place is not freed (77(5), 86(2) → RC.16), and the assumptions wait on `open-regulatory-questions.md` #15 | P2 | L | design | `model/`, `db/migration/`, `service/` |
 | ☐ | **RC.16** | **Mentor appointment, change and comentor are missing.** Art. 11, 47(2)–(5) (comentor at most 3 students), 48 (change procedure). Today the mentor is `proposed_mentor_id` forever | P2 | L | design | `model/`, `db/migration/`, `web/admission/council/` |
 | ☐ | **RC.17** | **Earned credits and grades are missing.** Needed for Art. 50 (60 ECTS before the topic), 62 (154 ECTS before the thesis) and 74(2) (re-enrol failed subjects). Every later gate depends on it | P2 | L | design | `model/`, `db/migration/` |
-| ☐ | **RC.18** | **Mentor eligibility is not checked.** Art. 45: ред./вонр. професор accredited by the Одбор. Art. 13(3): the раководител is an accredited mentor | P2 | S | — | `model/common/Professor`, `service/admission/impl/MentorServiceImpl` |
+| 🟡 | **RC.18** | **Mentor eligibility is not checked.** Art. 45: ред./вонр. професор accredited by the Одбор. Art. 13(3): the раководител is an accredited mentor. **Art. 45 done (V55):** `professor.academic_rank` and `retired`, the Одбор's решение on `mentor`, Табела 8.1 seeded as the 46 accredited mentors; a доцент or a retired вонреден професор cannot be put on a конкурс's list. **Not built:** Art. 13(3), because the раководител is a role and not a person (#4). See the note | P2 | S | — | `model/common/Professor`, `service/admission/impl/MentorServiceImpl` |
 | ✅ | **RC.19** | **The конкурс has no English version beyond its title** (Art. 20(1)) *Done (also as TX.19; merged as V50 + V52):* V50 adds an English twin of every Art. 20(5) text (`call` and `call_study_program`, `*_en`), edited on the конкурс and programme screens. Publication requires the English for every text stated in Macedonian; `/open-calls?lang=en` shows it (`fragments :: localized`) | P2 | M | — | `db/migration/`, `web/common/call/`, `templates/` |
 | ☐ | **RC.20** | **Mentor capacity is counted per programme, not per mentor.** Decide whether places are per person per конкурс (Art. 20(3)), and if so count across programmes in V3's logic | P2 | S | professor | `db/migration/` |
 | ✅ | **RC.21** | **The admin override can reopen final decisions without a reason** (Art. 28(3), 29(3)). Require a reason, or an explicit `app.admin_override`, for moves out of final statuses *Done:* V49 requires a written reason (at least 10 characters, in the audit note) when SYSTEM_ADMIN moves an application out of FINAL_ACCEPTED, FINAL_REJECTED or ENROLLED; the admin screen asks for it. FINAL_ACCEPTED -> ENROLLED is exempt: it carries the decision out | P2 | S | — | `db/migration/`, `service/common/impl/AdminServiceImpl` |

@@ -503,6 +503,22 @@ condition in `clear_mentor_list_confirmation()`. Then the screens must tell cand
 a mentor is "pending confirmation", and decide whether such a mentor can already be
 proposed.
 
+## 20. Is a mentor with no recorded решение or звање accredited?
+
+**Status: open. Encoded reading (V55): yes. Nine of the 46 in Табела 8.1 of the elaborate
+have no decision number, and they are seeded as accredited mentors with
+`accreditation_decision_no` NULL. A professor whose звање is not recorded (`academic_rank`
+NULL) may also be put on a конкурс's list.**
+
+Art. 45(2) requires accreditation *„од страна на Одборот за акредитација“*. Табела 8.1 lists
+Арменски, Спасов, Ајановски, Триводалиев, Мирчева, Илиевска, П. Рибарски, Михајлоска and
+Китановски as accredited mentors but gives no решение for them. Табела 7.1 gives no звање for
+the teachers who are not in Табела 8.1.
+
+**What breaks if wrong:** if a mentor without a recorded решение is not accredited, V55 lets
+nine people supervise who may not. The fix is to make `academic_rank` and the decision
+columns required in `enforce_mentor_eligibility()` once the служба has filled them in.
+
 ---
 
 ## 15. The doctoral student's status: what RC.15 had to assume

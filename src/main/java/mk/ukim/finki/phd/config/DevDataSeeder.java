@@ -167,10 +167,10 @@ public class DevDataSeeder implements CommandLineRunner {
             biljanaProfessor = professors.save(biljanaProfessor);
         }
 
-        Mentor biljana = new Mentor();
-        biljana.setProfessor(biljanaProfessor);
-        biljana.setActive(true);
-        biljana = mentors.save(biljana);
+        // V55 seeded her as an accredited mentor too (Табела 8.1, number 42).
+        Mentor biljana = mentors.findByProfessor(biljanaProfessor)
+                .orElseThrow(() -> new IllegalStateException(
+                        "V55 should have seeded Билјана Тојтовска Рибарски as a mentor"));
         mentorUser("mentor", biljana);
 
         // Accredit her for both programmes so a candidate has someone to propose

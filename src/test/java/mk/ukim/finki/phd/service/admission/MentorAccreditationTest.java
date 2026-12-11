@@ -41,6 +41,7 @@ class MentorAccreditationTest {
     private static final long BILJANA = 1L;
     private static final long GORAN = 2L;
     private static final long RETIRED = 3L;
+    private static final long DOCENT = 4L;
 
     @Autowired MentorService mentors;
     @Autowired JdbcTemplate jdbc;
@@ -84,11 +85,15 @@ class MentorAccreditationTest {
               (1,'Билјана','Тојтовска','biljana@finki.ukim.mk','проф. д-р'),
               (2,'Горан','Велинов','goran@finki.ukim.mk','проф. д-р'),
               (3,'Пензиониран','Ментор','retired@finki.ukim.mk','проф. д-р');
+            -- Art. 45(1): a доцент may not be a mentor (V55).
+            INSERT INTO professor (id, first_name, last_name, email, title, academic_rank) VALUES
+              (4,'Доцент','Доцентски','docent@finki.ukim.mk','д-р','ASSISTANT');
 
             INSERT INTO mentor (id, professor_id, active) VALUES
               (1,1,TRUE),
               (2,2,TRUE),
-              (3,3,FALSE);
+              (3,3,FALSE),
+              (4,4,TRUE);
 
             INSERT INTO candidate (id, first_name, last_name, email, date_of_birth, citizenship,
                                    identity_document_type, identity_document_number) VALUES
@@ -150,6 +155,15 @@ class MentorAccreditationTest {
         assertThat(mentors.availableToAccredit(CSP))
                 .extracting(m -> m.getId())
                 .containsExactly(GORAN);
+    }
+
+    @Test
+    void aMentorArticle45DoesNotAllowIsNeitherOfferedNorAccredited() {
+        assertThat(mentors.availableToAccredit(CSP)).extracting(m -> m.getId()).doesNotContain(DOCENT);
+
+        assertThatThrownBy(() -> mentors.accredit(CSP, DOCENT, 3))
+                .hasMessage("mentor.error.notEligible");
+        assertThat(mentors.accreditedFor(CSP)).isEmpty();
     }
 
     @Test

@@ -70,6 +70,7 @@ public class MentorServiceImpl implements MentorService {
                 .toList());
         return mentors.findByActiveTrue().stream()
                 .filter(m -> !already.contains(m.getId()))
+                .filter(m -> m.getProfessor().mayMentor())
                 .toList();
     }
 
@@ -84,6 +85,10 @@ public class MentorServiceImpl implements MentorService {
                 .orElseThrow(() -> new IllegalArgumentException("no mentor " + mentorId));
         if (!Boolean.TRUE.equals(mentor.getActive())) {
             throw new IllegalArgumentException("mentor " + mentorId + " is not active");
+        }
+        // Art. 45(1), V55: also refused by call_study_program_mentor_eligibility_tg.
+        if (!mentor.getProfessor().mayMentor()) {
+            throw new IllegalArgumentException("mentor.error.notEligible");
         }
 
         long taken = placesTaken(callStudyProgramId, mentorId);

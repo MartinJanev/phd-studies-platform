@@ -52,6 +52,22 @@ public class Professor {
     @Column(nullable = false)
     private Boolean active = true;
 
+    /** Наставно-научно звање: FULL, ASSOCIATE or ASSISTANT (доцент); null = not recorded (V55). */
+    @Column(length = 16)
+    private String academicRank;
+
+    @Column(nullable = false)
+    private Boolean retired = false;
+
+    /**
+     * Art. 45(1): a редовен or вонреден професор, or a редовен професор во пензија. A rank not
+     * recorded passes (open question #20). Mirrors V55's call_study_program_mentor_eligibility_tg.
+     */
+    public boolean mayMentor() {
+        return !"ASSISTANT".equals(academicRank)
+                && !("ASSOCIATE".equals(academicRank) && Boolean.TRUE.equals(retired));
+    }
+
     public String displayName() {
         return (title == null ? "" : title + " ") + firstName + " " + lastName;
     }

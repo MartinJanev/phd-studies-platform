@@ -32,6 +32,8 @@ INSERT INTO candidate (id, first_name, last_name, email, date_of_birth, citizens
 VALUES (1, 'Ана', 'Стојанова', 'ana@example.mk', DATE '1998-04-12', 'MK', 'NATIONAL_ID', '1204998455012');
 -- An accredited mentor, so the acceptance gates (V3) are satisfiable. Since V22 the person
 -- lives on professor; V23 seeds the catalogue, so this one takes id 901.
+-- V55 seeds the elaborate's mentors (ids 1-46); this script uses its own.
+DELETE FROM mentor;
 INSERT INTO professor (id, first_name, last_name, email, title)
 VALUES (901, 'Билјана', 'Тојтовска', 'b.matrix@finki.ukim.mk', 'проф. д-р');
 INSERT INTO mentor (id, professor_id) VALUES (1, 901);

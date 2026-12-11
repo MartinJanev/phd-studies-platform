@@ -29,6 +29,8 @@ INSERT INTO call_study_program (id, call_id, study_program_id, available_slots, 
                                 ects_min, ects_min_integrated, gpa_min, english_level_min)
 VALUES (1, 1, 1, 10, 60000, 300, 360, 8.00, 'B2');
 -- Since V22 the person lives on professor (V23 seeds the catalogue, so id 901 avoids it).
+-- V55 seeds the elaborate's mentors (ids 1-46); this script uses its own.
+DELETE FROM mentor;
 INSERT INTO professor (id, first_name, last_name, email, title) VALUES (901,'Билјана','Тојтовска','b.test@finki.mk','проф. д-р');
 INSERT INTO mentor (id, professor_id) VALUES (1, 901);
 SELECT setval(pg_get_serial_sequence('mentor','id'), 1);
