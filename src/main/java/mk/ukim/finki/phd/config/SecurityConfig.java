@@ -64,6 +64,8 @@ public class SecurityConfig {
                 // Статус на студент (RC.15). Art. 77(3) and 76(3) give the decisions to the
                 // совет; the coordinator is let in on the same footing as for /calls.
                 .requestMatchers("/students/**").hasAnyRole("COORDINATOR", "SP_COUNCIL", "SYSTEM_ADMIN")
+                // Slice 8 (Art. 42): the coordinator runs the seminars and conferences.
+                .requestMatchers("/activities/**").hasAnyRole("COORDINATOR", "SYSTEM_ADMIN")
                 // Art. 32: the candidate generates/confirms their contract; the coordinator
                 // (раководител) and the dean provide the other two signatures, and the служба
                 // follows the contracts. The service maps each acting role to at most one

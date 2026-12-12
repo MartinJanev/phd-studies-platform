@@ -5,13 +5,20 @@ import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 
 public interface NotificationOutboxRepository extends JpaRepository<NotificationOutbox, Long> {
 
-    /** Every mail one source caused, oldest first: the coordinator's view (A42.8f). */
-    List<NotificationOutbox> findBySourceTypeAndSourceIdOrderById(String sourceType, Long sourceId);
+    /** Every mail these rows of one table caused, with its recipient: the coordinator's view (A42.8f). */
+    @Query("""
+           SELECT m FROM NotificationOutbox m
+           JOIN FETCH m.recipient
+           WHERE m.sourceType = :sourceType AND m.sourceId IN :sourceIds
+           ORDER BY m.id
+           """)
+    List<NotificationOutbox> findBySource(String sourceType, Collection<Long> sourceIds);
 
     /**
      * The next mail due at {@code now}, locked until the transaction ends (A42.8d). A row another
