@@ -8,12 +8,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.beans.factory.support.StaticListableBeanFactory;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.test.context.runner.ApplicationContextRunner;
 import org.springframework.boot.test.mock.mockito.SpyBean;
 import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Primary;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -43,7 +43,7 @@ import static org.mockito.Mockito.verify;
 
 /**
  * A42.8d: the dispatcher against V55's outbox, sending through the {@link LoggingMailer} (spied
- * on, so a test can make it fail). The renderer is a stand-in until A42.8e. The timer is off
+ * on, so a test can make it fail). The renderer is a stand-in; the real one has ThymeleafMailRendererTest. The timer is off
  * (src/test/resources/config); each test calls {@link NotificationDispatcher#dispatchDue()}.
  *
  * <p>Batch of 3, 3 attempts, first retry after 10 minutes. Accounts: 1 Ana, 2 Bojan, 3 no address.
@@ -65,7 +65,7 @@ class NotificationDispatcherTest {
     @TestConfiguration
     static class Renderer {
         /** Subject "template/locale/who"; a mail whose "who" is "broken" cannot be rendered. */
-        @Bean
+        @Bean @Primary
         MailRenderer renderer() {
             return (n, to) -> {
                 if ("broken".equals(n.params().get("who"))) throw new IllegalStateException("no such template");
@@ -273,16 +273,6 @@ class NotificationDispatcherTest {
     }
 
     // ---- Wiring -------------------------------------------------------------------
-
-    @Test
-    void without_a_renderer_mails_stay_pending() {
-        long id = queue(ANA, "a", 1);
-        NotificationDispatcher idle = new NotificationDispatcher(null,
-                new StaticListableBeanFactory().getBeanProvider(MailRenderer.class), mailer, null, txManager);
-
-        assertThat(idle.dispatchDue()).isZero();
-        assertThat(row(id)).containsEntry("status", "PENDING").containsEntry("attempts", 0);
-    }
 
     private static ApplicationContextRunner schedule(NotificationDispatcher dispatcher) {
         return new ApplicationContextRunner()

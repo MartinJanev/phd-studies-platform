@@ -1,0 +1,25 @@
+<!DOCTYPE html>
+<!--/*
+  The frame of every mail (A42.8e). A mail template is a normal page with a <title> (the subject)
+  and one element with th:fragment="content", and hands both to this fragment.
+
+  Styles are inline because many mail clients drop <style> and cannot load /css/app.css.
+  The colours are app.css's. The underscore keeps this file from being a template key (V55).
+*/-->
+<html xmlns:th="http://www.thymeleaf.org" th:fragment="mail(title, content)" th:lang="${#locale.language}">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title th:replace="${title}">Subject</title>
+</head>
+<body style="margin:0; padding:24px; background:#f4f7fa; color:#1f2933; font-family:Arial,Helvetica,sans-serif; font-size:16px; line-height:1.5;">
+<div style="max-width:600px; margin:0 auto; background:#ffffff; border:1px solid #d8e1e8;">
+    <div style="padding:16px 24px; background:#185b8d; color:#ffffff; font-weight:bold;" th:text="#{app.title}">Doctoral Studies</div>
+    <div style="padding:8px 24px 16px;">
+        <p th:text="#{mail.greeting}">Dear colleague,</p>
+        <div th:replace="${content}">Content</div>
+    </div>
+    <div style="padding:12px 24px; border-top:1px solid #d8e1e8; color:#64748b; font-size:13px;" th:text="#{mail.footer}">Automatic message</div>
+</div>
+</body>
+</html>

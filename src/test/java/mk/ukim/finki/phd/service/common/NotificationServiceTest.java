@@ -2,9 +2,13 @@ package mk.ukim.finki.phd.service.common;
 
 import mk.ukim.finki.phd.model.common.InAppNotice;
 import mk.ukim.finki.phd.model.common.NotificationOutbox;
+import mk.ukim.finki.phd.repository.common.AppUserRepository;
+import mk.ukim.finki.phd.repository.common.InAppNoticeRepository;
+import mk.ukim.finki.phd.repository.common.NotificationOutboxRepository;
 import mk.ukim.finki.phd.service.common.NotificationService.Notification;
 import mk.ukim.finki.phd.service.common.NotificationService.Recipient;
 import mk.ukim.finki.phd.service.common.NotificationService.Result;
+import mk.ukim.finki.phd.service.common.impl.NotificationServiceImpl;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -21,6 +25,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -46,6 +51,9 @@ class NotificationServiceTest {
     }
 
     @Autowired NotificationService service;
+    @Autowired AppUserRepository users;
+    @Autowired InAppNoticeRepository notices;
+    @Autowired NotificationOutboxRepository outbox;
     @Autowired JdbcTemplate jdbc;
     @Autowired PlatformTransactionManager txManager;
 
@@ -156,6 +164,20 @@ class NotificationServiceTest {
     void accounts_without_an_address_are_each_kept_for_the_dispatcher_to_flag() {
         Result r = inTx(OPEN, List.of(Recipient.user(BLANK1), Recipient.user(BLANK2)));
         assertThat(recipients(r.mails())).containsExactly(BLANK1, BLANK2);
+    }
+
+    // ---- Switched off (E5) --------------------------------------------------------
+
+    @Test
+    void a_template_switched_off_is_shown_but_not_mailed() {
+        NotificationService off = new NotificationServiceImpl(users, notices, outbox, Set.of("event-open"));
+        Result r = new TransactionTemplate(txManager).execute(tx -> off.enqueue(OPEN, List.of(Recipient.user(ANA))));
+        assertThat(recipients(r.notices())).containsExactly(ANA);
+        assertThat(r.mails()).isEmpty();
+
+        Result other = new TransactionTemplate(txManager).execute(tx -> off.enqueue(
+                Notification.of("other", Map.of()), List.of(Recipient.user(ANA))));
+        assertThat(recipients(other.mails())).containsExactly(ANA);
     }
 
     // ---- Nobody to tell (E3) ------------------------------------------------------

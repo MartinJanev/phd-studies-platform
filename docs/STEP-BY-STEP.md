@@ -198,8 +198,13 @@ sender address instead (open question E6 in
 Mails are not sent at the moment something happens. They wait in the `notification_outbox`
 table, and a background job sends the due ones every 30 seconds and retries those that fail
 (`phd.mail.dispatch.*` in `application.properties`). To see what happened to a mail, look at
-its `status`, `attempts` and `last_error` there. **Nothing is sent yet:** the mail templates
-are task A42.8e, and until they exist every mail stays `PENDING`.
+its `status`, `attempts` and `last_error` there.
+
+Each mail is a page in `src/main/resources/templates/mail/`: its `<title>` is the subject, and the
+words are `mail.*` keys in the three `messages*` bundles. To add one, add the template, the keys,
+a method in a factory such as `ActivityNotifications`, and a case in `ThymeleafMailRendererTest`.
+`phd.mail.disabled-templates` stops a template from being mailed. **No screen triggers a mail yet:**
+that comes with the seminar and conference screens (tasks A42.1e and A42.2e).
 
 ## 7. Run the whole test suite
 

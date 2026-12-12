@@ -30,6 +30,9 @@ import java.util.regex.Pattern;
  * <p><b>Duplicates.</b> One notice per account, however many times it is named. One mail per
  * address, compared as {@code lower(email)}: a person with two accounts on the same address
  * (E4, e.g. mentor + coordinator) sees the notice in both but is mailed once.
+ *
+ * <p><b>Mail can be switched off per template</b> (E5) with {@code phd.mail.disabled-templates}.
+ * The notice is still written; only the outbox row is not.
  */
 public interface NotificationService {
 
@@ -51,7 +54,7 @@ public interface NotificationService {
 
     /**
      * What to say: the template (in {@code templates/mail/} and {@code messages*.properties},
-     * A42.8e), its parameters, the mail's language, and optionally the row that caused it.
+     * A42.8e; built by a factory such as {@code ActivityNotifications}), its parameters, the mail's language, and optionally the row that caused it.
      */
     record Notification(String template, Map<String, String> params, String locale,
                         String sourceType, Long sourceId) {

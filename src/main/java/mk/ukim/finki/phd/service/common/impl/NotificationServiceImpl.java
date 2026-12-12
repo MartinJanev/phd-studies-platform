@@ -7,6 +7,7 @@ import mk.ukim.finki.phd.repository.common.AppUserRepository;
 import mk.ukim.finki.phd.repository.common.InAppNoticeRepository;
 import mk.ukim.finki.phd.repository.common.NotificationOutboxRepository;
 import mk.ukim.finki.phd.service.common.NotificationService;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -29,12 +30,15 @@ public class NotificationServiceImpl implements NotificationService {
     private final AppUserRepository users;
     private final InAppNoticeRepository notices;
     private final NotificationOutboxRepository outbox;
+    private final Set<String> notMailed;
 
     public NotificationServiceImpl(AppUserRepository users, InAppNoticeRepository notices,
-                                   NotificationOutboxRepository outbox) {
+                                   NotificationOutboxRepository outbox,
+                                   @Value("${phd.mail.disabled-templates:}") Set<String> notMailed) {
         this.users = users;
         this.notices = notices;
         this.outbox = outbox;
+        this.notMailed = notMailed;
     }
 
     @Override
@@ -57,9 +61,11 @@ public class NotificationServiceImpl implements NotificationService {
         List<InAppNotice> written = new ArrayList<>();
         List<NotificationOutbox> mails = new ArrayList<>();
         Set<String> addresses = new HashSet<>();
+        boolean mailed = !notMailed.contains(notification.template());
         for (AppUser u : accounts.values()) {
             written.add(new InAppNotice(u, notification.template(), notification.params(),
                     notification.sourceType(), notification.sourceId()));
+            if (!mailed) continue;
             // A blank address cannot be compared, so it is never a duplicate: its row is kept
             // and the dispatcher marks it NO_ADDRESS, which the coordinator's screen shows.
             String address = u.getEmail() == null ? "" : u.getEmail().strip().toLowerCase(Locale.ROOT);

@@ -8,7 +8,6 @@ import mk.ukim.finki.phd.service.common.Mailer;
 import mk.ukim.finki.phd.service.common.NotificationService.Notification;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.event.ContextClosedEvent;
 import org.springframework.context.event.EventListener;
 import org.springframework.stereotype.Service;
@@ -40,23 +39,19 @@ public class NotificationDispatcher {
     static final Duration LONGEST_WAIT = Duration.ofDays(1);
 
     private final NotificationOutboxRepository outbox;
-    private final MailRenderer renderer;   // null until A42.8e provides one
+    private final MailRenderer renderer;
     private final Mailer mailer;
     private final MailDispatchSettings settings;
     private final TransactionTemplate tx;
     private volatile boolean stopping;
 
-    public NotificationDispatcher(NotificationOutboxRepository outbox, ObjectProvider<MailRenderer> renderer,
-                                  Mailer mailer, MailDispatchSettings settings,
-                                  PlatformTransactionManager txManager) {
+    public NotificationDispatcher(NotificationOutboxRepository outbox, MailRenderer renderer, Mailer mailer,
+                                  MailDispatchSettings settings, PlatformTransactionManager txManager) {
         this.outbox = outbox;
-        this.renderer = renderer.getIfAvailable();
+        this.renderer = renderer;
         this.mailer = mailer;
         this.settings = settings;
         this.tx = new TransactionTemplate(txManager);
-        if (this.renderer == null) {
-            log.warn("no MailRenderer (A42.8e): outbox mails are kept PENDING and not sent");
-        }
     }
 
     /**
@@ -65,7 +60,6 @@ public class NotificationDispatcher {
      * @return how many rows were handled, whatever their outcome
      */
     public int dispatchDue() {
-        if (renderer == null) return 0;
         int handled = 0;
         while (!stopping && handled < settings.batchSize() && Boolean.TRUE.equals(tx.execute(s -> dispatchNext()))) {
             handled++;
