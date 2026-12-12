@@ -195,6 +195,12 @@ Open **http://localhost:8025** to read the mails. The settings are in
 sender address instead (open question E6 in
 [`notes/seminars-conferences-tasks.md`](notes/seminars-conferences-tasks.md)).
 
+Mails are not sent at the moment something happens. They wait in the `notification_outbox`
+table, and a background job sends the due ones every 30 seconds and retries those that fail
+(`phd.mail.dispatch.*` in `application.properties`). To see what happened to a mail, look at
+its `status`, `attempts` and `last_error` there. **Nothing is sent yet:** the mail templates
+are task A42.8e, and until they exist every mail stays `PENDING`.
+
 ## 7. Run the whole test suite
 
 Now that Docker is up, run everything. This boots a throwaway PostgreSQL 17 via

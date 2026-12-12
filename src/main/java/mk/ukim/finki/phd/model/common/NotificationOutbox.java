@@ -45,21 +45,21 @@ public class NotificationOutbox {
     private Long id;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "recipient_user_id", nullable = false)
+    @JoinColumn(name = "recipient_user_id", nullable = false, updatable = false)
     private AppUser recipient;
 
     /** {@code app_user.email} as the dispatcher read it; null until then. */
     @Column(length = 320)
     private String recipientEmail;
 
-    @Column(nullable = false, length = 64)
+    @Column(nullable = false, length = 64, updatable = false)
     private String template;
 
     @JdbcTypeCode(SqlTypes.JSON)
-    @Column(nullable = false, columnDefinition = "jsonb")
+    @Column(nullable = false, columnDefinition = "jsonb", updatable = false)
     private Map<String, String> params = new LinkedHashMap<>();
 
-    @Column(nullable = false, length = 8)
+    @Column(nullable = false, length = 8, updatable = false)
     private String locale;
 
     @Column(nullable = false, length = 16)
@@ -71,17 +71,19 @@ public class NotificationOutbox {
     @Column(nullable = false)
     private Instant nextAttemptAt = Instant.now();
 
+    /** Why the latest failed attempt failed; kept when a later one succeeds. */
     @Column(columnDefinition = "text")
     private String lastError;
 
     private Instant sentAt;
 
-    @Column(length = 64)
+    @Column(length = 64, updatable = false)
     private String sourceType;
 
+    @Column(updatable = false)
     private Long sourceId;
 
-    @Column(nullable = false)
+    @Column(nullable = false, updatable = false)
     private Instant createdAt = Instant.now();
 
     @Column(nullable = false)
@@ -95,6 +97,37 @@ public class NotificationOutbox {
         this.locale = locale;
         this.sourceType = sourceType;
         this.sourceId = sourceId;
+    }
+
+    // The dispatcher's steps (A42.8d). Each leaves the row in a shape V55's status check accepts.
+
+    /** An attempt to send to {@code address} starts; it counts even if it fails. */
+    public void beginAttempt(String address) {
+        this.recipientEmail = address;
+        this.attempts++;
+    }
+
+    public void markSent(Instant at) {
+        this.status = SENT;
+        this.sentAt = at;
+    }
+
+    /** The attempt failed; try again at {@code next}. */
+    public void retryAt(Instant next, String error) {
+        this.nextAttemptAt = next;
+        this.lastError = error;
+    }
+
+    /** The last attempt failed; give up. */
+    public void markFailed(String error) {
+        this.status = FAILED;
+        this.lastError = error;
+    }
+
+    /** The account has no address. Also drops one copied by an earlier failed attempt. */
+    public void markNoAddress() {
+        this.status = NO_ADDRESS;
+        this.recipientEmail = null;
     }
 
     @Override

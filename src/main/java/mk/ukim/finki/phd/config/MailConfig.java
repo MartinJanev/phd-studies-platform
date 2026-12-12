@@ -6,13 +6,13 @@ import org.springframework.context.annotation.Configuration;
 import java.util.Set;
 
 /**
- * Turns on {@link MailSettings}. Which {@code Mailer} runs is decided by
+ * Turns on {@link MailSettings} and {@link MailDispatchSettings}. Which {@code Mailer} runs is decided by
  * {@code phd.mail.transport} on the implementations themselves ({@code LoggingMailer},
  * {@code SmtpMailer}); this only refuses a value neither of them answers to, which would
  * otherwise leave the application with no mailer and an unhelpful error much later.
  */
 @Configuration
-@EnableConfigurationProperties(MailSettings.class)
+@EnableConfigurationProperties({MailSettings.class, MailDispatchSettings.class})
 public class MailConfig {
 
     static final Set<String> TRANSPORTS = Set.of("log", "smtp");
