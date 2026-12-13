@@ -3,7 +3,7 @@ package mk.ukim.finki.phd.service.activities;
 import mk.ukim.finki.phd.model.enumerations.ActivityKind;
 import mk.ukim.finki.phd.service.common.NotificationService.Notification;
 
-import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.Map;
 
 /**
@@ -20,22 +20,26 @@ public final class ActivityNotifications {
     public static final String EVENT_OPEN = "event-open";
     public static final String SUBMISSION_RETURNED = "submission-returned";
 
+    /** The outbox's source types: the tables these notifications are about. */
+    public static final String EVENT = "activity_event";
+    public static final String SUBMISSION = "activity_submission";
+
     private ActivityNotifications() { }
 
     /**
-     * Applications for an event are open until {@code deadline}, inclusive. For every student with
+     * Applications for an event are open until {@code deadline}, local time. For every student with
      * the obligation <em>and</em> their mentors (diagram A.1), in one call: the text addresses both.
      *
      * @param ordinal which of its kind: 1 for КОНФ-1
      */
     public static Notification eventOpen(long eventId, ActivityKind kind, int ordinal, String academicYear,
-                                         LocalDate deadline) {
+                                         LocalDateTime deadline) {
         return Notification.of(EVENT_OPEN, Map.of(
                         "kind", kind.name(),
                         "ordinal", String.valueOf(ordinal),
                         "academicYear", academicYear,
                         "deadline", deadline.toString()))
-                .about("activity_event", eventId);
+                .about(EVENT, eventId);
     }
 
     /** The coordinator returned the student's submission, with what has to be corrected. For the student. */
@@ -46,6 +50,6 @@ public final class ActivityNotifications {
                         "ordinal", String.valueOf(ordinal),
                         "academicYear", academicYear,
                         "reason", reason))
-                .about("activity_submission", submissionId);
+                .about(SUBMISSION, submissionId);
     }
 }

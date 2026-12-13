@@ -182,6 +182,27 @@ class ActivitySubmissionServiceTest {
                 """, String.class, submission)).isEqualTo("Недостасува потпис.");
     }
 
+    /** A42.8e: in the return's transaction, so a refused return tells no one. */
+    @Test
+    void a_return_tells_the_student_why_and_a_refused_one_tells_no_one() {
+        assertThatThrownBy(() -> service.returnToStudent(submission, "Сè уште е нацрт.", ActorRole.COORDINATOR, "koordinator"))
+                .isInstanceOf(TransitionNotAllowedException.class);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM notification_outbox", Long.class)).isZero();
+
+        submitAs(submission, "student");
+        service.returnToStudent(submission, " Недостасува потпис. ", ActorRole.COORDINATOR, "koordinator");
+
+        assertThat(jdbc.queryForMap("""
+                SELECT u.username, o.template, o.source_type, o.source_id, o.params->>'reason' AS reason,
+                       o.params->>'kind' AS kind, o.params->>'academicYear' AS year
+                  FROM notification_outbox o JOIN app_user u ON u.id = o.recipient_user_id
+                """)).containsEntry("username", "student").containsEntry("template", "submission-returned")
+                .containsEntry("source_type", "activity_submission").containsEntry("source_id", submission)
+                .containsEntry("reason", "Недостасува потпис.").containsEntry("kind", "CONFERENCE")
+                .containsEntry("year", "2098/2099");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM in_app_notice", Long.class)).isEqualTo(1);
+    }
+
     @Test
     void accepted_conference_talks_form_the_agenda_and_can_be_reordered() {
         long bojans = jdbc.queryForObject("""

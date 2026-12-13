@@ -63,7 +63,7 @@ into the same sections, so a feature's files are found by the same path in every
 | `admission` | Slices 1–4: applying, administrative and academic review, ranking, lists, appeals, the конечна листа, mentor consent | `PriorEducation`, `Appeal`, `AdmissionList`, `EligibilityService` |
 | `enrollment` | Slices 5–6: the договор, the досие, the course catalogue and subject signing | `StudyContract`, `DoctoralStudent`, `Course`, `SubjectEnrolmentService` |
 | `progress` | Slice 7: annual progress reports | `DoctoralAnnualReport`, `AnnualReportService` |
-| `activities` | Slice 8 (Art. 42): the seminars and annual conferences. So far only their notifications (A42.8e, A42.8f) | `ActivityNotifications`, `ActivityMailService` |
+| `activities` | Slice 8 (Art. 42): the seminars and annual conferences: events, the students' submissions, and their notifications | `ActivityEvent`, `ActivitySubmissionService`, `ActivityNotifications` |
 
 | Folder | Holds |
 |---|---|

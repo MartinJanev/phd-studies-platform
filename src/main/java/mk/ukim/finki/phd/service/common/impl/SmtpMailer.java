@@ -19,8 +19,8 @@ import java.nio.charset.StandardCharsets;
 
 /**
  * Real delivery through Spring's {@link JavaMailSender}, configured by {@code spring.mail.*}.
- * Locally that is Mailpit (see {@code application-mailpit.properties}); in production,
- * FINKI's relay once open question E6 is settled.
+ * Locally that is Mailpit ({@code application-mailpit.properties}) or your own Gmail
+ * ({@code application-gmail.properties}); in production, FINKI's relay once open question E6 is settled.
  *
  * <p>Fails at startup, not at the first mail, when {@code phd.mail.from} or
  * {@code spring.mail.host} is missing: a misconfigured server should not look healthy.
@@ -41,10 +41,18 @@ public class SmtpMailer implements Mailer {
             throw new IllegalStateException(
                     "phd.mail.transport=smtp needs spring.mail.host (and usually spring.mail.port)");
         }
-        if (settings.from() == null || settings.from().isBlank()) {
-            throw new IllegalStateException("phd.mail.transport=smtp needs phd.mail.from");
+        // No "@" also catches an unset ${VARIABLE}, which Spring leaves in the value as it is.
+        if (settings.from() == null || !settings.from().contains("@")) {
+            throw new IllegalStateException("phd.mail.transport=smtp needs phd.mail.from, an e-mail address");
+        }
+        if (redirected(settings) && !settings.redirectTo().contains("@")) {
+            throw new IllegalStateException("phd.mail.redirect-to is not an e-mail address");
         }
         this.settings = settings;
+    }
+
+    private static boolean redirected(MailSettings settings) {
+        return settings.redirectTo() != null && !settings.redirectTo().isBlank();
     }
 
     @Override
@@ -61,8 +69,13 @@ public class SmtpMailer implements Mailer {
             if (settings.replyTo() != null && !settings.replyTo().isBlank()) {
                 helper.setReplyTo(settings.replyTo());
             }
-            helper.setTo(message.to());
-            helper.setSubject(message.subject());
+            if (redirected(settings)) {
+                helper.setTo(settings.redirectTo());
+                helper.setSubject("[" + message.to() + "] " + message.subject());
+            } else {
+                helper.setTo(message.to());
+                helper.setSubject(message.subject());
+            }
             if (message.hasHtml()) {
                 helper.setText(message.textBody(), message.htmlBody());
             } else {

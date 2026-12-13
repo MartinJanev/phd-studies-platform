@@ -1,6 +1,9 @@
 package mk.ukim.finki.phd.service.activities;
 
+import mk.ukim.finki.phd.model.enumerations.ActivityEventStatus;
 import mk.ukim.finki.phd.model.enumerations.ActorRole;
+import mk.ukim.finki.phd.model.exceptions.TransitionNotAllowedException;
+import mk.ukim.finki.phd.service.activities.ActivityEventService.StepInput;
 import mk.ukim.finki.phd.service.activities.ActivityMailService.Delivery;
 import mk.ukim.finki.phd.service.activities.ActivityMailService.MentorWithoutAccount;
 import org.junit.jupiter.api.BeforeEach;
@@ -17,13 +20,16 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * A42.8f. Programme INF (1) is k.inf's, KNI (2) is k.kni's.
+ * A42.8f, and the event OPEN mail of A42.8e. Programme INF (1) is k.inf's, KNI (2) is k.kni's.
  *
  * <pre>
  *   mentor 1 Active       account                students: Ana (INF)
@@ -32,6 +38,7 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  *   mentor 4 Former       no account             students: Dana (INF, ended)
  *   mentor 5 Idle         no account             no students
  * </pre>
+ * Every student has an account, named after them.
  */
 @SpringBootTest
 @Testcontainers
@@ -48,9 +55,9 @@ class ActivityMailServiceTest {
     }
 
     private static final ActorRole COORDINATOR = ActorRole.COORDINATOR;
-    private static final long INF = 1, KNI = 2;
 
     @Autowired ActivityMailService service;
+    @Autowired ActivityEventService events;
     @Autowired JdbcTemplate jdbc;
     @Autowired PlatformTransactionManager txManager;
 
@@ -94,6 +101,12 @@ class ActivityMailServiceTest {
                    (2,'k.kni','x','K KNI','k.kni@example.mk','COORDINATOR',NULL,TRUE),
                    (3,'m.active','x','A Active','active@example.mk','MENTOR',1,TRUE),
                    (4,'m.off','x','D Deactivated','deactivated@example.mk','MENTOR',3,FALSE);
+            INSERT INTO app_user (id, username, password_hash, full_name, email, role, candidate_id, active)
+            VALUES (11,'ana','x','Ana A','ana@example.mk','CANDIDATE',1,TRUE),
+                   (12,'bojan','x','Bojan B','bojan@example.mk','CANDIDATE',2,TRUE),
+                   (13,'vera','x','Vera V','vera@example.mk','CANDIDATE',3,TRUE),
+                   (14,'goran','x','Goran G','goran@example.mk','CANDIDATE',4,TRUE),
+                   (15,'dana','x','Dana D','dana@example.mk','CANDIDATE',5,TRUE);
             INSERT INTO app_user_study_program (app_user_id, study_program_id, assigned_by)
             VALUES (1,1,'test'), (2,2,'test');
             INSERT INTO application (id,candidate_id,call_study_program_id,application_code,status,submitted_at,proposed_mentor_id)
@@ -108,6 +121,8 @@ class ActivityMailServiceTest {
                    (5,5,'M-5','ENDED','BY_LAW');
             """);
         });
+        // The programmes' trigger was off too (V58).
+        jdbc.execute("SELECT seed_activity_definitions(id) FROM study_program");
     }
 
     // ---- Mentors without an account (E3) --------------------------------------------
@@ -129,47 +144,119 @@ class ActivityMailServiceTest {
                 .containsExactly(List.of("Goran G (INF)"), List.of("Bojan B (INF)", "Vera V (KNI)"));
     }
 
-    // ---- Deliveries -----------------------------------------------------------------
+    // ---- Event OPEN tells the students and their mentors (A42.8e, diagram A.1) --------
 
-    private void mails() {
-        jdbc.execute("""
-            INSERT INTO notification_outbox (recipient_user_id, recipient_email, template, status, attempts, last_error,
-                                             sent_at, source_type, source_id)
-            VALUES (1,'k.inf@example.mk','event-open','SENT',1,NULL,now(),'activity_event',7),
-                   (3,NULL,'event-open','PENDING',0,NULL,NULL,'activity_event',7),
-                   (4,'deactivated@example.mk','event-open','FAILED',10,'550 no such user',NULL,'activity_event',7),
-                   (2,NULL,'event-open','NO_ADDRESS',0,NULL,NULL,'activity_event',7),
-                   (1,NULL,'event-open','PENDING',0,NULL,NULL,'activity_event',8),
-                   (1,NULL,'submission-returned','PENDING',0,NULL,NULL,'activity_submission',7)
-            """);
+    private static final Instant DEADLINE = LocalDateTime.of(2098, 3, 1, 12, 0).atZone(ZoneId.systemDefault()).toInstant();
+
+    private long draftKonf1(String academicYear) {
+        return jdbc.queryForObject("""
+            INSERT INTO activity_event (definition_id, academic_year)
+            SELECT id, ? FROM activity_definition WHERE study_program_id = 1 AND code = 'КОНФ-1' RETURNING id
+            """, Long.class, academicYear);
+    }
+
+    private void open(long event, Instant deadline) {
+        events.step(event, ActivityEventStatus.OPEN, new StepInput(deadline, null, null, null, null), COORDINATOR, "k.inf");
+    }
+
+    private List<String> mailed(long event) {
+        return jdbc.queryForList("""
+            SELECT u.username FROM notification_outbox o JOIN app_user u ON u.id = o.recipient_user_id
+             WHERE o.template = 'event-open' AND o.source_type = 'activity_event' AND o.source_id = ? ORDER BY 1
+            """, String.class, event);
     }
 
     @Test
-    void lists_one_event_s_mails_with_the_problems_first() {
-        mails();
-        List<Delivery> d = service.deliveries(INF, "activity_event", List.of(7L), COORDINATOR, "k.inf");
+    void opening_an_event_mails_the_programme_s_enrolled_students_and_their_mentors() {
+        long event = draftKonf1("2097/2098");
+        open(event, DEADLINE);
 
-        assertThat(d).extracting(Delivery::status).containsExactly("FAILED", "NO_ADDRESS", "PENDING", "SENT");
-        assertThat(d).extracting(Delivery::recipient).containsExactly("D Deactivated", "K KNI", "A Active", "K INF");
+        // Not vera (KNI), goran (on hold), dana (ended); Bojan's mentor has no account.
+        assertThat(mailed(event)).containsExactly("ana", "bojan", "m.active");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM in_app_notice WHERE source_id = ?", Long.class, event)).isEqualTo(3);
+        assertThat(jdbc.queryForMap("""
+                SELECT params->>'kind' AS kind, params->>'ordinal' AS ordinal, params->>'academicYear' AS year,
+                       params->>'deadline' AS deadline FROM notification_outbox LIMIT 1
+                """)).containsEntry("kind", "CONFERENCE").containsEntry("ordinal", "1")
+                .containsEntry("year", "2097/2098").containsEntry("deadline", "2098-03-01T12:00");
+    }
+
+    @Test
+    void a_student_already_in_play_for_the_obligation_is_not_mailed_but_one_who_withdrew_is() {
+        long earlier = draftKonf1("2096/2097"), event = draftKonf1("2097/2098");
+        place(earlier, 1, "PASSED");
+        place(earlier, 2, "WITHDRAWN");
+        open(event, DEADLINE);
+        assertThat(mailed(event)).containsExactly("bojan");
+    }
+
+    @Test
+    void an_event_that_does_not_open_tells_no_one() {
+        long event = draftKonf1("2097/2098");
+        assertThatThrownBy(() -> open(event, Instant.parse("2020-01-01T00:00:00Z")))
+                .isInstanceOf(TransitionNotAllowedException.class);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM notification_outbox", Long.class)).isZero();
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM in_app_notice", Long.class)).isZero();
+    }
+
+    /** A submission in a later status, placed with the guards off: how it got there is not under test. */
+    private long place(long event, long student, String status) {
+        return new TransactionTemplate(txManager).execute(tx -> {
+            jdbc.execute("SET LOCAL session_replication_role = replica");
+            return jdbc.queryForObject("""
+                INSERT INTO activity_submission (doctoral_student_id, event_id, definition_id, title, status)
+                SELECT ?, id, definition_id, 'T', ? FROM activity_event WHERE id = ? RETURNING id
+                """, Long.class, student, status, event);
+        });
+    }
+
+    // ---- Deliveries -----------------------------------------------------------------
+
+    private long event, other;
+
+    private void mails() {
+        event = draftKonf1("2097/2098");
+        other = draftKonf1("2098/2099");
+        long submission = place(event, 1, "RETURNED"), elsewhere = place(other, 2, "RETURNED");
+        jdbc.update("""
+            INSERT INTO notification_outbox (recipient_user_id, recipient_email, template, status, attempts, last_error,
+                                             sent_at, source_type, source_id)
+            VALUES (1,'k.inf@example.mk','event-open','SENT',1,NULL,now(),'activity_event',?1),
+                   (3,NULL,'event-open','PENDING',0,NULL,NULL,'activity_event',?1),
+                   (4,'deactivated@example.mk','event-open','FAILED',10,'550 no such user',NULL,'activity_event',?1),
+                   (2,NULL,'event-open','NO_ADDRESS',0,NULL,NULL,'activity_event',?1),
+                   (11,NULL,'submission-returned','PENDING',0,NULL,NULL,'activity_submission',?2),
+                   (1,NULL,'event-open','PENDING',0,NULL,NULL,'activity_event',?3),
+                   (12,NULL,'submission-returned','PENDING',0,NULL,NULL,'activity_submission',?4)
+            """.replace("?1", "" + event).replace("?2", "" + submission)
+                .replace("?3", "" + other).replace("?4", "" + elsewhere));
+    }
+
+    @Test
+    void lists_the_mails_of_the_event_and_its_submissions_with_the_problems_first() {
+        mails();
+        List<Delivery> d = service.deliveries(event, COORDINATOR, "k.inf");
+
+        assertThat(d).extracting(Delivery::status).containsExactly("FAILED", "NO_ADDRESS", "PENDING", "PENDING", "SENT");
+        assertThat(d).extracting(Delivery::recipient)
+                .containsExactly("D Deactivated", "K KNI", "A Active", "Ana A", "K INF");
         assertThat(d.get(0).address()).isEqualTo("deactivated@example.mk");
         assertThat(d.get(0).attempts()).isEqualTo(10);
         assertThat(d.get(0).nextAttemptAt()).as("given up").isNull();
         assertThat(d.get(2).nextAttemptAt()).isNotNull();
-        assertThat(d.get(3).sentAt()).isNotNull();
+        assertThat(d.get(3).template()).isEqualTo("submission-returned");
+        assertThat(d.get(4).sentAt()).isNotNull();
     }
 
     @Test
-    void lists_several_sources_and_nothing_for_none() {
-        mails();
-        assertThat(service.deliveries(INF, "activity_event", List.of(7L, 8L), COORDINATOR, "k.inf")).hasSize(5);
-        assertThat(service.deliveries(INF, "activity_submission", List.of(7L), COORDINATOR, "k.inf")).hasSize(1);
-        assertThat(service.deliveries(INF, "activity_submission", List.of(), COORDINATOR, "k.inf")).isEmpty();
+    void an_event_without_mails_or_submissions_has_an_empty_list() {
+        assertThat(service.deliveries(draftKonf1("2097/2098"), COORDINATOR, "k.inf")).isEmpty();
     }
 
     @Test
     void refuses_another_programme_s_coordinator() {
         mails();
-        assertThatThrownBy(() -> service.deliveries(KNI, "activity_event", List.of(7L), COORDINATOR, "k.inf"))
+        assertThatThrownBy(() -> service.deliveries(event, COORDINATOR, "k.kni"))
                 .isInstanceOf(AccessDeniedException.class);
     }
 }

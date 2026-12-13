@@ -193,7 +193,11 @@ docker run -d --name phd-mail -p 1025:1025 -p 8025:8025 axllent/mailpit
 ```
 
 Open **http://localhost:8025** to read the mails. The settings are in
-`src/main/resources/application-mailpit.properties`. Production needs FINKI's SMTP relay and
+`src/main/resources/application-mailpit.properties`.
+
+To get them in a real inbox, use the `gmail` profile instead of `mailpit`. It sends through your
+own Gmail, and every mail goes to you, whoever it is for (the subject names the recipient).
+How to set it up is at the top of `src/main/resources/application-gmail.properties`. Production needs FINKI's SMTP relay and
 sender address instead (open question E6 in
 [`notes/seminars-conferences-tasks.md`](notes/seminars-conferences-tasks.md)).
 
@@ -205,8 +209,10 @@ its `status`, `attempts` and `last_error` there.
 Each mail is a page in `src/main/resources/templates/mail/`: its `<title>` is the subject, and the
 words are `mail.*` keys in the three `messages*` bundles. To add one, add the template, the keys,
 a method in a factory such as `ActivityNotifications`, and a case in `ThymeleafMailRendererTest`.
-`phd.mail.disabled-templates` stops a template from being mailed. **No screen triggers a mail yet:**
-that comes with the seminar and conference screens (tasks A42.1e and A42.2e).
+`phd.mail.disabled-templates` stops a template from being mailed. Two steps
+send mail today: opening a seminar or conference for applications (to the programme's students and
+their mentors) and returning an application (to its student). The event's page lists how each was
+delivered. The demo data opens its КОНФ-1 directly, so it starts with no mails.
 
 ## 7. Run the whole test suite
 

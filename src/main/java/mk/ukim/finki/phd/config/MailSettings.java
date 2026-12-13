@@ -13,9 +13,11 @@ import org.springframework.boot.context.properties.ConfigurationProperties;
  * @param from      the sender address. Required for {@code smtp}. FINKI has to provide it (open question E6)
  * @param fromName  optional display name shown next to {@code from}, e.g. "ФИНКИ — Докторски студии"
  * @param replyTo   optional address replies should go to, e.g. the служба's, if {@code from} is a no-reply box
+ * @param redirectTo optional, for testing with demo data: every mail goes to this address instead of its
+ *                  recipient, who is named in the subject. Never set it in production
  */
 @ConfigurationProperties("phd.mail")
-public record MailSettings(String transport, String from, String fromName, String replyTo) {
+public record MailSettings(String transport, String from, String fromName, String replyTo, String redirectTo) {
 
     public MailSettings {
         if (transport == null || transport.isBlank()) transport = "log";

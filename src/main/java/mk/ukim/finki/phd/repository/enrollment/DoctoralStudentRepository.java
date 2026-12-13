@@ -50,6 +50,24 @@ public interface DoctoralStudentRepository extends JpaRepository<DoctoralStudent
            """)
     List<DoctoralStudent> findForMentor(Long mentorId);
 
+    /**
+     * Who may still apply for this Art. 42 obligation: the programme's enrolled students (V60 takes
+     * no one else's пријава) without a live submission for it (V66, activity_submission_one_obligation_uq).
+     * The semester is not checked: it is not stored yet (A42.0d).
+     */
+    @Query("""
+           SELECT d FROM DoctoralStudent d
+           JOIN FETCH d.application a
+           JOIN FETCH a.candidate
+           JOIN ActivityDefinition def ON def.studyProgram = a.callStudyProgram.studyProgram
+           WHERE def.id = :definitionId AND d.academicStatus = 'ENROLLED_DOCTORAL'
+             AND NOT EXISTS (SELECT s.id FROM ActivitySubmission s
+                              WHERE s.student = d AND s.event.definition = def
+                                AND s.status NOT IN ('DRAFT', 'WITHDRAWN', 'NOT_PASSED'))
+           ORDER BY d.id
+           """)
+    List<DoctoralStudent> findWithOpenObligation(Long definitionId);
+
     /** Every student, with what the staff list shows (open-in-view is off). */
     @Query("""
            SELECT d FROM DoctoralStudent d

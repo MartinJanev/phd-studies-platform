@@ -82,7 +82,7 @@ class MailerTest {
     @Test
     void smtp_sends_plain_text_with_the_configured_sender_in_utf8() throws Exception {
         JavaMailSender sender = senderReturningRealMessages();
-        SmtpMailer mailer = smtp(sender, new MailSettings("smtp", "doktorski@finki.ukim.mk", "ФИНКИ", "sluzba@finki.ukim.mk"));
+        SmtpMailer mailer = smtp(sender, new MailSettings("smtp", "doktorski@finki.ukim.mk", "ФИНКИ", "sluzba@finki.ukim.mk", null));
 
         mailer.send(MailMessage.text("ana@finki.ukim.mk", "Пријави за КОНФ-2", BODY));
 
@@ -100,7 +100,7 @@ class MailerTest {
     @Test
     void smtp_sends_html_as_an_alternative_to_the_text() throws Exception {
         JavaMailSender sender = senderReturningRealMessages();
-        smtp(sender, new MailSettings("smtp", "doktorski@finki.ukim.mk", null, null))
+        smtp(sender, new MailSettings("smtp", "doktorski@finki.ukim.mk", null, null, null))
                 .send(new MailMessage("ana@finki.ukim.mk", "s", BODY, "<p>" + BODY + "</p>"));
 
         MimeMessage sent = captureSent(sender);
@@ -109,11 +109,23 @@ class MailerTest {
                 .containsExactly("doktorski@finki.ukim.mk");   // no reply-to: replies go to the sender
     }
 
+    /** Demo accounts carry addresses that may belong to real people: a redirect must leave none of them. */
+    @Test
+    void a_redirect_sends_every_mail_to_one_inbox_and_names_the_recipient() throws Exception {
+        JavaMailSender sender = senderReturningRealMessages();
+        smtp(sender, new MailSettings("smtp", "me@example.com", null, null, "me@example.com"))
+                .send(MailMessage.text("ana@finki.ukim.mk", "КОНФ-2", BODY));
+
+        MimeMessage sent = captureSent(sender);
+        assertThat(sent.getAllRecipients()).extracting(Address::toString).containsExactly("me@example.com");
+        assertThat(sent.getSubject()).isEqualTo("[ana@finki.ukim.mk] КОНФ-2");
+    }
+
     @Test
     void a_server_failure_becomes_a_mail_delivery_exception_without_the_full_address() {
         JavaMailSender sender = senderReturningRealMessages();
         doThrow(new MailSendException("connection refused")).when(sender).send(any(MimeMessage.class));
-        SmtpMailer mailer = smtp(sender, new MailSettings("smtp", "doktorski@finki.ukim.mk", null, null));
+        SmtpMailer mailer = smtp(sender, new MailSettings("smtp", "doktorski@finki.ukim.mk", null, null, null));
 
         assertThatThrownBy(() -> mailer.send(MailMessage.text("ana.stojanova@finki.ukim.mk", "s", BODY)))
                 .isInstanceOf(MailDeliveryException.class)
@@ -146,6 +158,15 @@ class MailerTest {
         context.withPropertyValues("phd.mail.transport=smtp", "spring.mail.host=localhost")
                 .run(ctx -> assertThat(ctx).hasFailed().getFailure()
                         .rootCause().hasMessageContaining("phd.mail.from"));
+    }
+
+    @Test
+    void an_unset_variable_for_the_sender_or_the_redirect_refuses_to_start() {
+        context.withPropertyValues("phd.mail.transport=smtp", "spring.mail.host=localhost", "phd.mail.from=${NOT_SET_X}")
+                .run(ctx -> assertThat(ctx).hasFailed().getFailure().rootCause().hasMessageContaining("phd.mail.from"));
+        context.withPropertyValues("phd.mail.transport=smtp", "spring.mail.host=localhost", "phd.mail.from=a@b.mk",
+                        "phd.mail.redirect-to=${NOT_SET_X}")
+                .run(ctx -> assertThat(ctx).hasFailed().getFailure().rootCause().hasMessageContaining("redirect-to"));
     }
 
     @Test

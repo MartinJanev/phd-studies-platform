@@ -3,7 +3,6 @@ package mk.ukim.finki.phd.service.activities;
 import mk.ukim.finki.phd.model.enumerations.ActorRole;
 
 import java.time.Instant;
-import java.util.Collection;
 import java.util.List;
 
 /**
@@ -13,17 +12,13 @@ import java.util.List;
 public interface ActivityMailService {
 
     /**
-     * The mails caused by these rows, the ones needing attention first: FAILED, NO_ADDRESS,
-     * PENDING, SENT. For an event's page that is {@code ("activity_event", [event id])} and
-     * {@code ("activity_submission", its submissions' ids)}.
+     * The mails about an event and about its submissions, the ones needing attention first:
+     * FAILED, NO_ADDRESS, PENDING, SENT.
      *
-     * <p>The outbox does not know the programme (V55: its source is not a foreign key), so the
-     * caller names the one the rows belong to.
-     *
-     * @throws org.springframework.security.access.AccessDeniedException if the actor may not act on it
+     * @throws org.springframework.security.access.AccessDeniedException if the event is of a
+     *         programme the actor does not act on
      */
-    List<Delivery> deliveries(Long studyProgramId, String sourceType, Collection<Long> sourceIds,
-                              ActorRole role, String actorUser);
+    List<Delivery> deliveries(Long eventId, ActorRole role, String actorUser);
 
     /**
      * The mentors of current students who have no active account, in the actor's programmes.

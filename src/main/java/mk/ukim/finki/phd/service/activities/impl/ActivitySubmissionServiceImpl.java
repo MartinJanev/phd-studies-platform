@@ -15,9 +15,12 @@ import mk.ukim.finki.phd.repository.activities.ActivityEventRepository;
 import mk.ukim.finki.phd.repository.activities.ActivitySubmissionDocumentRepository;
 import mk.ukim.finki.phd.repository.activities.ActivitySubmissionRepository;
 import mk.ukim.finki.phd.repository.common.AppUserRepository;
+import mk.ukim.finki.phd.service.activities.ActivityNotifications;
 import mk.ukim.finki.phd.service.activities.ActivitySubmissionService;
 import mk.ukim.finki.phd.service.activities.ActivitySubmissionTransitionService;
 import mk.ukim.finki.phd.service.common.DocumentStorage;
+import mk.ukim.finki.phd.service.common.NotificationService;
+import mk.ukim.finki.phd.service.common.NotificationService.Recipient;
 import mk.ukim.finki.phd.service.common.ProgrammeAccess;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
@@ -46,6 +49,7 @@ public class ActivitySubmissionServiceImpl implements ActivitySubmissionService 
     private final ActivityDefinitionRepository definitions;
     private final ActivitySubmissionStatusChangeRepository history;
     private final DoctoralStudentRepository students;
+    private final NotificationService notifications;
 
     public ActivitySubmissionServiceImpl(ActivitySubmissionRepository submissions,
                                          ActivitySubmissionDocumentRepository documents, AppUserRepository users,
@@ -53,7 +57,8 @@ public class ActivitySubmissionServiceImpl implements ActivitySubmissionService 
                                          ActivityEventRepository events, ActivitySubmissionTransitionService transitions,
                                          ActivityDefinitionRepository definitions,
                                          ActivitySubmissionStatusChangeRepository history,
-                                         DoctoralStudentRepository students) {
+                                         DoctoralStudentRepository students, NotificationService notifications) {
+        this.notifications = notifications;
         this.definitions = definitions;
         this.history = history;
         this.students = students;
@@ -128,11 +133,16 @@ public class ActivitySubmissionServiceImpl implements ActivitySubmissionService 
     @Override
     @Transactional
     public void returnToStudent(Long submissionId, String reason, ActorRole role, String actorUser) {
-        readable(submissionId, role, actorUser);
+        ActivitySubmission s = readable(submissionId, role, actorUser);
         if (!StringUtils.hasText(reason)) {
             throw new IllegalArgumentException("activities.error.reasonRequired");
         }
         transitions.transition(submissionId, ActivitySubmissionStatus.RETURNED, role, actorUser, reason.strip());
+        // Diagram A.1 „проблем?“: the student is told, with the reason, if the return goes through.
+        ActivityDefinition d = s.getEvent().getDefinition();
+        notifications.enqueue(ActivityNotifications.submissionReturned(submissionId, d.activityKind(), d.getOrdinal(),
+                        s.getEvent().getAcademicYear(), reason.strip()),
+                List.of(Recipient.candidate(s.getStudent().getApplication().getCandidate().getId())));
     }
 
     @Override

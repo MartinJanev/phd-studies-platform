@@ -14,7 +14,7 @@ import org.springframework.boot.test.context.SpringBootTest;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.time.LocalDate;
+import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -33,7 +33,7 @@ class ThymeleafMailRendererTest {
     @Autowired MailRenderer renderer;
 
     private static Notification open() {
-        return ActivityNotifications.eventOpen(7, ActivityKind.CONFERENCE, 2, "2026/2027", LocalDate.of(2027, 3, 20));
+        return ActivityNotifications.eventOpen(7, ActivityKind.CONFERENCE, 2, "2026/2027", LocalDateTime.of(2027, 3, 20, 12, 0));
     }
 
     private static Notification returned(String reason) {
@@ -47,7 +47,7 @@ class ThymeleafMailRendererTest {
         MailMessage m = renderer.render(open(), TO);
 
         assertThat(m.to()).isEqualTo(TO);
-        assertThat(m.subject()).isEqualTo("Отворени се пријавите: Годишна конференција 2 (КОНФ-2), рок 20.03.2027");
+        assertThat(m.subject()).isEqualTo("Отворени се пријавите: Годишна конференција 2 (КОНФ-2), рок 20.03.2027 12:00");
         assertThat(m.textBody()).isEqualTo("""
                 Докторски студии — ФИНКИ
 
@@ -55,14 +55,14 @@ class ThymeleafMailRendererTest {
 
                 Отворени се пријавите за „Годишна конференција 2 (КОНФ-2)“ во академската 2026/2027 година.
 
-                Краен рок за поднесување: 20.03.2027
+                Краен рок за поднесување: 20.03.2027 12:00
 
-                Ако сте докторанд со оваа обврска, пополнете ја пријавата и поднесете ја со потребните документи најдоцна до овој датум.
+                Ако сте докторанд со оваа обврска, пополнете ја пријавата и поднесете ја со потребните документи најдоцна до овој рок.
 
                 Ако сте ментор, ја добивате пораката затоа што Ваш докторанд ја има оваа обврска.
 
                 Оваа порака е испратена автоматски од системот за докторски студии на ФИНКИ.""");
-        assertThat(m.htmlBody()).contains("lang=\"mk\"").contains("20.03.2027").doesNotContain(" th:");
+        assertThat(m.htmlBody()).contains("lang=\"mk\"").contains("20.03.2027 12:00").doesNotContain(" th:");
     }
 
     @Test
@@ -77,7 +77,7 @@ class ThymeleafMailRendererTest {
     @Test
     void the_mail_is_in_the_language_of_the_row() {
         MailMessage m = renderer.render(open().in("en"), TO);
-        assertThat(m.subject()).isEqualTo("Applications are open: Annual conference 2 (KONF-2), deadline 20.03.2027");
+        assertThat(m.subject()).isEqualTo("Applications are open: Annual conference 2 (KONF-2), deadline 20.03.2027 12:00");
         assertThat(m.textBody()).startsWith("Doctoral Studies — FINKI\n\nHello,").doesNotContain("{");
         assertThat(m.htmlBody()).contains("lang=\"en\"");
     }
