@@ -351,9 +351,31 @@ the совет.**
   одобри“*. Which council that is (the study programme's, or the Стручен совет) is not
   said.
 
-**Encoded:** `MENTOR`, `SP_COUNCIL` and `COORDINATOR` may propose a commission; `SP_COUNCIL`
-and `COORDINATOR` may approve it (Art. 42(2)). It is the same pattern as the coordinator /
-council ambiguity: rows in the transition table, cheap to delete.
+**Encoded (V73, A42.3c) — PROVISIONAL, not confirmed by the team or the professor:**
+
+- `MENTOR` (the student's own mentor) and `SP_COUNCIL` may propose a seminar commission;
+  **only `SP_COUNCIL`** approves it. This follows Art. 42(2) and the PSF-40 ticket
+  (`COORDINATOR` lost the совет's powers in RC.1). Which council diagram A.3 means is still open.
+- *Provisional:* the council may return a proposal to DRAFT with a reason. No source describes
+  a refusal of a proposed commission.
+- *Provisional:* a **conference** commission has no approval step. `COORDINATOR` assembles it
+  (DRAFT → APPROVED) once the school has named its representative, because Art. 42(4)
+  prescribes the composition and names no approving body. `SP_COUNCIL` has no conference edge.
+- Approval moves the seminar submission ACCEPTED → UNDER_REVIEW (PSF-40).
+- **To confirm: the council's scope.** Art. 42(2) names *„советот **на студиската
+  програма**“*, but `SP_COUNCIL` is not programme-scoped: V36 scopes `COORDINATOR` only. So
+  **any `SP_COUNCIL` account proposes, returns and approves the commissions of every programme**,
+  and `/commissions` shows it every programme's commissions. This is the existing system-wide
+  rule, not something V73 adds. V60's header ("COORDINATOR and SP_COUNCIL only on their
+  programmes") states the intent, not what V36 does. V73 leaves the rule unchanged. Binding the
+  council to its programme is `UPDATE actor_role SET programme_scoped = TRUE WHERE code =
+  'SP_COUNCIL'` plus `app_user_study_program` rows for every council account. It changes every
+  V36 guard, so it is a team decision, not an A42.3 one. `CommissionServiceTest` pins the
+  current behaviour so that a change has to be deliberate.
+
+Same pattern as the coordinator / council ambiguity: rows in `commission_allowed_transition`,
+cheap to delete. The other provisional A42.3 assumptions are listed in
+`seminars-conferences-tasks.md` (Decisions to confirm).
 
 **What breaks if wrong:** if approval belongs to the Стручен совет (`DOCTORAL_BOARD`), the
 approval rows need one `INSERT`/`DELETE`; no code changes.

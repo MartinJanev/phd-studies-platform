@@ -1,0 +1,40 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="mk">
+<head th:replace="~{fragments :: head}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container">
+    <h1 th:text="#{commission.heading}">Commissions</h1>
+    <p class="lead" th:text="#{commission.intro}">Art. 42.</p>
+
+    <p class="notice" th:if="${noticeKey}" th:text="#{${noticeKey}}"></p>
+    <p class="error"  th:if="${errorKey}" th:text="#{${errorKey}}"></p>
+
+    <p th:if="${rows.isEmpty()}" th:text="#{commission.list.empty}">No accepted submissions.</p>
+    <table th:unless="${rows.isEmpty()}">
+        <thead>
+        <tr>
+            <th th:text="#{activities.programme}">Programme</th>
+            <th th:text="#{activities.activity}">Activity</th>
+            <th th:text="#{activities.year}">Year</th>
+            <th th:text="#{commission.student}">Student</th>
+            <th th:text="#{commission.submissionStatus}">Submission</th>
+            <th th:text="#{commission.status}">Commission</th>
+            <th></th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="r : ${rows}">
+            <td th:text="${r.programme()}">KNI</td>
+            <td th:text="${r.activityCode()}">СЕМ-1</td>
+            <td th:text="${r.academicYear()}">2026/2027</td>
+            <td th:text="${r.studentName()}">Марко Николов</td>
+            <td th:text="#{'activitySubmissionStatus.' + ${r.submissionStatus()}}">Accepted</td>
+            <td th:text="${r.commissionStatus()} ? #{'commissionStatus.' + ${r.commissionStatus()}} : #{commission.none}">—</td>
+            <td><a th:href="@{/commissions/submissions/{id}(id=${r.submissionId()})}" th:text="#{activities.open}">Open</a></td>
+        </tr>
+        </tbody>
+    </table>
+</main>
+</body>
+</html>

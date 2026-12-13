@@ -56,6 +56,7 @@
                 <a th:href="@{/#seminars}" th:text="#{home.seminars}"></a>
                 <a sec:authorize="hasRole('CANDIDATE')" th:href="@{/my/activities}" th:text="#{nav.myActivities}">Seminars and conferences</a>
                 <a sec:authorize="hasAnyRole('COORDINATOR','SP_COUNCIL')" th:href="@{/activities}" th:text="#{nav.activities}">Seminars and conferences</a>
+                <a sec:authorize="hasAnyRole('MENTOR','COORDINATOR','SP_COUNCIL')" th:href="@{/commissions}" th:text="#{nav.commissions}">Commissions</a>
             </div>
         </details>
         <details class="nav-group admin-menu" name="navigation" sec:authorize="hasRole('SYSTEM_ADMIN')">

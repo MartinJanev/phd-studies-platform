@@ -31,6 +31,9 @@
             </li>
         </ul>
         <p th:if="${r.documents().isEmpty()}" class="hint" th:text="#{activities.intake.noDocuments}">No documents.</p>
+        <p th:unless="${s.status == 'SUBMITTED' or s.status == 'RETURNED' or s.status == 'WITHDRAWN'}">
+            <a th:href="@{/commissions/submissions/{id}(id=${s.id})}" th:text="#{commission.open}">Commission</a>
+        </p>
 
         <form th:if="${r.nextStatuses().contains('ACCEPTED')}" method="post" class="inline"
               th:action="@{/activities/events/{e}/submissions/{s}/accept(e=${e.id}, s=${s.id})}">

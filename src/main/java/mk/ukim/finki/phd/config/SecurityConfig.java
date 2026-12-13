@@ -75,6 +75,9 @@ public class SecurityConfig {
                 // Art. 42(4): the совет organises the conferences; diagram A.1 gives the steps to the
                 // раководител (the координатор, open question #4). Both, scoped to their programmes (V59).
                 .requestMatchers("/activities/**").hasAnyRole("COORDINATOR", "SP_COUNCIL")
+                // A42.3e: the commission's composers and approvers. Which of them may do what is
+                // commission_allowed_transition (V73, open question #9); the service reads it.
+                .requestMatchers("/commissions/**").hasAnyRole("MENTOR", "COORDINATOR", "SP_COUNCIL")
                 .requestMatchers("/board/**").hasAnyRole("DOCTORAL_BOARD", "SYSTEM_ADMIN")
                 // Administration/demo tooling
                 .requestMatchers("/admin/**", "/switch-role").hasRole("SYSTEM_ADMIN")

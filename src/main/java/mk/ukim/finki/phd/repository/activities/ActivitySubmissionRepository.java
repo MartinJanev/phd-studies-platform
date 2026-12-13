@@ -30,6 +30,15 @@ public interface ActivitySubmissionRepository extends JpaRepository<ActivitySubm
             """)
     Optional<ActivitySubmission> findForDisplay(@Param("id") Long id);
 
+    /** A42.3e: the submissions that have, or need, a commission — accepted or further along. */
+    @Query("""
+            select s from ActivitySubmission s join fetch s.event e join fetch e.definition d join fetch d.studyProgram
+            join fetch s.student st join fetch st.application a join fetch a.candidate
+            where s.status in ('ACCEPTED', 'UNDER_REVIEW', 'CHANGES_REQUESTED', 'REVIEWED', 'PASSED', 'NOT_PASSED')
+            order by e.academicYear desc, d.semester, a.candidate.lastName, s.id
+            """)
+    List<ActivitySubmission> findForCommissions();
+
     /** The statuses {@code role} may move this submission to next: the edge rows, read as the guard reads them. */
     @Query(value = """
             SELECT t.to_status FROM activity_submission_allowed_transition t

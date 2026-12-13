@@ -30,12 +30,31 @@ existing student whose semester has yet to be recorded.
 
 | Affects | Question |
 |---|---|
-| A42.3a | One conference commission per candidate (the mentor differs per student), or one per event with the mentor added per candidate? The sources describe the composition *per presenting student*, so per candidate is the safer default |
+| A42.3a | One conference commission per candidate (the mentor differs per student), or one per event with the mentor added per candidate? The sources describe the composition *per presenting student*, so per candidate is the safer default. **Provisional in V73:** one commission per `activity_submission`, i.e. per candidate |
+| A42.3b | **Provisional in V73:** the conference commission's Стручен совет member must be the event's school representative (diagram A.1 „датум и претставник“). Art. 42(4) only says „член на Универзитетскиот стручен совет од соодветната област“ |
+| A42.3b | **Provisional in V73:** the student's mentor is `application.proposed_mentor_id`, as in V67; a co-mentor is not modelled. A mentor without an account cannot sit, so no commission can be formed (see E3) |
+| A42.3b | **Provisional in V73:** a member is any active staff account. The database refuses a candidate, a `SYSTEM_ADMIN` account and a role-switching account (V10: break-glass/demo accounts; an authorization rule, not a reading of Art. 42). Whether the two other seminar members are „од потесната научна област“ is **not checked**: no field is recorded, and the screen shows a fixed reminder whenever a seminar commission has three members |
+| A42.3c | **To confirm (#9):** any `SP_COUNCIL` account approves the commissions of every programme, because V36 does not scope the council, although Art. 42(2) names the programme's council. The system-wide rule is unchanged |
+| A42.3c | **Provisional in V73:** the council may return a proposed seminar commission with a reason; a conference commission is assembled by `COORDINATOR` with no approval step (#9) |
+| A42.3c | **Provisional in V73:** a commission is formed only for an ACCEPTED submission, and an APPROVED commission is final: replacing a member after approval is not supported |
+| A42.3d | **Provisional in V73:** for a `member_only` edge, membership of the APPROVED commission replaces the programme check, and any member may take it if the edge's role matches their acting role |
 | A42.2a | **Settled 2026-12-13:** the proposed status names were confirmed as written and are in V60 |
 | A42.4e | Is the seminar записник the same document as the рецензија? (A42.0b) |
 | A42.3c | Which council approves the seminar commission: the Совет на студиската програма (Art. 42(2), encoded) or the Стручен совет (diagram A.3)? (#9) |
 | A42.1b | Does a seminar event need SCHEDULED / PUBLISHED at all, or only OPEN → CLOSED → ARCHIVED? **Encoded in V59:** a seminar may take them or go CLOSED → HELD; dropping the longer path is one DELETE of edge rows |
 | A42.0d | Who advances the student's semester, how pauses and repeats are handled, and whether the activity check is "equal" or "at least" (#13) |
+
+## Known limitations of A42.3 (V73)
+
+Known gaps, not defects. None is built here; each names the task or decision it waits on.
+
+- **Members do not see the commissions they sit on.** `/commissions` is open to `MENTOR`, `COORDINATOR` and `SP_COUNCIL`. A `DOCTORAL_BOARD` member (the school's representative) cannot open it, and a mentor sees only their own students' commissions. A member's own view belongs to the review and session screens (A42.4, A42.5b).
+- **No `member_only` edge exists yet.** V73's guard is ready, but the review and outcome edges are seeded by A42.4/A42.5. Each one needs a row per role that may take it, because the member must act in the edge's role.
+- **One person, two accounts.** A MENTOR account holds no other role (V11), so a professor who is also a coordinator or council member has two accounts. `commission_member_uq` is per account, so the same person could fill two seats of a seminar commission. A conference commission cannot, because its three seats need three different roles. The fix needs a person identity across accounts, which the schema does not have.
+- **Membership is checked when a member is added.** An account deactivated afterwards stays on the commission and is not rechecked at proposal or approval.
+- **An approved commission is final.** A later change of the student's mentor or the event's school representative is not reflected, and a member cannot be replaced (provisional, above).
+- **A refused POST on `/commissions` redirects with an error message** rather than answering 403. The service refuses before anything changes; only the URL rule answers 403.
+- **Migration order.** `V72__cross_programme_review.sql` is on the `email-notifications` branch. Flyway does not run migrations out of order, so a database that applies V73 before V72 fails validation when V72 arrives. To be coordinated before V73 is merged.
 
 ## E-mail notifications: proposal to discuss with the team
 
