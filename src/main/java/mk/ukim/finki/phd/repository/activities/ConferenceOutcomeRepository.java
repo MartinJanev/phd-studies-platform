@@ -11,7 +11,7 @@ import org.springframework.data.repository.query.Param;
 import java.util.List;
 import java.util.Optional;
 
-/** A42.5: the conference outcome (V74), its signatures, its history, and the questions the guard asks. */
+/** A42.5: the conference outcome (V78), its signatures, its history, and the questions the guard asks. */
 public interface ConferenceOutcomeRepository extends JpaRepository<ConferenceOutcome, Long> {
 
     @Query("""
@@ -50,7 +50,7 @@ public interface ConferenceOutcomeRepository extends JpaRepository<ConferenceOut
     List<Long> eventsWhereMember(@Param("userId") Long userId);
 
     /**
-     * V74's own answer to "may this actor {@code action} (RECORD, or SIGN) {@code outcome} on the
+     * V78's own answer to "may this actor {@code action} (RECORD, or SIGN) {@code outcome} on the
      * submission now?": NULL if so, else a code (NOT_CONFERENCE, NOT_ON_AGENDA, SESSION_CLOSED,
      * NOT_MEMBER, ROLE). The guard raises on the same function, so the screen and the database
      * cannot disagree.
@@ -59,7 +59,7 @@ public interface ConferenceOutcomeRepository extends JpaRepository<ConferenceOut
     String refusal(@Param("submissionId") Long submissionId, @Param("outcome") String outcome,
                    @Param("role") String role, @Param("username") String username, @Param("action") String action);
 
-    /** The seat (MENTOR, SCHOOL, HEAD or null) the member holds now, as V74 records it on a signature. */
+    /** The seat (MENTOR, SCHOOL, HEAD or null) the member holds now, as V78 records it on a signature. */
     @Query(value = "SELECT conference_member_seat(:submissionId, :userId)", nativeQuery = true)
     String seat(@Param("submissionId") Long submissionId, @Param("userId") Long userId);
 }

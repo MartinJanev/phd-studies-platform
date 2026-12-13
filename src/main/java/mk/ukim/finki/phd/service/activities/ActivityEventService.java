@@ -35,7 +35,7 @@ public interface ActivityEventService {
     void step(Long eventId, ActivityEventStatus toStatus, StepInput input, ActorRole role, String actorUser);
 
     /**
-     * {@code gates}: for a next status a database gate refuses now (V74's HELD / ARCHIVED gates of a
+     * {@code gates}: for a next status a database gate refuses now (V78's HELD / ARCHIVED gates of a
      * conference), the name of that gate; the screen explains it and offers no step.
      */
     record Detail(ActivityEvent event, List<ActivityEventStatus> nextStatuses, List<ActivityEventStatusChange> history,

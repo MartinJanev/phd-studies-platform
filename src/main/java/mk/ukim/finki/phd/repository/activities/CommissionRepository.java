@@ -41,7 +41,7 @@ public interface CommissionRepository extends JpaRepository<Commission, Long> {
             """, nativeQuery = true)
     boolean composes(@Param("role") String role, @Param("kind") String kind);
 
-    /** V73: what the commission still lacks, as codes; empty when complete. */
+    /** V77: what the commission still lacks, as codes; empty when complete. */
     @Query(value = "SELECT i FROM commission_composition_issues(:id) AS i", nativeQuery = true)
     List<String> compositionIssues(@Param("id") Long commissionId);
 }

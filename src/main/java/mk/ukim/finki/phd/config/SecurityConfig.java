@@ -82,7 +82,7 @@ public class SecurityConfig {
                 .requestMatchers("/commissions/sessions", "/commissions/sessions/**", "/commissions/minutes/**")
                     .hasAnyRole("MENTOR", "COORDINATOR", "SP_COUNCIL", "DOCTORAL_BOARD")
                 // A42.3e: the commission's composers and approvers. Which of them may do what is
-                // commission_allowed_transition (V73, open question #9); the service reads it.
+                // commission_allowed_transition (V77, open question #9); the service reads it.
                 .requestMatchers("/commissions/**").hasAnyRole("MENTOR", "COORDINATOR", "SP_COUNCIL")
                 .requestMatchers("/board/**").hasAnyRole("DOCTORAL_BOARD", "SYSTEM_ADMIN")
                 // Administration/demo tooling

@@ -106,7 +106,7 @@ class ActivityEventControllerTest {
                 .andExpect(content().string(not(containsString("??"))));
     }
 
-    /** L6: a step a V74 gate would refuse is explained and not offered; an ungated one stays usable. */
+    /** L6: a step a V78 gate would refuse is explained and not offered; an ungated one stays usable. */
     @Test
     void a_gated_step_says_why_and_is_not_offered() throws Exception {
         given(service.detail(eq(9L), any(), any()))

@@ -1,4 +1,4 @@
--- V73__commission.sql
+-- V77__commission.sql
 --
 -- A42.3a–d. The three-member commission of an Art. 42 submission: its members, its
 -- composition, its proposal and approval, and the commission members' own steps on the

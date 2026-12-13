@@ -63,7 +63,7 @@ public class ActivityEventServiceImpl implements ActivityEventService {
         ActivityEvent event = scoped(eventId, role, actorUser);
         List<ActivityEventStatus> next = events.nextStatuses(eventId, role.name()).stream()
                 .map(ActivityEventStatus::valueOf).toList();
-        // A42.5b: a conference's → HELD and → ARCHIVED wait on its session (V74); the screen says why.
+        // A42.5b: a conference's → HELD and → ARCHIVED wait on its session (V78); the screen says why.
         Map<ActivityEventStatus, String> gates = new EnumMap<>(ActivityEventStatus.class);
         for (ActivityEventStatus to : next) {
             String gate = events.gate(eventId, to.name());

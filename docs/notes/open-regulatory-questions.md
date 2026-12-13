@@ -351,7 +351,7 @@ the совет.**
   одобри“*. Which council that is (the study programme's, or the Стручен совет) is not
   said.
 
-**Encoded (V73, A42.3c) — PROVISIONAL, not confirmed by the team or the professor:**
+**Encoded (V77, A42.3c) — PROVISIONAL, not confirmed by the team or the professor:**
 
 - `MENTOR` (the student's own mentor) and `SP_COUNCIL` may propose a seminar commission;
   **only `SP_COUNCIL`** approves it. This follows Art. 42(2) and the PSF-40 ticket
@@ -366,8 +366,8 @@ the совет.**
   програма**“*, but `SP_COUNCIL` is not programme-scoped: V36 scopes `COORDINATOR` only. So
   **any `SP_COUNCIL` account proposes, returns and approves the commissions of every programme**,
   and `/commissions` shows it every programme's commissions. This is the existing system-wide
-  rule, not something V73 adds. V60's header ("COORDINATOR and SP_COUNCIL only on their
-  programmes") states the intent, not what V36 does. V73 leaves the rule unchanged. Binding the
+  rule, not something V77 adds. V60's header ("COORDINATOR and SP_COUNCIL only on their
+  programmes") states the intent, not what V36 does. V77 leaves the rule unchanged. Binding the
   council to its programme is `UPDATE actor_role SET programme_scoped = TRUE WHERE code =
   'SP_COUNCIL'` plus `app_user_study_program` rows for every council account. It changes every
   V36 guard, so it is a team decision, not an A42.3 one. `CommissionServiceTest` pins the
@@ -409,11 +409,11 @@ resubmission procedure. The docx says so explicitly (D5, D10: *„понатам
 **What breaks if wrong:** if a failed attempt must be final, or limited in number, that
 becomes a trigger on `activity_submission`.
 
-**Encoded (V74, A42.5) — PROVISIONAL.** The commission records ОСВОЕНИ (`PASSED`) or НЕОСВОЕНИ
+**Encoded (V78, A42.5) — PROVISIONAL.** The commission records ОСВОЕНИ (`PASSED`) or НЕОСВОЕНИ
 (`NOT_PASSED`) ЕКТС; all three members sign; the third signature makes it final. A failed
 attempt keeps its outcome, signatures and history, and the student applies to a later event of
 the same activity, with no limit on attempts. One pass per student and activity is enforced twice:
-by V66's `activity_submission_one_obligation_uq` and by V74's own `activity_submission_one_pass_uq`.
+by V66's `activity_submission_one_obligation_uq` and by V78's own `activity_submission_one_pass_uq`.
 A candidate who did not present is recorded as `NOT_PASSED` with a note. The other A42.5 readings
 (when outcomes are recorded, who records, the HELD and ARCHIVED gates) are listed in
 `seminars-conferences-tasks.md`, "Decisions to confirm".

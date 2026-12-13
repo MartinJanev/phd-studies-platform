@@ -16,7 +16,7 @@ public interface AppUserRepository extends JpaRepository<AppUser, Long> {
     /** The account a mentor acts through, if they have one (V11). */
     Optional<AppUser> findByMentorId(Long mentorId);
 
-    /** Active staff accounts: who may sit on an Art. 42 commission, as V73's member guard decides it. */
+    /** Active staff accounts: who may sit on an Art. 42 commission, as V77's member guard decides it. */
     @Query("""
            select u from AppUser u where u.active = true and u.role <> 'CANDIDATE' and u.role <> 'SYSTEM_ADMIN'
              and u.canActAsAnyRole = false

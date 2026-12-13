@@ -9,7 +9,7 @@ import java.util.List;
 
 /**
  * A42.3e: the commission of an accepted Art. 42 submission. Who composes, proposes and approves
- * is not decided here: it is {@code commission_allowed_transition} (V73, open question #9), and
+ * is not decided here: it is {@code commission_allowed_transition} (V77, open question #9), and
  * the screens offer exactly what those rows allow. A mentor's account acts only for the
  * mentor's own students; an organiser's only on its programmes (V36).
  */

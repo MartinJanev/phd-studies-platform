@@ -17,7 +17,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
  * A42.5b and A42.5c. The conference session of diagram A.2 — per candidate, in agenda order, the
  * commission records ОСВОЕНИ / НЕОСВОЕНИ ЕКТС and its three members sign; then the organiser marks
  * the event HELD — and each candidate's printable записник. Who may do what is the service's,
- * which asks the database (V74) the same question its guards ask.
+ * which asks the database (V78) the same question its guards ask.
  */
 @Controller
 @RequestMapping("/commissions")
@@ -49,7 +49,7 @@ public class ConferenceSessionController {
     public String record(@PathVariable Long eventId, @PathVariable Long submissionId,
                          @RequestParam ActivitySubmissionStatus outcome, @RequestParam(required = false) String note,
                          @RequestParam(required = false) Integer version, RedirectAttributes redirect) {
-        // version: the record the member read, absent when none was recorded yet (V74, H1).
+        // version: the record the member read, absent when none was recorded yet (V78, H1).
         return act(eventId, redirect, "session.notice.recorded", "session.error.record",
                 () -> service.record(eventId, submissionId, outcome, note, version,
                         currentUser.role().orElseThrow(), currentUser.requireUsername()));

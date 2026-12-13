@@ -1,4 +1,4 @@
--- Tests for V74__conference_outcome.sql (A42.5a, with the database side of A42.5b and A42.5d):
+-- Tests for V78__conference_outcome.sql (A42.5a, with the database side of A42.5b and A42.5d):
 -- the conference outcome, the three signatures, the HELD / ARCHIVED gates, one pass per
 -- obligation and the retake. Run by SqlScriptTest on a fresh, fully migrated database. Dates are
 -- in 2098; the session day is simulated by moving held_on into the past with the triggers off.
@@ -105,7 +105,7 @@ UPDATE activity_submission SET status = 'ACCEPTED', agenda_position = 1 WHERE id
 UPDATE activity_submission SET status = 'ACCEPTED', agenda_position = 2 WHERE id = 7422;
 UPDATE activity_submission SET status = 'ACCEPTED' WHERE id = 7423;
 
--- The school names its representative; each candidate's commission is assembled (V73).
+-- The school names its representative; each candidate's commission is assembled (V77).
 UPDATE activity_event SET status = 'CLOSED' WHERE id = 7411;
 UPDATE activity_event SET held_on = TIMESTAMPTZ '2098-04-01 10:00+02', venue = 'ФИНКИ, сала 1',
        school_representative_id = 7407, status = 'SCHEDULED' WHERE id = 7411;

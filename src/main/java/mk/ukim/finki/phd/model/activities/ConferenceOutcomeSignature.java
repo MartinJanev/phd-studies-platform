@@ -16,7 +16,7 @@ import org.hibernate.annotations.Immutable;
 import java.time.Instant;
 
 /**
- * One commission member's signature on a {@link ConferenceOutcome} (V74). Read-only: a member
+ * One commission member's signature on a {@link ConferenceOutcome} (V78). Read-only: a member
  * signs through {@code ConferenceSessionService}; a change of the outcome clears the signatures.
  * It keeps what the signed записник showed — the outcome, the member's name, acting role and
  * seat — so later changes of the mentor, the school representative or the account do not rewrite it.

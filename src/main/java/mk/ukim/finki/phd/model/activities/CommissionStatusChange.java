@@ -15,7 +15,7 @@ import org.hibernate.annotations.Immutable;
 import java.time.Instant;
 
 /**
- * One step of a commission's history. Maps {@code commission_status_change} (V73).
+ * One step of a commission's history. Maps {@code commission_status_change} (V77).
  * Read-only: the only writer is the database guard.
  */
 @Entity

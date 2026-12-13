@@ -23,7 +23,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * A42.3: commissions through the real guards (V73). Марко is enrolled in INF with mentor Ана;
+ * A42.3: commissions through the real guards (V77). Марко is enrolled in INF with mentor Ана;
  * his СЕМ-1 paper and КОНФ-1 talk are accepted. Борис and Вера are other mentors, Стручен the
  * school's representative.
  */
@@ -256,7 +256,7 @@ class CommissionServiceTest {
                 .extracting(CommissionService.StaffOption::id).doesNotContain(40L, 41L).contains(BORIS, KOORD);
 
         assertThatThrownBy(() -> service.addMember(seminar, 41L, ActorRole.MENTOR, "ana"))
-                .as("V73 refuses a direct request too").isInstanceOf(RuntimeException.class);
+                .as("V77 refuses a direct request too").isInstanceOf(RuntimeException.class);
         assertThatThrownBy(() -> service.addMember(seminar, 40L, ActorRole.MENTOR, "ana"))
                 .isInstanceOf(RuntimeException.class);
         assertThat(members(seminar)).isEmpty();

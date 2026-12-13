@@ -16,7 +16,7 @@ import java.util.List;
  * records ОСВОЕНИ / НЕОСВОЕНИ ЕКТС and the three members sign; once every candidate has an
  * outcome the organiser marks the event HELD. Who may record and sign is not decided here: it is
  * the member_only edges of {@code activity_submission_allowed_transition} and the commission
- * membership, asked through V74's {@code conference_outcome_refusal}, which the guards also use.
+ * membership, asked through V78's {@code conference_outcome_refusal}, which the guards also use.
  *
  * <p>Who sees what. An organiser (a role holding event-lifecycle edges, V59) sees the sessions
  * of its programmes (V36). A commission member sees the sessions where they sit, and the outcome
@@ -31,7 +31,7 @@ public interface ConferenceSessionService {
     Session session(Long eventId, ActorRole role, String actorUser);
 
     /**
-     * Record the outcome, or change it (or its note); a change clears the signatures (V74).
+     * Record the outcome, or change it (or its note); a change clears the signatures (V78).
      * {@code expectedVersion} is the version the member read: null when none was recorded yet. A
      * record changed since then is refused ({@code session.error.stale}), never overwritten.
      */
@@ -44,7 +44,7 @@ public interface ConferenceSessionService {
      */
     void sign(Long eventId, Long submissionId, int expectedVersion, ActorRole role, String actorUser);
 
-    /** Diagram A.2 „уште кандидати? не“: the agenda is done, the event is HELD (V74 gate). */
+    /** Diagram A.2 „уште кандидати? не“: the agenda is done, the event is HELD (V78 gate). */
     void markHeld(Long eventId, ActorRole role, String actorUser);
 
     /**
@@ -77,7 +77,7 @@ public interface ConferenceSessionService {
 
     /**
      * A member's seat (MENTOR, SCHOOL, HEAD or null) and signature on the current outcome. For a
-     * member who has signed, name, role and seat are the ones recorded on the signature (V74);
+     * member who has signed, name, role and seat are the ones recorded on the signature (V78);
      * for the others, the current ones.
      */
     record Signer(Long userId, String fullName, String role, String seat, Instant signedAt) {

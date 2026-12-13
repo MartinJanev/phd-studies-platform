@@ -16,7 +16,7 @@ import org.hibernate.annotations.Immutable;
 import java.time.Instant;
 
 /**
- * One step in the history of a conference outcome (V74 {@code conference_outcome_change}):
+ * One step in the history of a conference outcome (V78 {@code conference_outcome_change}):
  * RECORDED, CHANGED, SIGNED, or UNSIGNED (a signature cleared by a change). The only writer is
  * the database.
  */

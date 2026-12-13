@@ -205,7 +205,7 @@ public class ActivitySubmissionServiceImpl implements ActivitySubmissionService 
         if (!StringUtils.hasText(title)) {
             throw new IllegalArgumentException("activities.error.titleRequired");
         }
-        // One obligation is done once (V66, V74): no new пријава once one is passed, or while one
+        // One obligation is done once (V66, V78): no new пријава once one is passed, or while one
         // is past DRAFT and still in play. A NOT_PASSED conference or a withdrawn пријава may be
         // followed by a new one (A42.5d); a second DRAFT stays possible, as before (V66 decides at
         // submission). Checked over every attempt, not only the current one.

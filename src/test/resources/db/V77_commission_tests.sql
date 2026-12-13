@@ -1,4 +1,4 @@
--- Tests for V73__commission.sql (A42.3a–d): the commission tables, composition, proposal and
+-- Tests for V77__commission.sql (A42.3a–d): the commission tables, composition, proposal and
 -- approval, and member_only edges on the submission guard. Run by SqlScriptTest on a fresh,
 -- fully migrated database. Dates are in 2098.
 
@@ -284,8 +284,8 @@ SELECT expect_true('commission_guard_tg: assembly records the coordinator as pro
 
 \echo ''
 \echo '=================== activity_submission_guard_tg: member_only edges (A42.3d) ==================='
--- Test-only edges. The conference one is not ACCEPTED → PASSED: V74 seeds that edge and requires
--- the three signatures for it (V74_conference_outcome_tests.sql); the membership rule is the same.
+-- Test-only edges. The conference one is not ACCEPTED → PASSED: V78 seeds that edge and requires
+-- the three signatures for it (V78_conference_outcome_tests.sql); the membership rule is the same.
 INSERT INTO activity_submission_allowed_transition (from_status, to_status, actor_role, kind, member_only) VALUES
     ('UNDER_REVIEW', 'CHANGES_REQUESTED', 'MENTOR', 'SEMINAR', TRUE),
     ('ACCEPTED', 'WITHDRAWN', 'DOCTORAL_BOARD', 'CONFERENCE', TRUE);

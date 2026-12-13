@@ -21,7 +21,7 @@ import java.util.Objects;
 
 /**
  * The three-member commission of one Art. 42 submission (a seminar paper, or one candidate at a
- * conference). Maps {@code commission} (V73). The status changes only through
+ * conference). Maps {@code commission} (V77). The status changes only through
  * {@code CommissionTransitionService}; the database guard checks the move and the composition,
  * and writes who proposed and approved it, and when.
  */

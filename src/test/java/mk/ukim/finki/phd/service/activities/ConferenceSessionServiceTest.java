@@ -40,7 +40,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * A42.5 through the real guards (V74). A published КОНФ-1 of INF on its day: Марко (mentor Ана)
+ * A42.5 through the real guards (V78). A published КОНФ-1 of INF on its day: Марко (mentor Ана)
  * is first on the agenda, Ива (mentor Борис) second. Each has an approved commission of their
  * mentor, the coordinator and Стручен, the school's representative. Вера is a mentor on neither,
  * koord2 coordinates another programme.
@@ -163,7 +163,7 @@ class ConferenceSessionServiceTest {
         return id;
     }
 
-    /** The conference commission: the mentor, the coordinator and the school's representative (V73). */
+    /** The conference commission: the mentor, the coordinator and the school's representative (V77). */
     private void assemble(long submission, long mentorUser) {
         as("COORDINATOR", "koordinator", "INSERT INTO commission (submission_id) VALUES (" + submission + ")");
         as("COORDINATOR", "koordinator", """
@@ -549,7 +549,7 @@ class ConferenceSessionServiceTest {
         pool.shutdownNow();
     }
 
-    /** A connection in an open transaction acting as the given member (V74 reads the actor GUCs). */
+    /** A connection in an open transaction acting as the given member (V78 reads the actor GUCs). */
     private Connection actingAs(String role, String user) throws SQLException {
         Connection c = dataSource.getConnection();
         c.setAutoCommit(false);

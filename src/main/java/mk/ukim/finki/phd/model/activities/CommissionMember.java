@@ -19,7 +19,7 @@ import java.time.Instant;
 import java.util.Objects;
 
 /**
- * One member of a {@link Commission}: an account (V73 {@code commission_member}). Members are
+ * One member of a {@link Commission}: an account (V77 {@code commission_member}). Members are
  * added and removed while the commission is a draft, three at most; never changed in place.
  */
 @Entity

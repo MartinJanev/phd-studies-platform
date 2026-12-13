@@ -17,7 +17,7 @@ import org.hibernate.annotations.Immutable;
 import java.time.Instant;
 
 /**
- * The записник of one candidate at an annual conference (A42.5a, V74 {@code conference_outcome}):
+ * The записник of one candidate at an annual conference (A42.5a, V78 {@code conference_outcome}):
  * ОСВОЕНИ ЕКТС ({@code PASSED}) or НЕОСВОЕНИ ЕКТС ({@code NOT_PASSED}). Read-only here: it is
  * written through {@code ConferenceSessionService}, whose native statements the database guard
  * checks and stamps with the recording member.
@@ -51,7 +51,7 @@ public class ConferenceOutcome {
     @Column(nullable = false)
     private Instant recordedAt;
 
-    /** 1 when recorded, +1 on every change; a signature attests one version (V74). */
+    /** 1 when recorded, +1 on every change; a signature attests one version (V78). */
     @Column(nullable = false)
     private Integer version;
 }

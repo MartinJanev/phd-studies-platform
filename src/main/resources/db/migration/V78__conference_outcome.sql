@@ -1,10 +1,10 @@
--- V74__conference_outcome.sql
+-- V78__conference_outcome.sql
 --
 -- A42.5a (with the database side of A42.5b and A42.5d). The outcome of one candidate's
 -- presentation at an annual conference, the commission's three signatures on it, and when the
 -- conference event may be marked held and archived.
 --
---   Art. 42(4)  the conference is valorised by the three-member commission (V73) and recorded in
+--   Art. 42(4)  the conference is valorised by the three-member commission (V77) and recorded in
 --               a записник, one copy of which goes to the student's досие.
 --   Diagram A.2 per candidate, in agenda order: call → ~10 min presentation → discussion →
 --               evaluation „заедно со член од школата за докторски студии и менторот“ → „положил?“
@@ -23,7 +23,7 @@
 --   2. Each of the three members signs it, in their own account (conference_outcome_signature).
 --      A signature names the version of the record it attests, and keeps what the signed
 --      document showed: the outcome, the signer's name, acting role and seat on the commission.
---   3. The third signature moves the submission ACCEPTED → PASSED / NOT_PASSED, through V73's
+--   3. The third signature moves the submission ACCEPTED → PASSED / NOT_PASSED, through V77's
 --      guard, by the member who signed last. A PASSED or NOT_PASSED conference submission without
 --      all three signatures on the current version of a matching outcome is refused.
 --   Changing a recorded outcome or its note before it is final clears its signatures and starts
@@ -176,7 +176,7 @@ LANGUAGE sql STABLE AS $$
        AND lower(u.username) = lower(p_username);
 $$;
 
--- The seat of Art. 42(4) a member holds on the submission's commission, as V73's composition
+-- The seat of Art. 42(4) a member holds on the submission's commission, as V77's composition
 -- check reads it: the student's MENTOR, the event's SCHOOL representative, or the HEAD (a
 -- COORDINATOR of the programme). Recorded on each signature; the screens show it for the rest.
 CREATE FUNCTION conference_member_seat(p_submission_id BIGINT, p_user_id BIGINT) RETURNS TEXT
@@ -402,7 +402,7 @@ CREATE TRIGGER conference_signature_guard_tg
     FOR EACH ROW EXECUTE FUNCTION enforce_conference_signature();
 
 -- Logs the signature, and on the last one moves the submission to its outcome, by the last
--- signer through V73's guard (which writes the submission's own history).
+-- signer through V77's guard (which writes the submission's own history).
 CREATE FUNCTION after_conference_signature() RETURNS TRIGGER LANGUAGE plpgsql AS $$
 DECLARE
     v_sub     BIGINT;

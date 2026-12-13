@@ -44,7 +44,7 @@ public class ConferenceSessionServiceImpl implements ConferenceSessionService {
     private static final Set<String> SESSION_STATES = Set.of("PUBLISHED", "HELD", "ARCHIVED");
     private static final List<String> OUTCOMES = List.of(ActivitySubmissionStatus.PASSED.name(),
             ActivitySubmissionStatus.NOT_PASSED.name());
-    /** V74 conference_outcome_refusal's actions: recording closes at → HELD, signing does not (M3). */
+    /** V78 conference_outcome_refusal's actions: recording closes at → HELD, signing does not (M3). */
     private static final String RECORD = "RECORD";
     private static final String SIGN = "SIGN";
 
@@ -195,7 +195,7 @@ public class ConferenceSessionServiceImpl implements ConferenceSessionService {
         if (current.isPresent()) {
             // Optimistic: change only the version the member read. Under READ COMMITTED a change
             // committed meanwhile makes the WHERE fail on the new row version, so nothing is
-            // overwritten unseen. The guard locks and re-checks the rest (V74).
+            // overwritten unseen. The guard locks and re-checks the rest (V78).
             if (!Objects.equals(expectedVersion, current.get().getVersion())) {
                 throw new IllegalStateException("session.error.stale");
             }
@@ -234,7 +234,7 @@ public class ConferenceSessionServiceImpl implements ConferenceSessionService {
             throw new IllegalStateException("session.error.alreadySigned");
         }
         actor(role, actorUser);
-        // The guard locks the record and refuses a version changed since this read (V74, H1).
+        // The guard locks the record and refuses a version changed since this read (V78, H1).
         em.createNativeQuery("""
                 INSERT INTO conference_outcome_signature (outcome_id, app_user_id, outcome_version, signed_role)
                 VALUES (?1, ?2, ?3, ?4)""")
@@ -291,7 +291,7 @@ public class ConferenceSessionServiceImpl implements ConferenceSessionService {
         return s;
     }
 
-    /** V74's own refusal codes; a non-member is refused as unauthorised, the rest name the unmet rule. */
+    /** V78's own refusal codes; a non-member is refused as unauthorised, the rest name the unmet rule. */
     private void requireAllowed(Long submissionId, String outcome, String action, ActorRole role, String actorUser) {
         staff(role, actorUser);
         String refusal = outcomes.refusal(submissionId, outcome, role.name(), actorUser, action);
@@ -322,7 +322,7 @@ public class ConferenceSessionServiceImpl implements ConferenceSessionService {
     /**
      * The candidates on the agenda, in order; a withdrawn one has left it. An ACCEPTED candidate
      * the intake gave no position (data written outside it) is listed last rather than left out:
-     * V74 still lets the commission evaluate them, and → HELD waits for them.
+     * V78 still lets the commission evaluate them, and → HELD waits for them.
      */
     private List<ActivitySubmission> agenda(Long eventId) {
         return submissions.findForIntake(eventId).stream()
@@ -337,7 +337,7 @@ public class ConferenceSessionServiceImpl implements ConferenceSessionService {
      * The members with their signatures. A member who has signed is shown as the signature
      * recorded them — name, acting role and seat when they signed (M2) — so a later change of the
      * mentor, the representative or the account does not rewrite the записник. The others are
-     * shown as they are now, with the seat V74 would record (conference_member_seat).
+     * shown as they are now, with the seat V78 would record (conference_member_seat).
      */
     private List<Signer> signers(ActivitySubmission s, List<CommissionMember> members, Optional<ConferenceOutcome> outcome) {
         Map<Long, ConferenceOutcomeSignature> signed = outcome.map(o -> outcomes.signatures(o.getId()).stream()

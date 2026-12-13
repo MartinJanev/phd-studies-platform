@@ -38,7 +38,7 @@ public interface ActivityEventRepository extends JpaRepository<ActivityEvent, Lo
     List<ActivityEvent> findConferenceSessions();
 
     /**
-     * V74's gate on a conference's → HELD / → ARCHIVED: the name of the gate that refuses
+     * V78's gate on a conference's → HELD / → ARCHIVED: the name of the gate that refuses
      * {@code toStatus} now, or NULL (always NULL for a seminar and for the other steps).
      */
     @Query(value = "SELECT conference_event_gate(:eventId, :toStatus)", nativeQuery = true)
