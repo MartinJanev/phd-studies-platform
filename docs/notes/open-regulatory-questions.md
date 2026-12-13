@@ -409,6 +409,15 @@ resubmission procedure. The docx says so explicitly (D5, D10: *„понатам
 **What breaks if wrong:** if a failed attempt must be final, or limited in number, that
 becomes a trigger on `activity_submission`.
 
+**Encoded (V74, A42.5) — PROVISIONAL.** The commission records ОСВОЕНИ (`PASSED`) or НЕОСВОЕНИ
+(`NOT_PASSED`) ЕКТС; all three members sign; the third signature makes it final. A failed
+attempt keeps its outcome, signatures and history, and the student applies to a later event of
+the same activity, with no limit on attempts. One pass per student and activity is enforced twice:
+by V66's `activity_submission_one_obligation_uq` and by V74's own `activity_submission_one_pass_uq`.
+A candidate who did not present is recorded as `NOT_PASSED` with a note. The other A42.5 readings
+(when outcomes are recorded, who records, the HELD and ARCHIVED gates) are listed in
+`seminars-conferences-tasks.md`, "Decisions to confirm".
+
 ## 12. Is „школа за докторски студии“ the Стручен совет?
 
 **Status: open. Encoded reading: yes — `DOCTORAL_BOARD`.**
