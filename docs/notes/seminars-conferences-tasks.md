@@ -30,13 +30,57 @@ older student whose semester was calculated and not confirmed (V76).
 
 | Affects | Question |
 |---|---|
-| A42.3a | One conference commission per candidate (the mentor differs per student), or one per event with the mentor added per candidate? The sources describe the composition *per presenting student*, so per candidate is the safer default |
+| A42.3a | One conference commission per candidate (the mentor differs per student), or one per event with the mentor added per candidate? The sources describe the composition *per presenting student*, so per candidate is the safer default. **Provisional in V77:** one commission per `activity_submission`, i.e. per candidate |
+| A42.3b | **Provisional in V77:** the conference commission's Стручен совет member must be the event's school representative (diagram A.1 „датум и претставник“). Art. 42(4) only says „член на Универзитетскиот стручен совет од соодветната област“ |
+| A42.3b | **Provisional in V77:** the student's mentor is `application.proposed_mentor_id`, as in V67; a co-mentor is not modelled. A mentor without an account cannot sit, so no commission can be formed (see E3) |
+| A42.3b | **Provisional in V77:** a member is any active staff account. The database refuses a candidate, a `SYSTEM_ADMIN` account and a role-switching account (V10: break-glass/demo accounts; an authorization rule, not a reading of Art. 42). Whether the two other seminar members are „од потесната научна област“ is **not checked**: no field is recorded, and the screen shows a fixed reminder whenever a seminar commission has three members |
+| A42.3c | **To confirm (#9):** any `SP_COUNCIL` account approves the commissions of every programme, because V36 does not scope the council, although Art. 42(2) names the programme's council. The system-wide rule is unchanged |
+| A42.3c | **Provisional in V77:** the council may return a proposed seminar commission with a reason; a conference commission is assembled by `COORDINATOR` with no approval step (#9) |
+| A42.3c | **Provisional in V77:** a commission is formed only for an ACCEPTED submission, and an APPROVED commission is final: replacing a member after approval is not supported |
+| A42.3d | **Provisional in V77:** for a `member_only` edge, membership of the APPROVED commission replaces the programme check, and any member may take it if the edge's role matches their acting role |
+| A42.5a/b | **Provisional in V78: when outcomes are recorded (the HELD reading).** PSF-43 records the outcome „on a HELD event“; PSF-44 walks the agenda and „then the event can go → HELD“. Encoded: an outcome is recorded or changed only while the event is PUBLISHED and its `held_on` has come; it is signed then and also while HELD, until ARCHIVED; once HELD it can no longer be corrected. → HELD needs every candidate on the agenda (ACCEPTED, with or without an agenda position) to have a recorded outcome; → ARCHIVED needs every record signed by all three. Both gates are asked through `conference_event_gate()`, which the lifecycle and session screens also call. Each gate is one trigger (`activity_event_agenda_done_tg`, `activity_event_minutes_signed_tg`); dropping it restores V59 |
+| A42.5a | **Provisional in V78:** any member of the approved commission records or changes the outcome; all three must sign it. Diagram A.2 gives the evaluation to the раководител „заедно со“ the school's member and the mentor. The same member_only edges govern recording and signing, so narrowing who records needs its own rule, not a deleted edge |
+| A42.5a | **Provisional in V78:** a candidate who did not present is recorded as NOT_PASSED with a note. D12 requires the public presentation for the credits; no separate „absent“ outcome is sourced |
+| A42.5a | **Provisional in V78:** a change of the outcome **or of its note** before it is final clears every signature and makes a new version of the record (a signature attests the whole record, note included, as A42.4a does for a new seminar upload); a change of whitespace only is not a change; once the commission has recorded an outcome, the student can no longer withdraw |
+| A42.5d | A retake is any later OPEN event of the same activity, with no limit on attempts (#11). „Later“ is not checked by date: the failed event is HELD by then, and V60 allows one live submission per student and event |
 | A42.2a | **Settled 2026-12-13:** the proposed status names were confirmed as written and are in V60 |
 | A42.4a, A42.4e | Is the seminar записник the same document as the рецензија? (#24) Settle it before A42.4a |
 | A42.2b, A42.2e | May a returned submission be corrected after the deadline? Today it cannot be, and stays stuck (#26) |
 | A42.3c | Which council approves the seminar commission: the Совет на студиската програма (Art. 42(2), encoded) or the Стручен совет (diagram A.3)? (#9) |
 | A42.1b | Does a seminar event need SCHEDULED / PUBLISHED at all, or only OPEN → CLOSED → ARCHIVED? **Encoded in V59:** a seminar may take them or go CLOSED → HELD; dropping the longer path is one DELETE of edge rows |
 | A42.0d | Who advances the student's semester, how pauses and repeats are handled, and whether the activity check is "equal" or "at least" (#13) |
+
+## Known limitations of A42.3 (V77)
+
+Known gaps, not defects. None is built here; each names the task or decision it waits on.
+
+- **Members do not see the commissions they sit on.** `/commissions` is open to `MENTOR`, `COORDINATOR` and `SP_COUNCIL`. A `DOCTORAL_BOARD` member (the school's representative) cannot open it, and a mentor sees only their own students' commissions. A member's own view belongs to the review and session screens (A42.4, A42.5b). **Since V78** a conference member, the school's representative included, works from `/commissions/sessions`; the seminar view is still A42.4's.
+- **Seminar review remains open.** V77 checks approved commission membership for `member_only` transitions. V78 adds the conference outcomes. A42.4 still needs a row for each role allowed to review a seminar.
+- **One person, two accounts.** A MENTOR account holds no other role (V11), so a professor who is also a coordinator or council member has two accounts. `commission_member_uq` is per account, so the same person could fill two seats of a seminar commission. A conference commission cannot, because its three seats need three different roles. The fix needs a person identity across accounts, which the schema does not have.
+- **Membership is checked when a member is added.** An account deactivated afterwards stays on the commission and is not rechecked at proposal or approval.
+- **An approved commission is final.** A later change of the student's mentor or the event's school representative is not reflected, and a member cannot be replaced (provisional, above).
+- **A refused POST on `/commissions` redirects with an error message** rather than answering 403. The service refuses before anything changes; only the URL rule answers 403.
+
+## Known limitations of A42.5 (V78)
+
+Known gaps, not defects.
+
+- **The session needs its date to have come.** `held_on` must be in the past, and PUBLISHED needs it at least `notice_days_min` ahead (V70). The demo cannot reach a session without moving time; the tests move `held_on` with the triggers off.
+- **A candidate without an approved commission blocks → HELD.** No outcome can be recorded without one (for example a mentor with no account, E3). The ways out are forming the commission, or the student's withdrawal before an outcome is recorded. There is no organiser override.
+- **The записник is a printed page.** The browser prints the recorded outcome and signatures using the same print styles as О12. No PDF is stored. Each signature is the member's authenticated action (compare #18).
+- **Filed to the досие, partly.** The student reaches their записник from `/my/activities`, and members and organisers from the session. The staff досие page (`/students/**`) and `ADMIN_OFFICE` get it with A42.6b.
+- **The индекс signature (#10) is not a step**, and no e-mail is sent on an outcome (E5).
+- **Members of several commissions.** A member sees and signs only the candidates whose commission they sit on; the school's representative and the coordinator sit on all of an event's commissions, a mentor on their own students' only.
+- **No correction after → HELD.** Recording closes at → HELD (provisional, above). If a recorded outcome turns out wrong, or a member never signs, nothing in the application undoes it and → ARCHIVED stays blocked; the way out is a data correction outside the application.
+- **The записник is frozen only in its signatures.** Each signature stores the record version, outcome, acting role, seat (MENTOR / SCHOOL / HEAD) and name at signing, so a later change of the mentor, the representative or an account does not rewrite who signed. The heading (venue, date, student's name and index number) and an unsigned member's name and seat are still read live.
+- **Concurrency.** Recording and signing lock in one order: the outcome record, then the submission, then the event (`FOR SHARE`); a withdrawal or an event step waits on those locks. Each signature names the record version it attests; a signature or a change made on a version changed meanwhile is refused (`session.error.stale`) rather than applied, and the final transition re-reads the record under a lock. Covered by the two-connection tests in `ConferenceSessionServiceTest`. A hand-written SQL `UPDATE` of a submission straight to PASSED / NOT_PASSED takes the submission before the record, the opposite order; two such transactions can deadlock, and PostgreSQL then aborts one. The data stays consistent and the application never takes that path.
+- **An accepted candidate without an agenda position** (data written outside the intake) is listed last on the session screen with a hint, is still evaluated, and still blocks → HELD. No constraint requires the position, because V77's tests and `CommissionServiceTest` accept a conference submission without one.
+- **The audit table follows the project's convention.** `conference_outcome_change` is written only by triggers, like the other `*_status_change` tables, but is not protected against direct `UPDATE` / `DELETE` by a database owner. Making audit tables append-only is a project-wide decision, not V78's.
+- **The student's copy omits the history.** A student opens their записник only once it is final, and without the internal history (staff accounts, cleared signatures).
+
+### Hand-off: a behaviour change in `startDraft` (A42.5d)
+
+`ActivitySubmissionService.startDraft` now checks every attempt of the obligation, not only the current one. It refuses a new пријава when any attempt is PASSED (`activities.my.error.alreadyPassed`), or when any attempt is past DRAFT and still in play (`constraint.activity_submission_one_obligation_uq`). Before, the second case was refused only by V66's index at submission; now it is refused when the draft is started. A second DRAFT is still allowed, as before. On `/my/activities` the PASSED attempt stands for the obligation even beside a newer draft, so completion and ECTS never depend on one, and "retake" is judged on the whole history: a withdrawn retake is still followed by a retake.
 
 ## E-mail notifications: proposal to discuss with the team
 

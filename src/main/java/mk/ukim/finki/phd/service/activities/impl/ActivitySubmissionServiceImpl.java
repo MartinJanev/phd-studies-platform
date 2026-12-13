@@ -240,8 +240,12 @@ public class ActivitySubmissionServiceImpl implements ActivitySubmissionService 
                     .filter(e -> e.getSubmissionDeadline() != null && e.getSubmissionDeadline().isAfter(Instant.now()))
                     .toList();
             List<Obligation> obligations = definitions.findByStudyProgramIdOrderBySemester(programme).stream()
-                    .map(d -> new Obligation(d, current(mine, d), open.stream()
-                            .filter(e -> e.getDefinition().getId().equals(d.getId())).toList()))
+                    .map(d -> {
+                        ActivitySubmission current = current(mine, d);
+                        return new Obligation(d, current, open.stream()
+                                .filter(e -> e.getDefinition().getId().equals(d.getId())).toList(),
+                                earlier(mine, d, current));
+                    })
                     .toList();
             BigDecimal earned = obligations.stream().filter(Obligation::passed)
                     .map(o -> o.definition().getEcts()).reduce(BigDecimal.ZERO, BigDecimal::add);
@@ -257,6 +261,18 @@ public class ActivitySubmissionServiceImpl implements ActivitySubmissionService 
                 .orElseThrow(() -> new IllegalArgumentException("activities.error.noEvent"));
         if (!StringUtils.hasText(title)) {
             throw new IllegalArgumentException("activities.error.titleRequired");
+        }
+        // One obligation is done once (V66, V78): no new пријава once one is passed, or while one
+        // is past DRAFT and still in play. A NOT_PASSED conference or a withdrawn пријава may be
+        // followed by a new one (A42.5d); a second DRAFT stays possible, as before (V66 decides at
+        // submission). Checked over every attempt, not only the current one.
+        List<ActivitySubmission> attempts = submissions.findForStudent(st.getId()).stream()
+                .filter(a -> a.getEvent().getDefinition().getId().equals(event.getDefinition().getId())).toList();
+        if (attempts.stream().anyMatch(a -> "PASSED".equals(a.getStatus()))) {
+            throw new IllegalStateException("activities.my.error.alreadyPassed");
+        }
+        if (attempts.stream().anyMatch(a -> !GONE.contains(a.getStatus()) && !"DRAFT".equals(a.getStatus()))) {
+            throw new IllegalStateException("constraint.activity_submission_one_obligation_uq");
         }
         ActivitySubmission s = new ActivitySubmission();
         s.setStudent(st);
@@ -316,13 +332,25 @@ public class ActivitySubmissionServiceImpl implements ActivitySubmissionService 
                 .flatMap(c -> students.findForCandidate(c.getId()).stream().findFirst());
     }
 
-    /** The latest submission for this obligation that is still in play, else the latest one. */
+    /**
+     * The submission that stands for this obligation: the PASSED one if any (so a newer draft
+     * never hides a pass, nor its ECTS), else the latest one still in play, else the latest.
+     */
     private static ActivitySubmission current(List<ActivitySubmission> mine, ActivityDefinition d) {
         List<ActivitySubmission> forD = mine.stream()
                 .filter(s -> s.getEvent().getDefinition().getId().equals(d.getId()))
                 .sorted(Comparator.comparing(ActivitySubmission::getId).reversed()).toList();
-        return forD.stream().filter(s -> !GONE.contains(s.getStatus())).findFirst()
+        return forD.stream().filter(s -> "PASSED".equals(s.getStatus())).findFirst()
+                .or(() -> forD.stream().filter(s -> !GONE.contains(s.getStatus())).findFirst())
                 .orElse(forD.isEmpty() ? null : forD.get(0));
+    }
+
+    /** Every other submission for this obligation, newest first: the earlier attempts (A42.5d). */
+    private static List<ActivitySubmission> earlier(List<ActivitySubmission> mine, ActivityDefinition d,
+                                                    ActivitySubmission current) {
+        return mine.stream()
+                .filter(s -> s.getEvent().getDefinition().getId().equals(d.getId()) && s != current)
+                .sorted(Comparator.comparing(ActivitySubmission::getId).reversed()).toList();
     }
 
     /** The student's REVIEWED or PASSED papers for the given seminar, newest first (D6, D11). */

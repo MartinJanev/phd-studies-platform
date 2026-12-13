@@ -89,7 +89,7 @@ class MyActivitiesControllerTest {
     void the_overview_lists_obligations_ects_and_offers_to_apply() throws Exception {
         ActivityDefinition d = konf1();
         given(service.forStudent("student")).willReturn(Optional.of(new StudentActivities(
-                null, List.of(new Obligation(d, null, List.of(open(d)))), BigDecimal.ZERO)));
+                null, List.of(new Obligation(d, null, List.of(open(d)), List.of())), BigDecimal.ZERO)));
 
         mvc.perform(get("/my/activities")).andExpect(status().isOk())
                 .andExpect(content().string(containsString("КОНФ-1")))

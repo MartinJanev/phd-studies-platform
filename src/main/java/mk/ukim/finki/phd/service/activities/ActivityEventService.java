@@ -9,6 +9,7 @@ import mk.ukim.finki.phd.model.enumerations.ActorRole;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 
 /**
  * The organiser's side of Art. 42 events (A42.1d): create, edit while DRAFT, and step the
@@ -33,7 +34,16 @@ public interface ActivityEventService {
     /** Record what the step needs (null = leave as is) and take it, in one UPDATE. */
     void step(Long eventId, ActivityEventStatus toStatus, StepInput input, ActorRole role, String actorUser);
 
-    record Detail(ActivityEvent event, List<ActivityEventStatus> nextStatuses, List<ActivityEventStatusChange> history) {}
+    /**
+     * {@code gates}: for a next status a database gate refuses now (V78's HELD / ARCHIVED gates of a
+     * conference), the name of that gate; the screen explains it and offers no step.
+     */
+    record Detail(ActivityEvent event, List<ActivityEventStatus> nextStatuses, List<ActivityEventStatusChange> history,
+                  Map<ActivityEventStatus, String> gates) {
+        public Detail(ActivityEvent event, List<ActivityEventStatus> nextStatuses, List<ActivityEventStatusChange> history) {
+            this(event, nextStatuses, history, Map.of());
+        }
+    }
 
     record StepInput(Instant submissionDeadline, Instant heldOn, String venue, Long schoolRepresentativeId, String note) {}
 }

@@ -196,7 +196,13 @@ data, and two browsers (or one private window) save you logging in and out.
    then try **Објави**. It is refused: Art. 42(4) wants the agenda out at least 7 days before.
 6. Publish again with a new date, **nine days** from now. This time it goes through.
 7. Log out and open `/conferences`. The agenda is public: date, venue, speaker and title.
-8. As `koordinator`: **Одржан** marks the conference as held.
+8. As `koordinator`, open Марко's **Комисија** from **Пријави**. Add `mentor`, `koordinator` and
+   the school representative selected when scheduling (`strucen`). Choose **Формирај ја комисијата**.
+9. Once the scheduled time arrives, a member can open **Сесии на конференции** and record Марко's
+   outcome. Until then the session is read-only. The demo can continue with the seminar below.
+10. Once every candidate has an outcome, `koordinator` can mark the conference **Одржан**.
+    Each member signs the minutes from their own account. The third signature finalises the
+    result for Марко. Archiving requires signed minutes for every candidate.
 
 **The seminar, СЕМ-1.** It starts as a draft.
 
@@ -205,10 +211,9 @@ data, and two browsers (or one private window) save you logging in and out.
 2. As `student`: under **Конференции**, open your seminars and conferences and apply for СЕМ-1. Enter 5
    pages and submit. It is refused: the paper must be **over** 5 pages (Art. 42(2)). Enter 6 and submit.
 3. As `koordinator`: accept it under **Пријави**.
-
-**That is as far as it goes today.** Commissions, the review and the result (passed or not, with the
-ECTS) are A42.3–A42.6 in [`TASKS.md`](TASKS.md), so nothing reaches „положено“ yet. What to know before
-changing any of this is in `TASKS.md` under "Before you change a built slice".
+4. As `mentor`, open **Комисии**, propose a commission with `mentor`, `mentor2` and `mentor3`,
+   then sign in as `sovet` to approve it. The paper enters review. The review itself is
+   tracked under A42.4 in [`TASKS.md`](TASKS.md).
 
 ### E-mail (optional)
 

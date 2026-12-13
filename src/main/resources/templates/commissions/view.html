@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security" lang="mk">
+<head th:replace="~{fragments :: head}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container" th:with="v=${view}">
+    <p class="backlink">
+        <a th:href="@{/commissions}" th:text="#{commission.back}">All commissions</a>
+        <span sec:authorize="hasAnyRole('COORDINATOR','SP_COUNCIL')"> ·
+            <a th:href="@{/activities/events/{id}/intake(id=${v.eventId()})}" th:text="#{commission.toIntake}">Applications of the event</a>
+        </span>
+    </p>
+    <h1 th:text="|#{commission.heading} · ${v.activityCode()} · ${v.academicYear()}|">Commission · СЕМ-1 · 2026/2027</h1>
+
+    <p class="notice" th:if="${noticeKey}" th:text="#{${noticeKey}}"></p>
+    <p class="error"  th:if="${errorKey}" th:text="#{${errorKey}}"></p>
+
+    <table>
+        <tbody>
+        <tr><th th:text="#{commission.student}">Student</th><td th:text="${v.studentName()}">Марко Николов</td></tr>
+        <tr><th th:text="#{commission.title}">Title</th><td th:text="${v.title()}">Title</td></tr>
+        <tr><th th:text="#{activities.kind}">Kind</th><td th:text="#{'activityKind.' + ${v.kind()}}">Seminar</td></tr>
+        <tr><th th:text="#{commission.submissionStatus}">Submission</th>
+            <td th:text="#{'activitySubmissionStatus.' + ${v.submissionStatus()}}">Accepted</td></tr>
+        <tr><th th:text="#{commission.mentor}">Mentor</th>
+            <td th:text="${v.mentorName()} ?: #{commission.mentorNoAccount}">—</td></tr>
+        <tr th:unless="${v.seminar()}"><th th:text="#{activities.representative}">School representative</th>
+            <td th:text="${v.schoolRepresentativeName()} ?: #{commission.schoolNotNamed}">—</td></tr>
+        <tr><th th:text="#{commission.status}">Commission</th>
+            <td th:text="${v.commissionStatus()} ? #{'commissionStatus.' + ${v.commissionStatus()}} : #{commission.none}">—</td></tr>
+        <tr th:if="${v.proposedAt()}"><th th:text="${v.seminar()} ? #{commission.proposedBy} : #{commission.assembledBy}">Proposed by</th>
+            <td th:text="|${v.proposedBy()} (#{'role.' + ${v.proposedRole()}}), ${#temporals.format(v.proposedAt(), 'dd.MM.yyyy HH:mm')}|">—</td></tr>
+        <tr th:if="${v.approvedAt()} and ${v.seminar()}"><th th:text="#{commission.approvedBy}">Approved by</th>
+            <td th:text="|${v.approvedBy()} (#{'role.' + ${v.approvedRole()}}), ${#temporals.format(v.approvedAt(), 'dd.MM.yyyy HH:mm')}|">—</td></tr>
+        </tbody>
+    </table>
+
+    <p class="hint" th:text="${v.seminar()} ? #{commission.rule.SEMINAR} : #{commission.rule.CONFERENCE}">Composition rule.</p>
+
+    <form th:if="${v.mayCreate()}" method="post" th:action="@{/commissions/submissions/{id}/create(id=${v.submissionId()})}">
+        <button class="btn" type="submit" th:text="#{commission.create}">Start the commission</button>
+    </form>
+
+    <th:block th:if="${v.commissionId()}">
+        <p class="error" th:if="${v.returnReason()} and ${v.commissionStatus() == 'DRAFT'}"
+           th:text="|#{commission.returned}: ${v.returnReason()}|">Returned: reason</p>
+
+        <h2 th:text="#{commission.members}">Members</h2>
+        <p th:if="${v.members().isEmpty()}" th:text="#{commission.noMembers}">No members yet.</p>
+        <table th:unless="${v.members().isEmpty()}">
+            <tbody>
+            <tr th:each="m : ${v.members()}">
+                <td th:text="${m.fullName()}">Ана Ментор</td>
+                <td th:text="#{'role.' + ${m.role()}}">Mentor</td>
+                <td>
+                    <span th:if="${m.studentsMentor()}" th:text="#{commission.member.mentor}">the student's mentor</span>
+                    <span th:if="${m.schoolRepresentative()}" th:text="#{commission.member.school}">the school's representative</span>
+                </td>
+                <td th:if="${v.mayCompose()}">
+                    <form method="post" class="inline"
+                          th:action="@{/commissions/submissions/{id}/members/{u}/remove(id=${v.submissionId()}, u=${m.userId()})}">
+                        <button class="btn" type="submit" th:text="#{commission.removeMember}">Remove</button>
+                    </form>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+
+        <form th:if="${v.mayCompose()} and ${v.members().size() < 3}" method="post"
+              th:action="@{/commissions/submissions/{id}/members(id=${v.submissionId()})}">
+            <label for="member" th:text="#{commission.addMember}">Add a member</label>
+            <select id="member" name="userId" required>
+                <option th:each="o : ${v.staff()}" th:value="${o.id()}"
+                        th:text="|${o.fullName()} (#{'role.' + ${o.role()}})|">Name (role)</option>
+            </select>
+            <button class="btn" type="submit" th:text="#{commission.add}">Add</button>
+        </form>
+
+        <th:block th:unless="${v.issues().isEmpty()}">
+            <h3 th:text="#{commission.issues}">Still missing</h3>
+            <ul>
+                <li th:each="i : ${v.issues()}" th:text="#{'commission.issue.' + ${i}}">Three members</li>
+            </ul>
+        </th:block>
+        <!-- Art. 42(2): the other two members are „по правило“ from the narrower field. A fixed reminder, shown
+             whenever a seminar commission has three members; no field is recorded, so nothing is checked. -->
+        <p class="hint" th:if="${v.seminar()} and ${v.members().size() == 3}" th:text="#{commission.warn.field}">Field warning.</p>
+
+        <th:block th:each="to : ${v.nextStatuses()}">
+            <form th:if="${to != 'DRAFT'}" method="post" class="inline"
+                  th:action="@{/commissions/submissions/{id}/step(id=${v.submissionId()})}">
+                <input type="hidden" name="to" th:value="${to}">
+                <button class="btn" type="submit" th:disabled="${!v.issues().isEmpty()}"
+                        th:text="#{'commission.step.' + ${v.kind()} + '.' + ${to}}">Propose</button>
+            </form>
+            <form th:if="${to == 'DRAFT'}" method="post"
+                  th:action="@{/commissions/submissions/{id}/step(id=${v.submissionId()})}">
+                <input type="hidden" name="to" value="DRAFT">
+                <label for="note" th:text="#{commission.reason}">Reason</label>
+                <input id="note" name="note" required>
+                <button class="btn" type="submit" th:text="#{commission.step.return}">Return the proposal</button>
+            </form>
+        </th:block>
+
+        <h2 th:text="#{activities.history}">History</h2>
+        <p th:if="${v.history().isEmpty()}" th:text="#{activities.noHistory}">Not stepped yet.</p>
+        <table th:unless="${v.history().isEmpty()}">
+            <tbody>
+            <tr th:each="h : ${v.history()}">
+                <td th:text="${#temporals.format(h.changedAt, 'dd.MM.yyyy HH:mm')}">01.01.2027 10:00</td>
+                <td th:text="|#{'commissionStatus.' + ${h.fromStatus}} → #{'commissionStatus.' + ${h.toStatus}}|">Draft → Proposed</td>
+                <td th:text="|${h.actorUser} (#{'role.' + ${h.actorRole}})|">mentor</td>
+                <td th:text="${h.note}"></td>
+            </tr>
+            </tbody>
+        </table>
+    </th:block>
+</main>
+</body>
+</html>

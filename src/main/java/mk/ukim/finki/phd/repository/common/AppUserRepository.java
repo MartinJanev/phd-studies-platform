@@ -20,6 +20,17 @@ public interface AppUserRepository extends JpaRepository<AppUser, Long> {
 
     List<AppUser> findByRoleAndActiveTrueOrderByFullName(String role);
 
+    /** The account a mentor acts through, if they have one (V11). */
+    Optional<AppUser> findByMentorId(Long mentorId);
+
+    /** Active staff accounts: who may sit on an Art. 42 commission, as V77's member guard decides it. */
+    @Query("""
+           select u from AppUser u where u.active = true and u.role <> 'CANDIDATE' and u.role <> 'SYSTEM_ADMIN'
+             and u.canActAsAnyRole = false
+           order by u.role, u.fullName
+           """)
+    List<AppUser> findActiveStaff();
+
     /**
      * The accounts that can be given a study programme: those whose role is programme-scoped
      * (V36). Native, because {@code actor_role} is a lookup table with no entity.

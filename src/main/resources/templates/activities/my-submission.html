@@ -11,6 +11,11 @@
     <p class="error"  th:if="${errorKey}" th:text="#{${errorKey}}"></p>
 
     <p><strong th:text="#{'activitySubmissionStatus.' + ${s.status}}">Draft</strong></p>
+    <!-- A42.5c: the student's copy of the signed conference записник. -->
+    <p th:if="${d.kind == 'CONFERENCE' and (s.status == 'PASSED' or s.status == 'NOT_PASSED')}">
+        <a th:href="@{/my/activities/{id}/minutes(id=${s.id})}" th:text="#{minutes.open}">The записник</a>
+    </p>
+    <p class="hint" th:if="${d.kind == 'CONFERENCE' and s.status == 'NOT_PASSED'}" th:text="#{activities.my.retakeLater}">Retake.</p>
     <p class="error" th:if="${s.status == 'RETURNED' and view.returnReason() != null}"
        th:text="#{activities.my.returnedBecause(${view.returnReason()})}">Returned: reason</p>
 

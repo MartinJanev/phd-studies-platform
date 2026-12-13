@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="mk">
+<head th:replace="~{fragments :: head}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container">
+    <h1 th:text="#{session.list.heading}">Conference sessions</h1>
+    <p class="lead" th:text="#{session.list.intro}">Diagram A.2.</p>
+
+    <p th:if="${rows.isEmpty()}" th:text="#{session.list.empty}">No sessions.</p>
+    <table th:unless="${rows.isEmpty()}">
+        <thead>
+        <tr>
+            <th th:text="#{activities.programme}">Programme</th>
+            <th th:text="#{activities.activity}">Activity</th>
+            <th th:text="#{activities.year}">Year</th>
+            <th th:text="#{activities.heldOn}">Date</th>
+            <th th:text="#{activities.venue}">Venue</th>
+            <th th:text="#{activities.status}">Status</th>
+            <th></th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="r : ${rows}">
+            <td th:text="${r.programme()}">KNI</td>
+            <td th:text="${r.activityCode()}">КОНФ-1</td>
+            <td th:text="${r.academicYear()}">2026/2027</td>
+            <td th:text="${r.heldOn()} ? ${#temporals.format(r.heldOn(), 'dd.MM.yyyy HH:mm')} : '—'">01.04.2027 10:00</td>
+            <td th:text="${r.venue()}">ФИНКИ</td>
+            <td th:text="#{'activityEventStatus.' + ${r.status()}}">Published</td>
+            <td><a th:href="@{/commissions/sessions/{id}(id=${r.eventId()})}" th:text="#{activities.open}">Open</a></td>
+        </tr>
+        </tbody>
+    </table>
+</main>
+</body>
+</html>

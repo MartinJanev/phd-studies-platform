@@ -134,9 +134,8 @@ glossary in [`conventions.md`](conventions.md): don't invent translations and do
 
 ## 4. The migrations, at a glance
 
-Flyway V1–V32 and V39 onward, applied. Each cites the regulation article it enforces; each constraint is
-tested against a real PostgreSQL 17. **Except V26**, which arrived from upstream with no
-citation and no constraint tests yet.
+The tests run the Flyway migrations against PostgreSQL 17. V26 arrived from upstream without
+a citation. Its constraints are covered by `V26_named_constraints_tests.sql`.
 
 | | |
 |---|---|
@@ -190,6 +189,8 @@ citation and no constraint tests yet.
 | **V70** | a conference is published at least 7 days before it is held, also when its date moves (Art. 42(4)) |
 | **V71** | a doctoral student's current semester and its history |
 | **V76** | every student has a semester: calculated once, from the start of teaching, for those enrolled before V71 (A42.0d) |
+| **V77** | commission membership, composition and approval for each submission (A42.3) |
+| **V78** | conference outcomes, signatures and the requirements for holding and archiving an event (A42.5) |
 | **V45** | the матичен број is assigned on enrollment, never typed by the student (RC.11, Art. 89(1)) |
 | **V46** | the рок for deciding приговори, between filing and the конечна листа; overdue appeals are flagged, not refused (RC.9, Art. 30) |
 | **V47** | the mentor list: no additions after the рок за пријавување, no withdrawal under a pending candidate, confirmed by the Стручен совет before publication (RC.12, Art. 8, 46) |

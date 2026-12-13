@@ -26,6 +26,10 @@
 
     <p th:unless="${e.status == 'DRAFT'}">
         <a class="btn" th:href="@{/activities/events/{id}/intake(id=${e.id})}" th:text="#{activities.intake.heading}">Applications</a>
+        <!-- A42.5b: the session of a published conference; → HELD once its agenda is done (V78). -->
+        <a class="btn" th:if="${(actingRoleNow == 'COORDINATOR' or actingRoleNow == 'SP_COUNCIL')
+                               and d.kind == 'CONFERENCE' and (e.status == 'PUBLISHED' or e.status == 'HELD' or e.status == 'ARCHIVED')}"
+           th:href="@{/commissions/sessions/{id}(id=${e.id})}" th:text="#{session.heading}">Session</a>
         <a class="btn" th:if="${d.kind == 'CONFERENCE' and e.status != 'OPEN'}"
            th:href="@{/activities/events/{id}/o12(id=${e.id})}" th:text="#{activities.o12.link}">О12</a>
     </p>
@@ -72,7 +76,10 @@
             </th:block>
             <label th:for="'note' + ${to}" th:text="#{activities.note}">Note</label>
             <input th:id="'note' + ${to}" name="note">
-            <button class="btn" type="submit" th:text="#{'activities.step.' + ${to}}">Open</button>
+            <!-- A42.5b: a conference's → HELD / → ARCHIVED waits on its session (V78 gate); say why. -->
+            <p class="hint" th:if="${detail.gates().containsKey(to)}" th:text="#{'constraint.' + ${detail.gates().get(to)}}">Every candidate needs an outcome.</p>
+            <button class="btn" type="submit" th:disabled="${detail.gates().containsKey(to)}"
+                    th:text="#{'activities.step.' + ${to}}">Open</button>
         </form>
     </section>
 

@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="mk">
+<head th:replace="~{fragments :: head}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container" th:with="s=${meeting}, e=${meeting.event()}">
+    <p class="backlink">
+        <a th:href="@{/commissions/sessions}" th:text="#{session.back}">All sessions</a>
+        <span th:if="${s.organiser()}"> ·
+            <a th:href="@{/activities/events/{id}(id=${e.id})}" th:text="#{session.toEvent}">The event</a>
+        </span>
+    </p>
+    <h1 th:text="|#{session.heading} · ${e.definition.code} · ${e.academicYear}|">Session · КОНФ-1 · 2026/2027</h1>
+
+    <p class="notice" th:if="${noticeKey}" th:text="#{${noticeKey}}"></p>
+    <p class="error"  th:if="${errorKey}" th:text="#{${errorKey}}"></p>
+
+    <table>
+        <tbody>
+        <tr><th th:text="#{activities.heldOn}">Date</th>
+            <td th:text="${e.heldOn} ? ${#temporals.format(e.heldOn, 'dd.MM.yyyy HH:mm')} : '—'">01.04.2027 10:00</td></tr>
+        <tr><th th:text="#{activities.venue}">Venue</th><td th:text="${e.venue}">ФИНКИ</td></tr>
+        <tr><th th:text="#{activities.representative}">School representative</th>
+            <td th:text="${e.schoolRepresentative} ? ${e.schoolRepresentative.fullName} : '—'">—</td></tr>
+        <tr><th th:text="#{activities.status}">Status</th>
+            <td th:text="#{'activityEventStatus.' + ${e.status}}">Published</td></tr>
+        </tbody>
+    </table>
+
+    <p class="hint" th:text="#{session.flow}">Diagram A.2: call, present, discuss, evaluate.</p>
+    <p class="hint" th:unless="${s.open()}" th:text="#{session.notOpen}">The session opens on the day.</p>
+
+    <h2 th:text="#{session.agenda}">Agenda</h2>
+    <p th:if="${s.agenda().isEmpty()}" th:text="#{session.agenda.empty}">No candidates on the agenda.</p>
+
+    <section th:each="a : ${s.agenda()}" class="panel">
+        <h3 th:text="|${a.position() != null ? a.position() : '—'}. ${a.studentName()}|">1. Марко Николов</h3>
+        <p><em th:text="${a.title()}">Title</em> —
+            <span th:text="#{'activitySubmissionStatus.' + ${a.status()}}">Accepted</span></p>
+        <p class="hint" th:if="${a.position() == null}" th:text="#{session.noPosition}">Accepted, but without a place on the agenda.</p>
+
+        <p class="hint" th:unless="${a.detailVisible()}" th:text="#{session.notYours}">Not on this commission.</p>
+
+        <th:block th:if="${a.detailVisible()}">
+            <p class="error" th:unless="${a.commissionApproved()}" th:text="#{session.noCommission}">No approved commission.</p>
+
+            <table th:if="${a.commissionApproved()}">
+                <thead>
+                <tr>
+                    <th th:text="#{commission.members}">Members</th>
+                    <th th:text="#{session.seat}">Seat</th>
+                    <th th:text="#{session.signature}">Signature</th>
+                </tr>
+                </thead>
+                <tbody>
+                <tr th:each="m : ${a.members()}">
+                    <td th:text="|${m.fullName()} (#{'role.' + ${m.role()}})|">Ана А (Ментор)</td>
+                    <td th:text="${m.seat()} ? #{'session.seat.' + ${m.seat()}} : ''">the student's mentor</td>
+                    <td th:text="${m.signed()} ? #{session.signedAt(${#temporals.format(m.signedAt(), 'dd.MM.yyyy HH:mm')})} : #{session.notSigned}">—</td>
+                </tr>
+                </tbody>
+            </table>
+
+            <p th:if="${a.outcome()}">
+                <strong th:text="#{'session.outcome.' + ${a.outcome()}}">ОСВОЕНИ ЕКТС</strong>
+                <span th:text="|— #{session.recordedBy} ${a.recordedBy()} (#{'role.' + ${a.recordedRole()}}), ${#temporals.format(a.recordedAt(), 'dd.MM.yyyy HH:mm')}|">recorded by</span>
+                <br th:if="${a.note()}"><span th:if="${a.note()}" th:text="${a.note()}">note</span>
+            </p>
+            <p th:unless="${a.outcome()}" th:text="#{session.noOutcome}">No outcome recorded yet.</p>
+
+            <form th:if="${!a.recordable().isEmpty()}" method="post"
+                  th:action="@{/commissions/sessions/{e}/submissions/{id}/outcome(e=${e.id}, id=${a.submissionId()})}">
+                <input type="hidden" name="version" th:if="${a.version() != null}" th:value="${a.version()}">
+                <label th:for="|outcome-${a.submissionId()}|" th:text="#{session.outcome}">Outcome</label>
+                <select th:id="|outcome-${a.submissionId()}|" name="outcome" required>
+                    <option th:each="o : ${a.recordable()}" th:value="${o}" th:selected="${o == a.outcome()}"
+                            th:text="#{'session.outcome.' + ${o}}">ОСВОЕНИ ЕКТС</option>
+                </select>
+                <label th:for="|note-${a.submissionId()}|" th:text="#{session.note}">Note</label>
+                <textarea th:id="|note-${a.submissionId()}|" name="note" rows="2" th:text="${a.note()}"></textarea>
+                <p class="hint" th:if="${a.outcome()}" th:text="#{session.changeClears}">A change clears the signatures.</p>
+                <button class="btn" type="submit" th:text="${a.outcome()} ? #{session.change} : #{session.record}">Record</button>
+            </form>
+
+            <form th:if="${a.maySign()}" method="post" class="inline"
+                  th:action="@{/commissions/sessions/{e}/submissions/{id}/sign(e=${e.id}, id=${a.submissionId()})}">
+                <input type="hidden" name="version" th:value="${a.version()}">
+                <button class="btn" type="submit" th:text="#{session.sign}">Sign</button>
+            </form>
+
+            <p th:if="${a.outcome()}">
+                <a th:href="@{/commissions/minutes/{id}(id=${a.submissionId()})}" th:text="#{minutes.open}">The записник</a>
+            </p>
+        </th:block>
+    </section>
+
+    <th:block th:if="${s.mayMarkHeld()}">
+        <h2 th:text="#{session.end}">End of the session</h2>
+        <p class="hint" th:unless="${s.agendaDone()}" th:text="#{constraint.activity_event_agenda_done_tg}">Every candidate needs an outcome.</p>
+        <form method="post" th:action="@{/commissions/sessions/{e}/held(e=${e.id})}">
+            <button class="btn" type="submit" th:disabled="${!s.agendaDone()}" th:text="#{session.markHeld}">Mark the conference held</button>
+        </form>
+    </th:block>
+</main>
+</body>
+</html>
