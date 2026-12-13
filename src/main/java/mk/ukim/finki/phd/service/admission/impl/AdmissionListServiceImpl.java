@@ -128,6 +128,9 @@ public class AdmissionListServiceImpl implements AdmissionListService {
     public void buildPreliminaryLists(Long cspId, Map<Long, Integer> ranks,
                                       ActorRole role, String actorUser) {
         CallStudyProgram csp = programmeInScope(cspId, role, actorUser);
+        // Other programmes and successful appeals can reserve the same mentor's places.
+        // Hold the database guard's lock before reading capacity or changing application rows.
+        callStudyPrograms.lockAdmissionCapacity(cspId);
         if (!CALL_OVER.contains(csp.getCall().getStatus())) {
             throw new IllegalStateException("council.lists.error.callOpen");
         }
@@ -160,7 +163,7 @@ public class AdmissionListServiceImpl implements AdmissionListService {
             } else if (admitted < slots) {
                 // RC.14, Art. 20(3): no free place with the proposed mentor. The candidate is not
                 // admitted on that mentor and the line moves to the next one, instead of the whole
-                // build rolling back on V64's refusal (open question #22).
+                // build rolling back on the database's refusal (open question #22).
                 transitions.transition(a.getId(), ApplicationStatus.PRELIMINARY_REJECTED, role, actorUser,
                         RejectionReason.NO_MENTOR_CAPACITY, null);
                 entries.save(entry(rejectedList, a, place));
@@ -197,7 +200,7 @@ public class AdmissionListServiceImpl implements AdmissionListService {
         return lists.save(list);
     }
 
-    /** Asked of the same count V64's guard applies, after this build's earlier admissions are flushed. */
+    /** Uses the database guard's count after this build's earlier reservations are flushed. */
     private boolean mentorHasAPlace(Long cspId, Application a) {
         if (a.getProposedMentorId() == null) {
             return false;

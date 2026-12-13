@@ -22,8 +22,8 @@ import java.util.Set;
 public class MentorServiceImpl implements MentorService {
 
     /**
-     * The statuses that take up a place. Mirrors the set in V3's capacity trigger — if one
-     * changes, both change, or the screen and the database disagree about who is full.
+     * Occupants of this programme still need their accreditation here. Shared quota and
+     * display use the database count across all programmes of the call.
      */
     private static final Set<String> OCCUPYING_STATUSES =
             Set.of("PRELIMINARY_ACCEPTED", "FINAL_ACCEPTED", "ENROLLED");
@@ -58,7 +58,7 @@ public class MentorServiceImpl implements MentorService {
                         a.getMentorId(),
                         a.getMentor().displayName(),
                         a.getSlots(),
-                        placesTaken(callStudyProgramId, a.getMentorId())))
+                        accreditations.occupiedPlaces(callStudyProgramId, a.getMentorId())))
                 .toList();
     }
 
@@ -91,13 +91,7 @@ public class MentorServiceImpl implements MentorService {
             throw new IllegalArgumentException("mentor.error.notEligible");
         }
 
-        long taken = placesTaken(callStudyProgramId, mentorId);
-        if (slots < taken) {
-            throw new IllegalStateException(
-                    "cannot cut " + mentor.displayName() + " to " + slots
-                            + " place(s): " + taken + " already taken");
-        }
-
+        callStudyPrograms.lockAdmissionCapacity(callStudyProgramId);
         var existing = accreditations.findById(key(callStudyProgramId, mentorId));
         // Art. 46(2), V47: a mentor or a place is added only within the рок за пријавување.
         boolean adds = existing.map(a -> slots > a.getSlots()).orElse(true);
@@ -105,13 +99,26 @@ public class MentorServiceImpl implements MentorService {
             throw new IllegalStateException("mentor.error.listClosed");
         }
 
-        CallStudyProgramMentor accreditation = existing
-                .orElseGet(() -> {
-                    CallStudyProgramMentor fresh = new CallStudyProgramMentor();
-                    fresh.setCallStudyProgramId(callStudyProgramId);
-                    fresh.setMentorId(mentorId);
-                    return fresh;
-                });
+        if (existing.isPresent()) {
+            if (slots < existing.get().getSlots()) {
+                long taken = accreditations.occupiedPlaces(callStudyProgramId, mentorId);
+                if (slots < taken) {
+                    throw new IllegalStateException(
+                            "cannot cut " + mentor.displayName() + " to " + slots
+                                    + " place(s): " + taken + " already taken");
+                }
+            }
+            accreditations.updateCallQuota(callStudyProgramId, mentorId, slots);
+            return;
+        }
+
+        Integer sharedQuota = accreditations.existingCallQuota(callStudyProgramId, mentorId);
+        if (sharedQuota != null && sharedQuota != slots) {
+            throw new IllegalArgumentException("mentor.error.quotaMismatch");
+        }
+        CallStudyProgramMentor accreditation = new CallStudyProgramMentor();
+        accreditation.setCallStudyProgramId(callStudyProgramId);
+        accreditation.setMentorId(mentorId);
         accreditation.setSlots(slots);
         accreditations.saveAndFlush(accreditation);
     }
@@ -119,7 +126,9 @@ public class MentorServiceImpl implements MentorService {
     @Override
     @Transactional
     public void withdrawAccreditation(Long callStudyProgramId, Long mentorId) {
-        long taken = placesTaken(callStudyProgramId, mentorId);
+        callStudyPrograms.lockAdmissionCapacity(callStudyProgramId);
+        long taken = applications.countByCallStudyProgramIdAndProposedMentorIdAndStatusIn(
+                callStudyProgramId, mentorId, OCCUPYING_STATUSES);
         if (taken > 0) {
             throw new IllegalStateException(
                     "cannot withdraw: " + taken + " candidate(s) are admitted under this mentor");
@@ -145,11 +154,6 @@ public class MentorServiceImpl implements MentorService {
                 .orElseThrow(() -> new IllegalArgumentException("no programme " + callStudyProgramId))
                 .getCall();
         return !"DRAFT".equals(call.getStatus()) && java.time.Instant.now().isAfter(call.getSubmissionDeadline());
-    }
-
-    private long placesTaken(Long callStudyProgramId, Long mentorId) {
-        return applications.countByCallStudyProgramIdAndProposedMentorIdAndStatusIn(
-                callStudyProgramId, mentorId, OCCUPYING_STATUSES);
     }
 
     private static CallStudyProgramMentor.Key key(Long callStudyProgramId, Long mentorId) {

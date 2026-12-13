@@ -1,10 +1,12 @@
 package mk.ukim.finki.phd.service.admission;
 
+import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.PostgreSQLContainer;
@@ -195,6 +197,12 @@ class MentorAccreditationTest {
             """);
 
         mentors.accredit(CSP, BILJANA, 3);
+        assertThatThrownBy(() -> mentors.accredit(4L, BILJANA, 2))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThat(mentors.accreditedFor(CSP).get(0).slots()).isEqualTo(3);
+        assertThat(mentors.accreditedFor(4L)).isEmpty();
+
+        mentors.accredit(4L, BILJANA, 3);
         mentors.accredit(4L, BILJANA, 2);
         admit(1L, 1L, BILJANA);
         assertThat(mentors.accreditedFor(CSP).get(0).slots()).isEqualTo(2);
@@ -203,7 +211,7 @@ class MentorAccreditationTest {
         // call_study_program_mentor_quota_tg also rejects divergent quotas written directly.
         assertThatThrownBy(() -> jdbc.update("""
                 UPDATE call_study_program_mentor SET slots = 3 WHERE call_study_program_id = 4 AND mentor_id = 1
-                """)).hasStackTraceContaining("call_study_program_mentor_quota_tg");
+                """)).hasStackTraceContaining("mentor places must agree across programmes");
         mentors.withdrawAccreditation(4L, BILJANA);
         assertThat(mentors.accreditedFor(4L)).isEmpty();
         assertThat(mentors.accreditedFor(CSP).get(0).used()).isEqualTo(1);
@@ -238,10 +246,96 @@ class MentorAccreditationTest {
         assertThatThrownBy(() -> mentors.accredit(CSP, BILJANA, 1))
                 .isInstanceOf(IllegalStateException.class)
                 .hasMessageContaining("already taken");
+        // call_study_program_mentor_quota_write_tg keeps direct edits to the same bound.
+        assertThatThrownBy(() -> jdbc.update("UPDATE call_study_program_mentor SET slots = 1 WHERE mentor_id = 1"))
+                .hasStackTraceContaining("mentor places cannot be reduced below the number already occupied");
 
         // Cutting to exactly what is taken is fine — it just closes the mentor to new ones.
         mentors.accredit(CSP, BILJANA, 2);
         assertThat(mentors.accreditedFor(CSP).get(0).free()).isZero();
+    }
+
+    @Test
+    void a_capacity_lock_requires_an_existing_call() {
+        assertThatThrownBy(() -> jdbc.update("INSERT INTO call_admission_capacity_lock (call_id) VALUES (999)"))
+                .hasStackTraceContaining("call_admission_capacity_lock_call_fk");
+    }
+
+    @Test
+    void upgrading_normalizes_quotas_and_lets_existing_reservations_progress() {
+        jdbc.execute("CREATE DATABASE mentor_quota_upgrade");
+        String url = POSTGRES.getJdbcUrl().replace("/" + POSTGRES.getDatabaseName(), "/mentor_quota_upgrade");
+        var legacy = new JdbcTemplate(new DriverManagerDataSource(url, POSTGRES.getUsername(), POSTGRES.getPassword()));
+        var flyway = Flyway.configure().dataSource(legacy.getDataSource()).locations("classpath:db/migration");
+        flyway.target("64").load().migrate();
+        legacy.execute("""
+            INSERT INTO study_program (id, code, name, name_en, duration_years, total_ects)
+            VALUES (641,'T64a','Прва','First',3,180), (642,'T64b','Втора','Second',3,180);
+            INSERT INTO call (id, academic_year, name, name_en, status, published_on, teaching_starts_on,
+                              submission_deadline, preliminary_list_date, appeal_deadline, final_list_date,
+                              enrollment_deadline, selection_criteria)
+            VALUES (641,'2098/2099','Конкурс','Call','PUBLISHED', DATE '2098-03-01', DATE '2098-10-01',
+                    TIMESTAMPTZ '2098-04-30 23:59+02', TIMESTAMPTZ '2098-05-15 12:00+02',
+                    TIMESTAMPTZ '2098-05-25 23:59+02', TIMESTAMPTZ '2098-06-10 12:00+02',
+                    TIMESTAMPTZ '2098-09-15 23:59+02','Просек.');
+            INSERT INTO call_study_program (id, call_id, study_program_id, available_slots, tuition_amount,
+                                            ects_min, ects_min_integrated, gpa_min, english_level_min)
+            VALUES (6411,641,641,5,60000,300,360,8.00,'B2'), (6412,641,642,5,60000,300,360,8.00,'B2');
+            INSERT INTO professor (id, first_name, last_name, email) VALUES (964,'Ментор','Тест','m64@e.mk');
+            INSERT INTO mentor (id, professor_id) VALUES (964,964);
+            INSERT INTO call_study_program_mentor (call_study_program_id, mentor_id, slots)
+            VALUES (6411,964,1), (6412,964,2);
+            INSERT INTO candidate (id, first_name, last_name, email, date_of_birth, citizenship,
+                                   identity_document_type, identity_document_number)
+            SELECT 640 + g, 'Cand' || g, 'T64', 'c64-' || g || '@e.mk', DATE '1997-01-01', 'MK', 'NATIONAL_ID', '64' || g
+              FROM generate_series(1, 3) g;
+            INSERT INTO application (id, candidate_id, call_study_program_id, application_code, status,
+                                     submitted_at, proposed_mentor_id)
+            VALUES (6401,641,6411,'T64-1','RANKED', TIMESTAMPTZ '2098-04-20 10:00+02',964),
+                   (6402,642,6412,'T64-2','RANKED', TIMESTAMPTZ '2098-04-20 10:00+02',964);
+            INSERT INTO mentor_consent (application_id, mentor_id, stage, granted)
+            VALUES (6401,964,'INITIAL',TRUE), (6402,964,'INITIAL',TRUE);
+            SET LOCAL app.actor_role = 'SP_COUNCIL';
+            SET LOCAL app.actor_user = 'fixture-council';
+            UPDATE application SET status = 'PRELIMINARY_ACCEPTED' WHERE id = 6401;
+            UPDATE application SET status = 'PRELIMINARY_ACCEPTED' WHERE id = 6402;
+            """);
+        flyway.target("65").load().migrate();
+        assertThat(legacy.queryForList("""
+                SELECT slots FROM call_study_program_mentor WHERE mentor_id = 964 ORDER BY call_study_program_id
+                """, Integer.class)).containsExactly(1, 1);
+        legacy.execute("""
+            SET LOCAL app.actor_role = 'DOCTORAL_BOARD';
+            SET LOCAL app.actor_user = 'fixture-board';
+            UPDATE application SET status = 'FINAL_ACCEPTED' WHERE id IN (6401,6402);
+            """);
+        legacy.execute("""
+            INSERT INTO study_contract (id, application_id, contract_number) VALUES (1,6401,'C-2098-0001');
+            INSERT INTO app_user (username, password_hash, full_name, email, role, active)
+            VALUES ('dekan','x','Декан','dekan@test.mk','DEAN',TRUE);
+            INSERT INTO study_contract_signature (study_contract_id, signatory_role, signed_by)
+            VALUES (1,'STUDENT','c64-1'), (1,'HEAD','rakovoditel'), (1,'DEAN','dekan');
+            """);
+        assertThatThrownBy(() -> legacy.execute("""
+                SET LOCAL app.actor_role = 'CANDIDATE';
+                SET LOCAL app.actor_user = 'c64-1';
+                UPDATE application SET status = 'ENROLLED' WHERE id = 6401;
+                """)).hasStackTraceContaining("enrollment requires the mentor's final consent");
+        legacy.execute("""
+            INSERT INTO mentor_consent (application_id, mentor_id, stage, granted) VALUES (6401,964,'FINAL',TRUE);
+            SET LOCAL app.actor_role = 'CANDIDATE';
+            SET LOCAL app.actor_user = 'c64-1';
+            UPDATE application SET status = 'ENROLLED' WHERE id = 6401;
+            INSERT INTO doctoral_student (application_id, matriculation_number) VALUES (6401,'M-2098-0001');
+            """);
+        assertThat(legacy.queryForObject("SELECT status FROM application WHERE id = 6401", String.class))
+                .isEqualTo("ENROLLED");
+        assertThat(legacy.queryForObject("SELECT mentor_places_taken(6412, 964, NULL)", Integer.class)).isEqualTo(2);
+        assertThatThrownBy(() -> legacy.update("""
+                INSERT INTO application (id, candidate_id, call_study_program_id, application_code, status,
+                                         submitted_at, proposed_mentor_id)
+                VALUES (6403,643,6412,'T64-3','FINAL_ACCEPTED', TIMESTAMPTZ '2098-04-20 10:00+02',964)
+                """)).hasStackTraceContaining("mentor 964 capacity exceeded");
     }
 
     /** The count must match V3's: only occupying statuses take a place. */

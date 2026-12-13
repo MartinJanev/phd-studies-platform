@@ -137,7 +137,6 @@ sce_application_fk
 sce_course_fk
 sce_require_final_accepted_trg
 sce_signed_is_frozen_trg
-sce_signed_not_deletable_trg
 scs_contract_fk
 scs_role_ck
 student_conference_participation_annual_report_id_fkey

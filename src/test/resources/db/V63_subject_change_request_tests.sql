@@ -145,21 +145,23 @@ RESET session_replication_role;
 
 \echo ''
 \echo '=================== V67: the mentor applies the exact approved changes ==================='
-SELECT expect_reject('sce_subject_change_selection_tg: the generic picker cannot add to a signed selection',
+SELECT expect_reject('sce_change_subject_selection_tg: the generic picker cannot add to a signed selection',
   $$INSERT INTO student_course_enrolment (application_id, course_id, semester, academic_year, selected_by)
     SELECT 631, id, 1, '2097/2098', 'mentor63' FROM c WHERE n = 3$$);
 BEGIN;
 SET LOCAL app.subject_change_request_id = '6301';
-SELECT expect_reject('sce_subject_change_selection_tg: adding any replacement other than the approved ADD is refused',
+SELECT expect_reject('sce_change_subject_selection_tg: adding any replacement other than the approved ADD is refused',
   $$INSERT INTO student_course_enrolment (application_id, course_id, semester, academic_year, selected_by)
     SELECT 631, id, 1, '2097/2098', 'mentor63' FROM c WHERE n = 4$$);
 SELECT expect_accept('sce_signed_not_deletable_trg: an approved DROP may remove the signed row',
   $$DELETE FROM student_course_enrolment WHERE application_id = 631 AND course_id = (SELECT id FROM c WHERE n = 1)$$);
 SELECT expect_reject('subject_change_request_guard_tg: a partially changed selection is not complete',
   $$UPDATE subject_change_request SET applied_at = now(), applied_by = 'mentor63' WHERE id = 6301$$);
+SET LOCAL app.subject_change_request_id = '';
 SELECT expect_reject('sce_subject_change_completion_tg: a partial change fails the commit check',
   $$SET CONSTRAINTS sce_subject_change_completion_tg IMMEDIATE$$);
-SELECT expect_accept('sce_subject_change_selection_tg: the approved ADD is accepted',
+SET LOCAL app.subject_change_request_id = '6301';
+SELECT expect_accept('sce_change_subject_selection_tg: the approved ADD is accepted',
   $$INSERT INTO student_course_enrolment (application_id, course_id, semester, academic_year, selected_by)
     SELECT 631, id, 1, '2097/2098', 'mentor63' FROM c WHERE n = 3$$);
 SELECT expect_reject('subject_change_request_guard_tg: only the assigned mentor records completion',
