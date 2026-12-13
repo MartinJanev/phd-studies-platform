@@ -15,10 +15,12 @@ import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import java.util.List;
+
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
-/** Slice 7: annual progress reports (V26), against real PostgreSQL. */
+/** Slice 7: annual progress reports (V26, V74), against real PostgreSQL. */
 @SpringBootTest
 @Testcontainers
 class AnnualReportServiceTest {
@@ -75,6 +77,8 @@ class AnnualReportServiceTest {
             INSERT INTO app_user (username,password_hash,full_name,email,role,active)
             VALUES ('coordinator','x','Coordinator','coordinator@example.mk','COORDINATOR',TRUE),
                    ('dekan','x','Декан','dekan@finki.mk','DEAN',TRUE);
+            INSERT INTO app_user (username,password_hash,full_name,email,role,mentor_id,active)
+            VALUES ('mentor','x','M Mentor','mentor@example.mk','MENTOR',1,TRUE);
             INSERT INTO app_user_study_program (app_user_id, study_program_id, assigned_by)
             SELECT id, 1, 'test' FROM app_user WHERE username = 'coordinator';
             INSERT INTO application (id,candidate_id,call_study_program_id,application_code,status,submitted_at,proposed_mentor_id)
@@ -160,6 +164,78 @@ class AnnualReportServiceTest {
         assertThatThrownBy(() -> jdbc.update(
                 "DELETE FROM student_conference_participation WHERE annual_report_id = ?", report.getId()))
                 .hasMessageContaining("only be changed while its report is editable");
+    }
+
+    // ---- RC.7 / V74: who decides -----------------------------------------------------
+
+    /** Art. 41(3) by analogy (open question #14): student prepares, mentor approves, совет decides. */
+    @Test
+    void the_council_makes_the_final_decision_and_every_step_is_recorded() {
+        Long id = approvedByMentor();
+
+        assertThat(reports.mayDecide(id, ActorRole.SP_COUNCIL, "sovet")).isTrue();
+        reports.decide(id, ActorRole.SP_COUNCIL, "sovet", true, "усвоен");
+
+        assertThat(status(id)).isEqualTo("APPROVED");
+        assertThat(reports.mayDecide(id, ActorRole.SP_COUNCIL, "sovet")).isFalse();
+        assertThat(jdbc.queryForList("""
+                SELECT from_status || '>' || to_status || ' ' || actor_role || ' ' || actor_user
+                  FROM doctoral_annual_report_status_change WHERE annual_report_id = ? ORDER BY id
+                """, String.class, id)).isEqualTo(List.of(
+                "DRAFT>SUBMITTED CANDIDATE ana",
+                "SUBMITTED>SUPERVISOR_APPROVED MENTOR mentor",
+                "SUPERVISOR_APPROVED>APPROVED SP_COUNCIL sovet"));
+    }
+
+    @Test
+    void the_coordinator_reads_the_report_but_does_not_decide_it() {
+        Long id = approvedByMentor();
+
+        assertThat(reports.reportForProgramme(id, ActorRole.COORDINATOR, "coordinator").getId()).isEqualTo(id);
+        assertThat(reports.mayDecide(id, ActorRole.COORDINATOR, "coordinator")).isFalse();
+        assertThatThrownBy(() -> reports.decide(id, ActorRole.COORDINATOR, "coordinator", true, null))
+                .isInstanceOf(org.springframework.security.access.AccessDeniedException.class)
+                .hasMessage("annual.error.notYourDecision");
+        assertThat(status(id)).isEqualTo("SUPERVISOR_APPROVED");
+    }
+
+    @Test
+    void the_council_returns_a_report_with_a_reason_and_it_goes_round_again() {
+        Long id = approvedByMentor();
+
+        assertThatThrownBy(() -> reports.decide(id, ActorRole.SP_COUNCIL, "sovet", false, "  "))
+                .hasMessage("annual.error.feedbackRequired");
+        reports.decide(id, ActorRole.SP_COUNCIL, "sovet", false, "нема план");
+        assertThat(status(id)).isEqualTo("COORDINATOR_REVISION");
+
+        // back to the student, then the mentor again: the совет never gets it past the mentor
+        reports.saveDraft(id, form("revised"), "ana");
+        reports.submit(id, "ana");
+        assertThatThrownBy(() -> reports.decide(id, ActorRole.SP_COUNCIL, "sovet", true, null))
+                .hasMessage("annual.error.coordinatorAlreadyReviewed");
+        assertThat(reports.mayDecide(id, ActorRole.SP_COUNCIL, "sovet")).isFalse();
+    }
+
+    /** The mentor's step is checked against the role they act under, not stamped as MENTOR. */
+    @Test
+    void the_mentors_step_is_refused_under_another_role() {
+        Long id = reports.saveDraft(null, form("first"), "ana").getId();
+        reports.submit(id, "ana");
+
+        assertThatThrownBy(() -> reports.reviewByMentor(id, ActorRole.SP_COUNCIL, "mentor", true, null))
+                .hasStackTraceContaining("illegal annual report transition");
+        assertThat(status(id)).isEqualTo("SUBMITTED");
+    }
+
+    private Long approvedByMentor() {
+        Long id = reports.saveDraft(null, form("first"), "ana").getId();
+        reports.submit(id, "ana");
+        reports.reviewByMentor(id, ActorRole.MENTOR, "mentor", true, null);
+        return id;
+    }
+
+    private String status(Long id) {
+        return jdbc.queryForObject("SELECT status FROM doctoral_annual_report WHERE id = ?", String.class, id);
     }
 
     private void addConference(long reportId) {

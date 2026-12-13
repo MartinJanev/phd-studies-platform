@@ -136,8 +136,8 @@ Every one uses the password **`lozinka`**:
 |---|---|---|
 | `ana` | Кандидат | Apply, add prior education, upload documents, submit |
 | `sluzba` | Административна служба | Check document completeness, send on or reject |
-| `koordinator` | Координатор | Create and publish конкурси (publishing needs the Стручен совет's confirmed mentor lists and an English version of every text, V47/V50); review annual doctoral reports; run the Art. 42 seminars and conferences (`/activities`) |
-| `sovet` | Совет на студиската програма | Eligibility, ranking, прелиминарни листи, приговори, review of subjects from another programme |
+| `koordinator` | Координатор | Create and publish конкурси (publishing needs the Стручен совет's confirmed mentor lists and an English version of every text, V47/V50); read the annual doctoral reports (`/reports`); run the Art. 42 seminars and conferences (`/activities`) |
+| `sovet` | Совет на студиската програма | Eligibility, ranking, прелиминарни листи, приговори, review of subjects from another programme; the final decision on annual doctoral reports (`/reports`) |
 | `strucen` | Стручен совет за докторски студии | Confirm each programme's mentor list before a конкурс is published; confirm and publish the конечна листа |
 | `dekan` | Декан | Sign the договор за студирање as the dean (Art. 32(2)) |
 | `mentor` | Ментор | Grant Art. 31 consent; pick and sign an accepted candidate's subjects; review assigned doctoral students' annual reports |

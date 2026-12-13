@@ -64,7 +64,9 @@ public class SecurityConfig {
                 // allowed until the professor settles it.
                 .requestMatchers("/calls/**").hasAnyRole("COORDINATOR", "SP_COUNCIL")
                 .requestMatchers("/mentor/**").hasRole("MENTOR")
-                .requestMatchers("/reports/**").hasAnyRole("COORDINATOR", "SYSTEM_ADMIN")
+                // The student's yearly report (RC.7, V74): the совет decides, the координатор follows
+                // them. Which of the two decides is rows in annual_report_allowed_transition.
+                .requestMatchers("/reports/**").hasAnyRole("COORDINATOR", "SP_COUNCIL", "SYSTEM_ADMIN")
                 // Статус на студент (RC.15). Art. 77(3) and 76(3) give the decisions to the
                 // совет; the coordinator is let in on the same footing as for /calls.
                 .requestMatchers("/students/**").hasAnyRole("COORDINATOR", "SP_COUNCIL", "SYSTEM_ADMIN")

@@ -47,7 +47,7 @@
                 <a sec:authorize="hasRole('MENTOR')" th:href="@{/mentor/progress}" th:text="#{nav.mentorReports}">Progress reports</a>
                 <a sec:authorize="hasRole('MENTOR')" th:href="@{/mentor/yearly-reports}" th:text="#{nav.mentorYearlyReports}">Reports to the council</a>
                 <a sec:authorize="hasRole('SP_COUNCIL')" th:href="@{/council/mentor-reports}" th:text="#{nav.councilMentorReports}">Mentors' reports</a>
-                <a th:if="${actingRoleNow == 'COORDINATOR'}" th:href="@{/reports}" th:text="#{nav.coordinatorReports}">Annual reports</a>
+                <a th:if="${actingRoleNow == 'COORDINATOR' or actingRoleNow == 'SP_COUNCIL'}" th:href="@{/reports}" th:text="#{nav.coordinatorReports}">Annual reports</a>
             </div>
         </details>
         <details class="nav-group" name="navigation">

@@ -421,9 +421,9 @@ before adding a rejection rule.
 
 ## 14. Who writes the yearly report, and who receives it?
 
-**Status: half settled. The mentor's report is modelled (V54, TX.21); whether V26 stays is
-open. Encoded reading (V26): the student writes it, the mentor reviews it, the coordinator
-approves it.**
+**Status: half settled. The mentor's report is modelled (V54, TX.21); whether the student's
+report (V26) stays, and who decides on it, is open. Encoded reading (V74, RC.7): the student
+writes it, the mentor approves it, the совет на студиската програма decides.**
 
 The only yearly report in the Правилник is the mentor's. Art. 47(1) lists among the mentor's
 duties (this note first said Art. 45, which is who may be a mentor): *„поднесува, најмалку еднаш во годината, писмен извештај до соодветниот совет на
@@ -445,6 +445,23 @@ Either way it is the mentor's Art. 47(1) report that was missing — **V54 adds 
 table (`mentor_report`): the mentor writes, the совет receives, nobody approves; whether V26 stays is the
 open part. Applied migrations are not edited, so the citation lands in V26's successor, not
 in V26.
+
+**What V74 (RC.7) does in the meantime.** It keeps the student's report and moves its final
+decision from the координатор, whom the Правилник does not know, to the совет. The nearest
+pattern in the Правилник is Art. 41(3), for the mobility report: *„подготвен од студентот и
+одобрен од менторот […] и усвоен од Советот за докторски студии“*, which Art. 11 lists among
+the powers of the совет на студиската програма. It is an analogy, not a rule about this report.
+The координатор still reads the reports of their programmes.
+
+**To ask the professor:**
+1. Does the student's yearly report stay, beside the mentor's Art. 47(1) report?
+2. If it stays, does the совет decide on it, or is it only input for the mentor's report?
+3. May the координатор decide instead, as before V74?
+
+**If the answer differs:** 3 is one `UPDATE` on `annual_report_allowed_transition`, given in
+V74's header, with no code change (`ProgrammeScopeProgressTest` runs it). "Only input" means
+deleting the совет's two edges and making `SUPERVISOR_APPROVED` the last state. "It goes" means
+hiding slice 7's screens; the reports already written stay.
 
 ## 16. May a конкурс be closed before its рок за пријавување?
 

@@ -179,6 +179,7 @@ citation and no constraint tests yet.
 | **V44** | after enrollment a subject's signature cannot be withdrawn: changes need a молба and the совет (RC.13, Art. 37(3)-(4)) |
 | **V63** | the молба itself (RC.13b): the student or mentor files it, the совет decides, and an approved one releases each subject it drops, once |
 | **V72** | the совет's review of a selection with subjects from another programme (T6.8, elaborate p.18): the outcome, the electives it covered, and a view of the cases still open |
+| **V74** | who decides on the student's yearly report is rows: the student submits, the mentor approves, the совет decides (RC.7, Art. 41(3) by analogy; to be confirmed, open question #14) |
 | **V55, V56** | `notification_outbox`, the e-mails waiting to be sent, and `in_app_notice` (A42.8) |
 | **V58** | `activity_definition`: the five Art. 42 obligations of each programme, as rows |
 | **V59** | `activity_event`: a seminar round or annual conference, and its lifecycle |
