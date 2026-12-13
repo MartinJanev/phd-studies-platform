@@ -56,12 +56,6 @@ public class ActivityEvent {
     @JoinColumn(name = "school_representative_id")
     private AppUser schoolRepresentative;
 
-    @Column(nullable = false, insertable = false, updatable = false)
-    private Instant createdAt;
-
-    @Column(nullable = false, insertable = false)
-    private Instant updatedAt;
-
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;

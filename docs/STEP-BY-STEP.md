@@ -141,6 +141,8 @@ Every one uses the password **`lozinka`**:
 | `strucen` | Стручен совет за докторски студии | Confirm each programme's mentor list before a конкурс is published; confirm and publish the конечна листа |
 | `dekan` | Декан | Sign the договор за студирање as the dean (Art. 32(2)) |
 | `mentor` | Ментор | Grant Art. 31 consent; pick and sign an accepted candidate's subjects; review assigned doctoral students' annual reports |
+| `mentor2`, `mentor3` | Ментор | Two more accredited mentors (Гушев, Здравкова), for three-member commissions (Art. 42(2)) |
+| `student` | Докторанд (logs in as Кандидат) | Марко, already enrolled under `mentor`: the Art. 42 seminars and conferences (`/my/activities`) |
 | `admin` | Систем администратор | Switch into any role, force a status, edit/delete |
 
 `admin` is the one to use while developing: it can switch roles from the nav bar, so you
