@@ -214,6 +214,8 @@ SELECT expect_rejected_by('nor to a конкурс that is not published (Art. 2
   'application_submission_window_tg',
   $$INSERT INTO application (candidate_id, call_study_program_id, status, submitted_at)
     VALUES (903, 902, 'SUBMITTED', TIMESTAMPTZ '2097-04-20 10:00+02')$$);
+SELECT expect_touched('application_touch_tg moves updated_at',
+  'application', 'id = 901', $$UPDATE application SET research_interest = 'Машинско учење' WHERE id = 901$$);
 
 \echo ''
 \echo '=================== prior_education ==================='

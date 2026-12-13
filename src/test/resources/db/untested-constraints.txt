@@ -8,5 +8,3 @@
 # "Named" means the name appears in src/test/java or src/test/resources/db/*.sql. A test
 # that names the constraint it expects proves the right rule fired, not just that the
 # database said no.
-application_touch_tg
-application_zdocument_completeness_tg

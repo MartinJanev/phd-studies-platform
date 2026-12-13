@@ -15,6 +15,16 @@ BEGIN
     RETURN 'PASS   ' || p_label;
 END; $$;
 
+-- Rejected, and by the rule whose message contains p_msg: proves which trigger refused it.
+CREATE OR REPLACE FUNCTION expect_reject_msg(p_label text, p_msg text, p_sql text)
+RETURNS text LANGUAGE plpgsql AS $$
+BEGIN
+    BEGIN EXECUTE p_sql; EXCEPTION WHEN others THEN
+        IF SQLERRM LIKE '%' || p_msg || '%' THEN RETURN 'PASS   ' || p_label; END IF;
+        RETURN 'FAIL   ' || p_label || '   <-- rejected for another reason (' || SQLERRM || ')'; END;
+    RETURN 'FAIL   ' || p_label || '   <-- ACCEPTED but must be REJECTED';
+END; $$;
+
 -- ---------------------------------------------------------------- seed
 INSERT INTO study_program (id, code, name, name_en, duration_years, total_ects)
 VALUES (1, 'INF', 'Информатика', 'Informatics', 3, 180);
@@ -56,7 +66,8 @@ SELECT expect_accept('attach a PDF of a known type accepted',
 \echo '=================== completeness at submission (Art 25) ==================='
 -- only APPLICATION_FORM attached so far; five mandatory docs still missing
 SET app.actor_role='CANDIDATE'; SET app.actor_user='ana';
-SELECT expect_reject('submit with mandatory documents missing is blocked',
+SELECT expect_reject_msg('application_zdocument_completeness_tg: submit with mandatory documents missing is blocked, naming each',
+  'mandatory documents missing: CV, DIPLOMA, ECTS_PROOF, ENGLISH_PROOF, TRANSCRIPT',
   $$UPDATE application SET status='SUBMITTED', application_code='INF-0001', submitted_at=TIMESTAMPTZ '2026-04-20 10:00+02' WHERE id=1$$);
 
 -- attach the rest (two DIPLOMA rows to show multiple-per-type is fine)
@@ -68,7 +79,11 @@ INSERT INTO application_document (application_id, document_type_code, file_name,
   (1,'ENGLISH_PROOF','b2.png','image/png','s3://x/b2.png'),
   (1,'CV','cv.pdf','application/pdf','s3://x/cv.pdf');
 
-SELECT expect_accept('submit once all mandatory documents are attached succeeds',
+-- A non-mandatory type that is not attached does not block (rd.mandatory).
+INSERT INTO call_study_program_required_document (call_study_program_id, document_type_code, mandatory)
+VALUES (1, 'MENTOR_CONSENT', FALSE);
+
+SELECT expect_accept('application_zdocument_completeness_tg: submit once all mandatory documents are attached succeeds',
   $$UPDATE application SET status='SUBMITTED', application_code='INF-0001', submitted_at=TIMESTAMPTZ '2026-04-20 10:00+02' WHERE id=1$$);
 
 -- the submission was audited (V2) and the app is now SUBMITTED
@@ -76,6 +91,11 @@ SELECT CASE WHEN (SELECT status FROM application WHERE id=1)='SUBMITTED'
              AND EXISTS(SELECT 1 FROM application_status_change WHERE application_id=1 AND to_status='SUBMITTED')
             THEN 'PASS   submission recorded and audited'
             ELSE 'FAIL   submission state/audit wrong' END;
+
+-- The rule is checked when the status changes, not on every later edit.
+DELETE FROM application_document WHERE application_id = 1 AND document_type_code = 'CV';
+SELECT expect_accept('application_zdocument_completeness_tg: an update that keeps the status is not re-checked',
+  $$UPDATE application SET research_interest = 'Обработка на природни јазици' WHERE id = 1$$);
 
 \echo ''
 \echo '=================== required-document config constraints ==================='
