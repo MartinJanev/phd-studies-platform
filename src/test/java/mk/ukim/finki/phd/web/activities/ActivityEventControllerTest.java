@@ -25,6 +25,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.hamcrest.Matchers.containsString;
@@ -103,6 +104,26 @@ class ActivityEventControllerTest {
                 .andExpect(content().string(containsString("name=\"schoolRepresentativeId\"")))
                 .andExpect(content().string(not(containsString("value=\"ARCHIVED\""))))
                 .andExpect(content().string(not(containsString("??"))));
+    }
+
+    /** L6: a step a V74 gate would refuse is explained and not offered; an ungated one stays usable. */
+    @Test
+    void a_gated_step_says_why_and_is_not_offered() throws Exception {
+        given(service.detail(eq(9L), any(), any()))
+                .willReturn(new Detail(konf1("HELD"), List.of(ActivityEventStatus.ARCHIVED), List.of(),
+                        Map.of(ActivityEventStatus.ARCHIVED, "activity_event_minutes_signed_tg")));
+
+        mvc.perform(get("/activities/events/9")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("value=\"ARCHIVED\"")))
+                .andExpect(content().string(containsString("<p class=\"hint\">"
+                        + "Конференцијата се архивира откако сите тројца членови ќе го потпишат записникот на секој кандидат.</p>")))
+                .andExpect(content().string(containsString("disabled=\"disabled\"")))
+                .andExpect(content().string(not(containsString("??"))));
+
+        given(service.detail(eq(9L), any(), any()))
+                .willReturn(new Detail(konf1("HELD"), List.of(ActivityEventStatus.ARCHIVED), List.of()));
+        mvc.perform(get("/activities/events/9")).andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("disabled=\"disabled\""))));
     }
 
     @Test

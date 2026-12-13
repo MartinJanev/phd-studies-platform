@@ -1,0 +1,87 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security" lang="mk">
+<head th:replace="~{fragments :: head}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<!-- A42.5c: the conference записник (Art. 42(4), diagram A.2). Rendered from the persisted outcome
+     and signatures (V74): a signed member appears with the name, role and seat recorded on their
+     signature; until all three have signed it is marked as a draft. Nothing here is typed in.
+     Printed by the browser (print CSS). -->
+<main class="container minutes" th:with="m=${minutes}">
+    <p class="backlink no-print">
+        <a sec:authorize="hasRole('CANDIDATE')" th:href="@{/my/activities/{id}(id=${m.submissionId()})}" th:text="#{minutes.backStudent}">My submission</a>
+        <a sec:authorize="!hasRole('CANDIDATE')" th:href="@{/commissions/sessions}" th:text="#{session.back}">All sessions</a>
+        · <button type="button" class="btn" data-print th:text="#{minutes.print}">Print</button>
+    </p>
+
+    <p class="minutes-draft" th:unless="${m.finalised()}" th:text="#{minutes.draft}">DRAFT — not signed by all three members</p>
+
+    <p class="minutes-org" th:text="${m.programme()}">Компјутерски науки</p>
+    <h1 th:text="#{minutes.heading}">ЗАПИСНИК</h1>
+    <p class="minutes-sub" th:text="#{minutes.subheading(${m.ordinal()}, ${m.semester()})}">from the annual conference</p>
+
+    <p th:unless="${m.recorded()}" class="error" th:text="#{minutes.none}">No outcome is recorded yet.</p>
+
+    <table>
+        <tbody>
+        <tr><th th:text="#{activities.activity}">Activity</th><td th:text="${m.activityCode()}">КОНФ-1</td></tr>
+        <tr><th th:text="#{activities.year}">Academic year</th><td th:text="${m.academicYear()}">2026/2027</td></tr>
+        <tr><th th:text="#{activities.heldOn}">Date</th>
+            <td th:text="${m.heldOn()} ? ${#temporals.format(m.heldOn(), 'dd.MM.yyyy HH:mm')} : '—'">01.04.2027</td></tr>
+        <tr><th th:text="#{activities.venue}">Venue</th><td th:text="${m.venue()}">ФИНКИ</td></tr>
+        <tr><th th:text="#{minutes.candidate}">Candidate</th><td th:text="${m.studentName()}">Марко Николов</td></tr>
+        <tr><th th:text="#{minutes.matriculation}">Index number</th><td th:text="${m.matriculationNumber()}">M-1</td></tr>
+        <tr><th th:text="#{minutes.paper}">Paper</th><td th:text="${m.title()}">Title</td></tr>
+        <tr><th th:text="#{minutes.position}">Order on the agenda</th><td th:text="${m.position() != null ? m.position() : '—'}">1</td></tr>
+        </tbody>
+    </table>
+
+    <th:block th:if="${m.recorded()}">
+        <p class="minutes-outcome">
+            <strong th:text="#{'session.outcome.' + ${m.outcome()}}">ОСВОЕНИ ЕКТС</strong>:
+            <span th:text="${m.ects()}">4</span>
+        </p>
+        <p th:if="${m.note()}" th:text="|#{session.note}: ${m.note()}|">Note</p>
+
+        <h2 th:text="#{minutes.commission}">Commission</h2>
+        <table>
+            <thead>
+            <tr>
+                <th th:text="#{minutes.member}">Member</th>
+                <th th:text="#{session.seat}">Seat</th>
+                <th th:text="#{session.signature}">Signature</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="s : ${m.members()}">
+                <td th:text="|${s.fullName()} (#{'role.' + ${s.role()}})|">Ана А</td>
+                <td th:text="${s.seat()} ? #{'session.seat.' + ${s.seat()}} : ''">the student's mentor</td>
+                <td th:text="${s.signed()} ? #{session.signedAt(${#temporals.format(s.signedAt(), 'dd.MM.yyyy HH:mm')})} : #{session.notSigned}">—</td>
+            </tr>
+            </tbody>
+        </table>
+
+        <p th:if="${m.finalised()} and ${m.finalisedAt()}" th:text="#{minutes.final(${#temporals.format(m.finalisedAt(), 'dd.MM.yyyy HH:mm')})}">Final.</p>
+        <p class="hint" th:text="#{minutes.dossier}">One copy goes to the student's file.</p>
+
+        <!-- The commission's internal history (staff accounts, cleared signatures): not on the student's copy. -->
+        <section class="no-print" th:if="${m.audit()}">
+            <h2 th:text="#{activities.history}">History</h2>
+            <table>
+                <tbody>
+                <tr th:each="h : ${m.history()}">
+                    <td th:text="${#temporals.format(h.changedAt, 'dd.MM.yyyy HH:mm')}">01.04.2027 10:00</td>
+                    <td th:text="#{'minutes.action.' + ${h.action}}">Recorded</td>
+                    <td th:text="#{'session.outcome.' + ${h.outcome}}">ОСВОЕНИ ЕКТС</td>
+                    <td th:text="${h.signer} ? ${h.signer.fullName} : ''"></td>
+                    <td th:text="|${h.actorUser} (#{'role.' + ${h.actorRole}})|">mentor</td>
+                    <td th:text="${h.note}"></td>
+                </tr>
+                </tbody>
+            </table>
+        </section>
+    </th:block>
+</main>
+<script th:src="@{/js/print.js}" defer></script>
+</body>
+</html>

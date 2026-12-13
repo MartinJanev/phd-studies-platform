@@ -430,3 +430,17 @@ form input[type=file] { margin-top: 0.35rem; }
     }
     .stacked-table td:not([data-label]) > a:only-child { display: block; padding: .4rem 0; }
 }
+
+/* --- A42.5c: the printable записник. The first printable document; screens print through
+       their own page, the browser's print dialog, with the navigation hidden. --- */
+.minutes .minutes-org { text-align: center; color: var(--muted); margin: 0; }
+.minutes h1 { text-align: center; margin-bottom: 0; }
+.minutes .minutes-sub { text-align: center; margin-top: 0.2rem; }
+.minutes .minutes-outcome { font-size: 1.2rem; margin: 1.2rem 0; }
+.minutes .minutes-draft { color: #b00020; font-weight: 700; text-align: center; border: 2px dashed #b00020; padding: 0.4rem; }
+@media print {
+    .nav, .no-print, .notice, .error:not(.minutes-draft) { display: none !important; }
+    body { background: #fff; }
+    .container { box-shadow: none; border: 0; margin: 0; max-width: none; padding: 0; }
+    tbody tr:hover { background: none; }
+}
