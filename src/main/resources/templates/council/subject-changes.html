@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="mk">
+<head th:replace="~{fragments :: head}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container">
+    <h1 th:text="#{subjectChange.council.heading}">Requests to change subjects</h1>
+    <p class="hint" th:text="#{subjectChange.hint}">Art. 37(3)-(4).</p>
+
+    <h2 th:text="#{subjectChange.council.awaiting}">Awaiting a decision</h2>
+    <p th:if="${awaiting.isEmpty()}" th:text="#{subjectChange.none}">None.</p>
+    <table th:unless="${awaiting.isEmpty()}">
+        <tbody>
+        <tr th:each="r : ${awaiting}">
+            <td th:text="${#temporals.format(r.submittedAt, 'dd.MM.yyyy')}">01.02.2027</td>
+            <td th:text="|${r.application.candidate.firstName} ${r.application.candidate.lastName}|">Марко Николов</td>
+            <td th:text="${r.application.callStudyProgram.studyProgram.code}">KNI</td>
+            <td><a th:href="@{/council/subject-changes/{id}(id=${r.id})}" th:text="#{subjectChange.council.open}">Decide</a></td>
+        </tr>
+        </tbody>
+    </table>
+
+    <h2 th:text="#{subjectChange.council.decided}">Decided</h2>
+    <p th:if="${decided.isEmpty()}" th:text="#{subjectChange.none}">None.</p>
+    <table th:unless="${decided.isEmpty()}">
+        <tbody>
+        <tr th:each="r : ${decided}">
+            <td th:text="${#temporals.format(r.decidedAt, 'dd.MM.yyyy')}">01.02.2027</td>
+            <td th:text="|${r.application.candidate.firstName} ${r.application.candidate.lastName}|">Марко Николов</td>
+            <td th:text="#{'subjectChange.decision.' + ${r.decision}}">Approved</td>
+            <td><a th:href="@{/council/subject-changes/{id}(id=${r.id})}" th:text="#{subjectChange.council.view}">View</a></td>
+        </tr>
+        </tbody>
+    </table>
+</main>
+</body>
+</html>

@@ -12,6 +12,10 @@ public interface CallStudyProgramRepository extends JpaRepository<CallStudyProgr
 
     List<CallStudyProgram> findByCallId(Long callId);
 
+    /** Hold the call's shared capacity lock until the surrounding transaction ends. */
+    @Query(value = "SELECT lock_call_admission_capacity(:callStudyProgramId)", nativeQuery = true)
+    Long lockAdmissionCapacity(Long callStudyProgramId);
+
     /** Art. 8 (V47): the Стручен совет confirms this programme's list of mentors. */
     @org.springframework.data.jpa.repository.Modifying(clearAutomatically = true, flushAutomatically = true)
     @Query("""

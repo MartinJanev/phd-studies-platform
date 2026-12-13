@@ -46,6 +46,8 @@ public class SecurityConfig {
                 // координатор — so this one /council screen is the совет's alone. Before the
                 // wider rule below, because the first matching rule wins.
                 .requestMatchers("/council/mentor-reports/**").hasRole("SP_COUNCIL")
+                // Art. 37(4) (RC.13b): the молба for changing subjects is decided by the совет.
+                .requestMatchers("/council/subject-changes/**").hasRole("SP_COUNCIL")
                 // Art. 11, 23(1), 27(2): concluding the academic check and forming the листи
                 // are acts of the совет (RC.1, V39). The координатор keeps the queue and
                 // "save" — preparing an assessment — below. Must precede /council/**.
@@ -64,14 +66,18 @@ public class SecurityConfig {
                 // Статус на студент (RC.15). Art. 77(3) and 76(3) give the decisions to the
                 // совет; the coordinator is let in on the same footing as for /calls.
                 .requestMatchers("/students/**").hasAnyRole("COORDINATOR", "SP_COUNCIL", "SYSTEM_ADMIN")
-                // Slice 8 (Art. 42): the coordinator runs the seminars and conferences.
-                .requestMatchers("/activities/**").hasAnyRole("COORDINATOR", "SYSTEM_ADMIN")
+                // Mentors no notification reaches (A42.8f): the administrator opens the accounts, so this
+                // one page is theirs too. Must precede the wider /activities/** below.
+                .requestMatchers("/activities/mentors-without-account").hasAnyRole("COORDINATOR", "SYSTEM_ADMIN")
                 // Art. 32: the candidate generates/confirms their contract; the coordinator
                 // (раководител) and the dean provide the other two signatures, and the служба
                 // follows the contracts. The service maps each acting role to at most one
                 // signatory role (V42: only DEAN signs as the dean).
                 .requestMatchers("/enrollment/**")
                     .hasAnyRole("CANDIDATE", "COORDINATOR", "DEAN", "ADMIN_OFFICE", "SYSTEM_ADMIN")
+                // Art. 42(4): the совет organises the conferences; diagram A.1 gives the steps to the
+                // раководител (the координатор, open question #4). Both, scoped to their programmes (V59).
+                .requestMatchers("/activities/**").hasAnyRole("COORDINATOR", "SP_COUNCIL")
                 .requestMatchers("/board/**").hasAnyRole("DOCTORAL_BOARD", "SYSTEM_ADMIN")
                 // Administration/demo tooling
                 .requestMatchers("/admin/**", "/switch-role").hasRole("SYSTEM_ADMIN")

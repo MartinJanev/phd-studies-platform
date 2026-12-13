@@ -18,6 +18,8 @@ public interface AppUserRepository extends JpaRepository<AppUser, Long> {
     /** The accounts of these mentors (at most one each, V11). */
     List<AppUser> findByMentorIdIn(Collection<Long> mentorIds);
 
+    List<AppUser> findByRoleAndActiveTrueOrderByFullName(String role);
+
     /**
      * The accounts that can be given a study programme: those whose role is programme-scoped
      * (V36). Native, because {@code actor_role} is a lookup table with no entity.

@@ -1,0 +1,91 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="mk">
+<head th:replace="~{fragments :: head}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container" th:with="s=${view.submission()}, d=${view.submission().event.definition}">
+    <p class="backlink"><a th:href="@{/my/activities}" th:text="#{activities.my.back}">All my activities</a></p>
+    <h1 th:text="|${d.code} · ${s.event.academicYear}|">КОНФ-1 · 2026/2027</h1>
+
+    <p class="notice" th:if="${noticeKey}" th:text="#{${noticeKey}}"></p>
+    <p class="error"  th:if="${errorKey}" th:text="#{${errorKey}}"></p>
+
+    <p><strong th:text="#{'activitySubmissionStatus.' + ${s.status}}">Draft</strong></p>
+    <p class="error" th:if="${s.status == 'RETURNED' and view.returnReason() != null}"
+       th:text="#{activities.my.returnedBecause(${view.returnReason()})}">Returned: reason</p>
+
+    <section>
+        <h2 th:text="#{activities.my.application}">Application</h2>
+        <form th:if="${view.editable()}" method="post" th:action="@{/my/activities/{id}/save(id=${s.id})}">
+            <label for="title" th:text="#{activities.my.title}">Title</label>
+            <input id="title" name="title" th:value="${s.title}" maxlength="500" required>
+            <th:block th:if="${d.minPages != null}">
+                <label for="pageCount" th:text="#{activities.my.pages(${d.minPages})}">Pages (over 5)</label>
+                <input id="pageCount" name="pageCount" type="number" th:min="${d.minPages + 1}" th:value="${s.pageCount}" required>
+            </th:block>
+            <th:block th:if="${d.prerequisite != null}">
+                <label for="prerequisite" th:text="#{activities.my.presented}">The reviewed seminar paper presented</label>
+                <select id="prerequisite" name="prerequisiteSubmissionId">
+                    <option value="" th:text="#{activities.my.noPaper}">—</option>
+                    <option th:each="p : ${view.prerequisiteOptions()}" th:value="${p.id}" th:text="${p.title}"
+                            th:selected="${s.prerequisite != null and s.prerequisite.id == p.id}">paper</option>
+                </select>
+                <p class="hint" th:if="${view.prerequisiteOptions().isEmpty()}" th:text="#{activities.my.noReviewedPaper}">No reviewed paper yet.</p>
+            </th:block>
+            <button class="btn" type="submit" th:text="#{activities.save}">Save</button>
+        </form>
+        <table th:unless="${view.editable()}">
+            <tbody>
+            <tr><th th:text="#{activities.my.title}">Title</th><td th:text="${s.title}">Title</td></tr>
+            <tr th:if="${s.pageCount}"><th th:text="#{activities.pages}">Pages</th><td th:text="${s.pageCount}">8</td></tr>
+            </tbody>
+        </table>
+    </section>
+
+    <section>
+        <h2 th:text="#{activities.my.documents}">Documents</h2>
+        <ul th:unless="${view.documents().isEmpty()}">
+            <li th:each="doc : ${view.documents()}">
+                <a th:href="@{/my/activities/documents/{id}(id=${doc.id})}"
+                   th:text="|#{'activityDocument.' + ${doc.documentType}} (v${doc.version}): ${doc.fileName}|">O11-ГК (v1)</a>
+            </li>
+        </ul>
+        <p th:if="${view.documents().isEmpty()}" class="hint" th:text="#{activities.intake.noDocuments}">No documents.</p>
+        <form th:if="${view.editable()}" method="post" enctype="multipart/form-data"
+              th:action="@{/my/activities/{id}/upload(id=${s.id})}">
+            <label for="documentType" th:text="#{activities.my.documentType}">Document</label>
+            <select id="documentType" name="documentType" required>
+                <option th:each="t : ${view.documentTypes()}" th:value="${t}" th:text="#{'activityDocument.' + ${t}}">O11-ГК</option>
+            </select>
+            <label for="file" th:text="#{activities.my.file}">File</label>
+            <input id="file" name="file" type="file" accept="application/pdf,image/jpeg,image/png" required>
+            <button class="btn" type="submit" th:text="#{activities.my.upload}">Upload</button>
+        </form>
+        <p class="hint" th:if="${view.editable()}" th:text="#{activities.my.versionsHint}">Each upload is kept as a new version.</p>
+    </section>
+
+    <section>
+        <form th:if="${view.nextStatuses().contains('SUBMITTED')}" method="post" class="inline"
+              th:action="@{/my/activities/{id}/submit(id=${s.id})}">
+            <button class="btn" type="submit" th:text="${s.status == 'RETURNED'} ? #{activities.my.resubmit} : #{activities.my.submit}">Submit</button>
+        </form>
+        <form th:if="${view.nextStatuses().contains('WITHDRAWN')}" method="post" class="inline"
+              th:action="@{/my/activities/{id}/withdraw(id=${s.id})}">
+            <button class="btn" type="submit" th:text="#{activities.my.withdraw}">Withdraw</button>
+        </form>
+    </section>
+
+    <h2 th:text="#{activities.history}">History</h2>
+    <p th:if="${view.history().isEmpty()}" th:text="#{activities.noHistory}">Not stepped yet.</p>
+    <table th:unless="${view.history().isEmpty()}">
+        <tbody>
+        <tr th:each="h : ${view.history()}">
+            <td th:text="${#temporals.format(h.changedAt, 'dd.MM.yyyy HH:mm')}">01.01.2027 10:00</td>
+            <td th:text="|#{'activitySubmissionStatus.' + ${h.fromStatus}} → #{'activitySubmissionStatus.' + ${h.toStatus}}|">Draft → Submitted</td>
+            <td th:text="${h.note}"></td>
+        </tr>
+        </tbody>
+    </table>
+</main>
+</body>
+</html>

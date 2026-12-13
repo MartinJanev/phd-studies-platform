@@ -8,6 +8,7 @@ import mk.ukim.finki.phd.model.admission.PriorEducation;
 import mk.ukim.finki.phd.repository.admission.AdmissionListEntryRepository;
 import mk.ukim.finki.phd.repository.admission.AdmissionListRepository;
 import mk.ukim.finki.phd.repository.common.ApplicationRepository;
+import mk.ukim.finki.phd.repository.common.CallStudyProgramMentorRepository;
 import mk.ukim.finki.phd.repository.common.CallStudyProgramRepository;
 import mk.ukim.finki.phd.repository.admission.PriorEducationRepository;
 import mk.ukim.finki.phd.service.admission.AdmissionListService;
@@ -16,6 +17,7 @@ import mk.ukim.finki.phd.service.common.ProgrammeAccess;
 import mk.ukim.finki.phd.service.common.ProgrammeScope;
 import mk.ukim.finki.phd.model.enumerations.ActorRole;
 import mk.ukim.finki.phd.model.enumerations.ApplicationStatus;
+import mk.ukim.finki.phd.model.enumerations.RejectionReason;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -52,6 +54,7 @@ public class AdmissionListServiceImpl implements AdmissionListService {
     private final CallStudyProgramRepository callStudyPrograms;
     private final ApplicationTransitionService transitions;
     private final ProgrammeAccess programmeAccess;
+    private final CallStudyProgramMentorRepository accreditedMentors;
 
     public AdmissionListServiceImpl(AdmissionListRepository lists,
                                     AdmissionListEntryRepository entries,
@@ -59,7 +62,9 @@ public class AdmissionListServiceImpl implements AdmissionListService {
                                     PriorEducationRepository priorEducations,
                                     CallStudyProgramRepository callStudyPrograms,
                                     ApplicationTransitionService transitions,
-                                    ProgrammeAccess programmeAccess) {
+                                    ProgrammeAccess programmeAccess,
+                                    CallStudyProgramMentorRepository accreditedMentors) {
+        this.accreditedMentors = accreditedMentors;
         this.lists = lists;
         this.entries = entries;
         this.applications = applications;
@@ -123,6 +128,9 @@ public class AdmissionListServiceImpl implements AdmissionListService {
     public void buildPreliminaryLists(Long cspId, Map<Long, Integer> ranks,
                                       ActorRole role, String actorUser) {
         CallStudyProgram csp = programmeInScope(cspId, role, actorUser);
+        // Other programmes and successful appeals can reserve the same mentor's places.
+        // Hold the database guard's lock before reading capacity or changing application rows.
+        callStudyPrograms.lockAdmissionCapacity(cspId);
         if (!CALL_OVER.contains(csp.getCall().getStatus())) {
             throw new IllegalStateException("council.lists.error.callOpen");
         }
@@ -143,15 +151,22 @@ public class AdmissionListServiceImpl implements AdmissionListService {
 
         int slots = csp.getAvailableSlots() == null ? 0 : csp.getAvailableSlots();
         int place = 0;
+        int admitted = 0;
         for (Application a : ordered) {
             place++;
-            // Art. 27(1) ranks; Art. 20(5)'s places decide where the line falls. V3 may move it
-            // further up on mentor capacity and will refuse the transition — the whole build
-            // rolls back rather than leaving one list formed and the other not.
+            // Art. 27(1) ranks; Art. 20(5)'s places decide where the line falls.
             transitions.transition(a.getId(), ApplicationStatus.RANKED, role, actorUser);
-            if (place <= slots) {
+            if (admitted < slots && mentorHasAPlace(cspId, a)) {
                 transitions.transition(a.getId(), ApplicationStatus.PRELIMINARY_ACCEPTED, role, actorUser);
                 entries.save(entry(admittedList, a, place));
+                admitted++;
+            } else if (admitted < slots) {
+                // RC.14, Art. 20(3): no free place with the proposed mentor. The candidate is not
+                // admitted on that mentor and the line moves to the next one, instead of the whole
+                // build rolling back on the database's refusal (open question #22).
+                transitions.transition(a.getId(), ApplicationStatus.PRELIMINARY_REJECTED, role, actorUser,
+                        RejectionReason.NO_MENTOR_CAPACITY, null);
+                entries.save(entry(rejectedList, a, place));
             } else {
                 transitions.transition(a.getId(), ApplicationStatus.PRELIMINARY_REJECTED, role, actorUser);
                 entries.save(entry(rejectedList, a, place));
@@ -183,6 +198,15 @@ public class AdmissionListServiceImpl implements AdmissionListService {
         list.setPublishedAt(Instant.now());
         list.setPublishedBy(actorUser);
         return lists.save(list);
+    }
+
+    /** Uses the database guard's count after this build's earlier reservations are flushed. */
+    private boolean mentorHasAPlace(Long cspId, Application a) {
+        if (a.getProposedMentorId() == null) {
+            return false;
+        }
+        Integer free = accreditedMentors.freePlaces(cspId, a.getProposedMentorId(), a.getId());
+        return free != null && free > 0;
     }
 
     /** The programme, or a refusal: an actor bound to other programmes has no business here. */
