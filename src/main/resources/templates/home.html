@@ -15,7 +15,7 @@
             <h3>
                 <span th:if="${actingRoleNow == 'MENTOR'}" th:text="|${student.name} · |"></span>
                 <span th:text="${student.programme}"></span>
-                <span class="tag" th:text="${student.semester == null} ? #{students.semester.unknown} : #{students.semester.value(${student.semester},${student.year})}"></span>
+                <span class="tag" th:text="#{students.semester.value(${student.semester},${student.year})}"></span>
                 <span th:if="${student.status != 'ENROLLED_DOCTORAL'}" th:text="#{'studentStatus.' + ${student.status}}"></span>
             </h3>
             <p class="hint" th:if="${row.value.isEmpty()}" th:text="#{home.noneDue}"></p>

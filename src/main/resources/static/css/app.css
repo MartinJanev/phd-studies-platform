@@ -386,7 +386,7 @@ form input[type=file] { margin-top: 0.35rem; }
 
 /* On narrow screens keep each record and its actions together. The header
    remains available to assistive technology, and labels use the page language. */
-@media (max-width: 900px) {
+@media screen and (max-width: 900px) {
     .stacked-table, .stacked-table > tbody { display: block; }
     .stacked-table > thead {
         position: absolute;
@@ -429,4 +429,19 @@ form input[type=file] { margin-top: 0.35rem; }
         margin-bottom: .2rem;
     }
     .stacked-table td:not([data-label]) > a:only-child { display: block; padding: .4rem 0; }
+}
+
+/* Printed forms (О12, A42.2f): the page is the document, without the app around it.
+   Stacking above is screen-only, because an A4 page is narrower than its breakpoint. */
+.form-code { text-align: right; font-weight: 600; }
+.print-page :is(th:first-child, td:nth-child(3)) { white-space: nowrap; } /* the ordinal and the матичен број */
+.signature { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem 2rem; margin-top: 3rem; }
+@media print {
+    @page { size: A4; margin: 18mm; }
+    body { background: none; }
+    .nav, .no-print { display: none; }
+    .container { max-width: none; margin: 0; padding: 0; border: 0; box-shadow: none; overflow: visible; }
+    .print-page h1 { color: inherit; font-size: 1.3rem; text-align: center; }
+    thead { display: table-header-group; }
+    tr, .signature { break-inside: avoid; }
 }

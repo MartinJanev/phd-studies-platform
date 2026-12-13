@@ -63,9 +63,10 @@ public class StudentStatusController {
     @PostMapping("/{id}/hold")
     public String hold(@PathVariable Long id, @RequestParam HoldGround ground, @RequestParam String decisionRef,
                        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startedOn,
+                       @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate expectedEndOn,
                        RedirectAttributes redirect) {
         return act(id, redirect, "students.notice.onHold", () -> statuses.putOnHold(id, ground, decisionRef,
-                startedOn, currentUser.role().orElseThrow(), currentUser.requireUsername()));
+                startedOn, expectedEndOn, currentUser.role().orElseThrow(), currentUser.requireUsername()));
     }
 
     @PostMapping("/{id}/resume")

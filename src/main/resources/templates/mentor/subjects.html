@@ -38,8 +38,14 @@
                 th:text="#{subject.rules.other-program(${selection.rules.fromOtherProgram()})}">From other programme</li>
             <li th:classappend="${selection.rules.isComplete()} ? 'ok' : 'warn'"
                 th:text="#{subject.rules.structure(${selection.rules.missingMandatory()}, ${selection.rules.genericCount()}, ${selection.rules.requiredGeneric()}, ${selection.rules.advancedCount()}, ${selection.rules.requiredAdvanced()})}">Art. 34 structure</li>
-            <li th:if="${selection.rules.needsCouncilReview()}" class="warn"
+            <!-- Rule 4 is the совет's obligation and stops nothing here: the mentor may sign before it. -->
+            <li th:if="${selection.rules.needsCouncilReview() and selection.councilReview == null}" class="warn"
                 th:text="#{subject.rules.council-review}">Council must review</li>
+            <li th:if="${selection.rules.needsCouncilReview() and selection.councilReview != null}"
+                th:with="r=${selection.councilReview}" th:classappend="${r.hasMeasures()} ? 'warn' : 'ok'">
+                <span th:text="#{'subject.rules.council-reviewed.' + ${r.outcome}(${#temporals.format(r.reviewedAt, 'dd.MM.yyyy')})}">Reviewed</span>
+                <span th:if="${r.note}" th:text="${r.note}">measures</span>
+            </li>
         </ul>
     </section>
 

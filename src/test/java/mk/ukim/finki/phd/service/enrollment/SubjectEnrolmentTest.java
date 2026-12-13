@@ -1,5 +1,9 @@
 package mk.ukim.finki.phd.service.enrollment;
 
+import mk.ukim.finki.phd.model.enrollment.CrossProgrammeReview;
+import mk.ukim.finki.phd.model.enrollment.CrossProgrammeReview.Outcome;
+import mk.ukim.finki.phd.model.enumerations.ActorRole;
+import mk.ukim.finki.phd.repository.enrollment.CrossProgrammeReviewRepository.OpenCase;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Nested;
@@ -13,6 +17,8 @@ import org.springframework.test.context.DynamicPropertySource;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
+
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -61,6 +67,7 @@ class SubjectEnrolmentTest {
     private static final long SEM2_ONLY = 401L;
 
     @Autowired SubjectEnrolmentService subjects;
+    @Autowired CrossProgrammeReviewService councilReviews;
     @Autowired JdbcTemplate jdbc;
     @Autowired javax.sql.DataSource dataSource;
 
@@ -751,6 +758,136 @@ class SubjectEnrolmentTest {
                     "SELECT count(*) FROM selection_needing_council_review WHERE application_id=?",
                     Long.class, ACCEPTED);
             assertThat(flagged).isEqualTo(1L);
+        }
+    }
+
+    /** T6.8 (V72): the совет acts on what rule 4 surfaces. */
+    @Nested
+    @DisplayName("Rule 4 — the совет's review")
+    class CouncilReview {
+
+        private static final String COUNCIL = "sovet";
+
+        private void review(Outcome outcome, String note, Long... seen) {
+            councilReviews.record(ACCEPTED, outcome, note, List.of(seen), ActorRole.SP_COUNCIL, COUNCIL);
+        }
+
+        private List<Long> waiting() {
+            return councilReviews.awaiting(ActorRole.SP_COUNCIL, COUNCIL).stream()
+                    .map(OpenCase::getApplicationId).toList();
+        }
+
+        private CrossProgrammeReview shownToTheMentor() {
+            return subjects.selectionFor(ACCEPTED, MENTOR).councilReview();
+        }
+
+        @Test
+        void a_selection_without_a_foreign_subject_is_not_the_councils_business() {
+            subjects.addCourse(ACCEPTED, KNI_A, (short) 1, MENTOR);
+
+            assertThat(waiting()).isEmpty();
+            assertThatThrownBy(() -> review(Outcome.NO_OVERLAP, null, KNI_A)).hasMessage("crossReview.error.notOpen");
+        }
+
+        @Test
+        void the_review_is_recorded_closes_the_case_and_reaches_the_mentor() {
+            subjects.addCourse(ACCEPTED, CORE_1, (short) 1, MENTOR);
+            subjects.addCourse(ACCEPTED, KNI_A, (short) 1, MENTOR);
+            subjects.addCourse(ACCEPTED, INF_A, (short) 1, MENTOR);
+            assertThat(waiting()).containsExactly(ACCEPTED);
+            assertThat(shownToTheMentor()).isNull();
+
+            var detail = councilReviews.detail(ACCEPTED, ActorRole.SP_COUNCIL, COUNCIL);
+            assertThat(detail.open()).isTrue();
+            // The foreign subject first; Етика is mandatory, so it is nobody's choice.
+            assertThat(detail.electives()).extracting(CrossProgrammeReviewService.Elective::courseId)
+                    .containsExactly(INF_A, KNI_A);
+            assertThat(detail.electives().get(0).teachers()).hasSize(1);
+
+            review(Outcome.MEASURES, " Без темата за длабоко учење. ", KNI_A, INF_A);
+
+            assertThat(waiting()).isEmpty();
+            assertThat(shownToTheMentor()).satisfies(r -> {
+                assertThat(r.hasMeasures()).isTrue();
+                assertThat(r.getNote()).isEqualTo("Без темата за длабоко учење.");
+                assertThat(r.getReviewedBy()).isEqualTo(COUNCIL);
+                assertThat(r.getReviewedAt()).isNotNull();
+            });
+            var after = councilReviews.detail(ACCEPTED, ActorRole.SP_COUNCIL, COUNCIL);
+            assertThat(after.open()).isFalse();
+            assertThat(after.reviews()).singleElement().satisfies(r -> assertThat(r.getCourses()).hasSize(2));
+            assertThat(councilReviews.reviewed(ActorRole.SP_COUNCIL, COUNCIL)).hasSize(1);
+            assertThatThrownBy(() -> review(Outcome.NO_OVERLAP, null, KNI_A, INF_A))
+                    .hasMessage("crossReview.error.notOpen");
+        }
+
+        @Test
+        void an_added_subject_opens_the_case_again_and_a_removed_one_does_not() {
+            subjects.addCourse(ACCEPTED, KNI_A, (short) 1, MENTOR);
+            subjects.addCourse(ACCEPTED, INF_A, (short) 1, MENTOR);
+            review(Outcome.NO_OVERLAP, null, KNI_A, INF_A);
+
+            subjects.removeCourse(ACCEPTED, KNI_A, MENTOR);
+            assertThat(waiting()).isEmpty();
+
+            subjects.addCourse(ACCEPTED, KNI_B, (short) 1, MENTOR);
+            assertThat(waiting()).containsExactly(ACCEPTED);
+            assertThat(shownToTheMentor()).isNull();
+        }
+
+        @Test
+        void a_choice_changed_while_the_council_was_looking_is_not_reviewed_unseen() {
+            subjects.addCourse(ACCEPTED, INF_A, (short) 1, MENTOR);
+            subjects.addCourse(ACCEPTED, INF_B, (short) 1, MENTOR);
+
+            assertThatThrownBy(() -> review(Outcome.NO_OVERLAP, null, INF_A)).hasMessage("crossReview.error.changed");
+            assertThatThrownBy(() -> councilReviews.record(ACCEPTED, Outcome.NO_OVERLAP, null, null,
+                    ActorRole.SP_COUNCIL, COUNCIL)).hasMessage("crossReview.error.changed");
+            assertThat(waiting()).containsExactly(ACCEPTED);
+        }
+
+        @Test
+        void measures_have_to_be_named() {
+            subjects.addCourse(ACCEPTED, INF_A, (short) 1, MENTOR);
+
+            assertThatThrownBy(() -> review(Outcome.MEASURES, "  ", INF_A))
+                    .hasMessage("crossReview.error.measuresRequired");
+        }
+
+        @Test
+        void the_mentor_signs_without_waiting_for_the_council() {
+            chooseAFullSelection();
+
+            subjects.signAll(ACCEPTED, MENTOR);
+
+            assertThat(councilReviews.awaiting(ActorRole.SP_COUNCIL, COUNCIL)).singleElement()
+                    .satisfies(open -> assertThat(open.getAnySigned()).isTrue());
+        }
+
+        @Test
+        void only_the_council_records_a_review() {
+            subjects.addCourse(ACCEPTED, INF_A, (short) 1, MENTOR);
+
+            // An unrestricted role passes the programme check, so it is V72's guard that refuses.
+            assertThatThrownBy(() -> councilReviews.record(ACCEPTED, Outcome.NO_OVERLAP, null, List.of(INF_A),
+                    ActorRole.DOCTORAL_BOARD, "strucen"))
+                    .hasStackTraceContaining("изборот го разгледува советот на студиската програма");
+        }
+
+        @Test
+        void a_council_bound_to_a_programme_sees_and_reviews_only_that_one() {
+            subjects.addCourse(ACCEPTED, INF_A, (short) 1, MENTOR);
+            // V36: binding the совет to a programme is one row of data.
+            jdbc.update("UPDATE actor_role SET programme_scoped = TRUE WHERE code = 'SP_COUNCIL'");
+            try {
+                assertThat(waiting()).isEmpty();
+                assertThatThrownBy(() -> councilReviews.detail(ACCEPTED, ActorRole.SP_COUNCIL, COUNCIL))
+                        .isInstanceOf(AccessDeniedException.class);
+                assertThatThrownBy(() -> review(Outcome.NO_OVERLAP, null, INF_A))
+                        .isInstanceOf(AccessDeniedException.class);
+            } finally {
+                jdbc.update("UPDATE actor_role SET programme_scoped = FALSE WHERE code = 'SP_COUNCIL'");
+            }
         }
     }
 }

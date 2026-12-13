@@ -129,7 +129,7 @@ public class HomeRepository {
                          AND ((e.status = 'OPEN' AND e.submission_deadline >= now())
                            OR (e.status = 'PUBLISHED' AND e.held_on >= now() AND d.kind = 'CONFERENCE'
                                AND s.status = 'ACCEPTED' AND s.agenda_position IS NOT NULL))
-                         AND (st.current_semester >= d.semester OR st.current_semester IS NULL OR s.id IS NOT NULL)
+                         AND (st.current_semester >= d.semester OR s.id IS NOT NULL)
                          AND (d.prerequisite_definition_id IS NULL OR EXISTS (
                              SELECT 1 FROM activity_submission prev
                               WHERE prev.doctoral_student_id = st.id

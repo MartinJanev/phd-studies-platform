@@ -9,6 +9,8 @@ import mk.ukim.finki.phd.model.enumerations.ActorRole;
 import mk.ukim.finki.phd.model.exceptions.TransitionNotAllowedException;
 import mk.ukim.finki.phd.service.activities.ActivityEventService;
 import mk.ukim.finki.phd.service.activities.ActivityEventService.Detail;
+import mk.ukim.finki.phd.service.activities.ActivityMailService;
+import mk.ukim.finki.phd.service.activities.ActivityMailService.Delivery;
 import mk.ukim.finki.phd.service.common.CurrentUser;
 import mk.ukim.finki.phd.web.activities.coordinator.ActivityEventController;
 import mk.ukim.finki.phd.web.common.ErrorKeys;
@@ -27,6 +29,7 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
+import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.not;
 import static org.mockito.ArgumentMatchers.any;
@@ -51,6 +54,7 @@ class ActivityEventControllerTest {
     @Autowired MockMvc mvc;
 
     @MockBean ActivityEventService service;
+    @MockBean ActivityMailService mail;
     @MockBean CurrentUser currentUser;
 
     @BeforeEach
@@ -105,6 +109,54 @@ class ActivityEventControllerTest {
                 .andExpect(content().string(not(containsString("??"))));
     }
 
+    private void eventIn(String status) {
+        given(service.detail(eq(9L), any(), any())).willReturn(new Detail(konf1(status), List.of(), List.of()));
+    }
+
+    @Test
+    void the_detail_shows_how_the_event_s_mails_were_delivered() throws Exception {
+        eventIn("OPEN");
+        given(mail.deliveries(9L, ActorRole.COORDINATOR, "koordinator")).willReturn(List.of(
+                new Delivery("Ана Стојанова", "ana@example.mk", "event-open", "FAILED", 10, null, null)));
+
+        String page = mvc.perform(get("/activities/events/9")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("ana@example.mk")))
+                .andExpect(content().string(containsString("Неуспешна, обиди: 10")))
+                .andExpect(content().string(not(containsString("??")))).andReturn().getResponse().getContentAsString();
+        assertThat(page.split("/activities/mentors-without-account", -1)).as("in the menu and beside the mails").hasSize(3);
+    }
+
+    /** A42.2f: О12 is made after the deadline, and only for a conference (diagram A.1). */
+    @Test
+    void a_closed_conference_links_its_o12_and_an_open_one_does_not() throws Exception {
+        eventIn("CLOSED");
+        mvc.perform(get("/activities/events/9")).andExpect(content().string(containsString("/activities/events/9/o12")));
+        eventIn("OPEN");
+        mvc.perform(get("/activities/events/9")).andExpect(content().string(not(containsString("/o12"))));
+        ActivityEvent seminar = konf1("CLOSED");
+        seminar.getDefinition().setKind("SEMINAR");
+        given(service.detail(eq(9L), any(), any())).willReturn(new Detail(seminar, List.of(), List.of()));
+        mvc.perform(get("/activities/events/9")).andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("/o12"))));
+    }
+
+    @Test
+    void a_draft_has_no_mail_section() throws Exception {
+        eventIn("DRAFT");
+        mvc.perform(get("/activities/events/9")).andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("За овој настан нема"))));
+    }
+
+    @Test
+    @WithMockUser(username = "sovet", roles = "SP_COUNCIL")
+    void the_council_sees_the_mails_but_no_link_to_a_page_it_may_not_open() throws Exception {
+        given(currentUser.role()).willReturn(Optional.of(ActorRole.SP_COUNCIL));
+        eventIn("OPEN");
+        mvc.perform(get("/activities/events/9")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("За овој настан нема")))
+                .andExpect(content().string(not(containsString("/activities/mentors-without-account"))));
+    }
+
     @Test
     void an_event_of_another_programme_is_forbidden() throws Exception {
         given(service.detail(eq(9L), any(), any())).willThrow(new AccessDeniedException("other programme"));
@@ -134,6 +186,13 @@ class ActivityEventControllerTest {
                 .given(service).editDraft(any(), any(), any(), any());
         mvc.perform(post("/activities/events/9/edit").with(csrf()).param("academicYear", "2098"))
                 .andExpect(flash().attribute("errorKey", "constraint.activity_event_year_ck"));
+    }
+
+    @Test
+    @WithMockUser(username = "sovet", roles = "SP_COUNCIL")
+    void the_council_is_let_in() throws Exception {
+        given(currentUser.role()).willReturn(Optional.of(ActorRole.SP_COUNCIL));
+        mvc.perform(get("/activities")).andExpect(status().isOk());
     }
 
     @Test

@@ -51,6 +51,9 @@ public class StudentHold {
 
     private LocalDate endedOn;
 
+    /** Until when it was granted, if the decision says so (V75). The 15 days of Art. 78(3) count from it. */
+    private LocalDate expectedEndOn;
+
     @Override
     public boolean equals(Object o) {
         if (this == o) return true;

@@ -122,41 +122,59 @@ class ProgrammeScopeProgressTest {
 
     @Test
     void a_coordinator_sees_only_the_reports_of_their_own_programme() {
-        assertThat(reports.reportsForCoordinator(null, COORDINATOR, "k.inf"))
+        assertThat(reports.reportsForProgramme(null, COORDINATOR, "k.inf"))
                 .extracting(r -> r.getId()).containsExactly(INF);
-        assertThat(reports.reportsForCoordinator("2024/2025", COORDINATOR, "k.kni"))
+        assertThat(reports.reportsForProgramme("2024/2025", COORDINATOR, "k.kni"))
                 .extracting(r -> r.getId()).containsExactly(KNI);
-        assertThat(reports.reportsForCoordinator(null, COORDINATOR, "k.none")).isEmpty();
+        assertThat(reports.reportsForProgramme(null, COORDINATOR, "k.none")).isEmpty();
 
-        assertThat(reports.reportForCoordinator(INF, COORDINATOR, "k.inf").getId()).isEqualTo(INF);
-        assertThatThrownBy(() -> reports.reportForCoordinator(KNI, COORDINATOR, "k.inf"))
+        assertThat(reports.reportForProgramme(INF, COORDINATOR, "k.inf").getId()).isEqualTo(INF);
+        assertThatThrownBy(() -> reports.reportForProgramme(KNI, COORDINATOR, "k.inf"))
                 .isInstanceOf(AccessDeniedException.class);
-        assertThatThrownBy(() -> reports.conferencesForCoordinator(KNI, COORDINATOR, "k.inf"))
+        assertThatThrownBy(() -> reports.conferencesForProgramme(KNI, COORDINATOR, "k.inf"))
                 .isInstanceOf(AccessDeniedException.class);
     }
 
     @Test
-    void a_coordinator_reviews_only_the_reports_of_their_own_programme() {
-        assertThatThrownBy(() -> reports.reviewByCoordinator(KNI, "k.inf", COORDINATOR, true, null))
-                .isInstanceOf(AccessDeniedException.class);
-        assertThat(reportStatus(KNI)).isEqualTo("SUPERVISOR_APPROVED");
+    void the_council_sees_and_decides_the_reports_of_every_programme() {
+        // SP_COUNCIL is not programme-scoped (actor_role.programme_scoped, open question #9)
+        assertThat(reports.reportsForProgramme(null, COUNCIL, "sovet")).hasSize(2);
 
-        reports.reviewByCoordinator(KNI, "k.kni", COORDINATOR, true, null);
+        reports.decide(KNI, COUNCIL, "sovet", true, null);
         assertThat(reportStatus(KNI)).isEqualTo("APPROVED");
+    }
+
+    /**
+     * Open question #14 is the professor's. If the answer gives the decision back to the
+     * координатор, V74 promises that is a row: the same code then lets them decide, and only
+     * for their own programme.
+     */
+    @Test
+    void if_the_decision_is_given_to_the_coordinator_it_stays_inside_their_programme() {
+        withTheDecisionGivenToTheCoordinator(() -> {
+            assertThatThrownBy(() -> reports.decide(KNI, COORDINATOR, "k.inf", true, null))
+                    .isInstanceOf(AccessDeniedException.class);
+            assertThat(reportStatus(KNI)).isEqualTo("SUPERVISOR_APPROVED");
+
+            assertThat(reports.mayDecide(KNI, COORDINATOR, "k.kni")).isTrue();
+            assertThat(reports.mayDecide(KNI, COUNCIL, "sovet")).isFalse();
+            reports.decide(KNI, COORDINATOR, "k.kni", true, null);
+            assertThat(reportStatus(KNI)).isEqualTo("APPROVED");
+        });
     }
 
     /** V37 {@code doctoral_annual_report_programme_scope_tg} — underneath the service. */
     @Test
     void the_database_refuses_a_report_review_by_a_coordinator_of_another_programme() {
         for (String outsider : new String[]{"k.inf", "k.none", "not-an-account"}) {
-            assertThatThrownBy(() -> asActor("app.report_actor_role", "app.report_actor_user", outsider,
+            assertThatThrownBy(() -> asActor("app.actor_role", "app.actor_user", outsider,
                     "UPDATE doctoral_annual_report SET status = 'APPROVED' WHERE id = 2"))
                     .hasStackTraceContaining("is not assigned to the study programme of annual report");
         }
         assertThat(reportStatus(KNI)).isEqualTo("SUPERVISOR_APPROVED");
 
-        asActor("app.report_actor_role", "app.report_actor_user", "k.kni",
-                "UPDATE doctoral_annual_report SET status = 'APPROVED' WHERE id = 2");
+        withTheDecisionGivenToTheCoordinator(() -> asActor("app.actor_role", "app.actor_user", "k.kni",
+                "UPDATE doctoral_annual_report SET status = 'APPROVED' WHERE id = 2"));
         assertThat(reportStatus(KNI)).isEqualTo("APPROVED");
     }
 
@@ -242,6 +260,17 @@ class ProgrammeScopeProgressTest {
                 .isInstanceOf(AccessDeniedException.class);
         assertThat(jdbc.queryForObject("SELECT status FROM application WHERE id = 4", String.class))
                 .isEqualTo("SUBMITTED");
+    }
+
+    /** The UPDATE V74's header gives for that answer, undone afterwards. */
+    private void withTheDecisionGivenToTheCoordinator(Runnable test) {
+        String move = "UPDATE annual_report_allowed_transition SET actor_role = ? WHERE actor_role = ?";
+        assertThat(jdbc.update(move, "COORDINATOR", "SP_COUNCIL")).isEqualTo(2);
+        try {
+            test.run();
+        } finally {
+            jdbc.update(move, "SP_COUNCIL", "COORDINATOR");
+        }
     }
 
     private void asActor(String roleKey, String userKey, String username, String update) {

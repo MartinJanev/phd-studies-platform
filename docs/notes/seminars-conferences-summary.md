@@ -247,10 +247,7 @@ These are already filed in `docs/notes/open-regulatory-questions.md`:
 - **#11** What happens after a negative review or a failed presentation? Neither source defines it.
 - **#12** Is the „школа за докторски студии“ the Стручен совет (`DOCTORAL_BOARD`)?
 - **#13** Must the student's semester be enforced? V71 records it for home reminders. A42.0d leaves the submission rule open.
-
-Not yet filed, and worth adding:
-
-- **Seminar записник vs. рецензија.** The faculty practice requires both. Is it one signed document or two?
-- **Where the seminar results are presented.** Y2-S3-08 says "at the annual conference". Does СЕМ-1's presentation then happen at КОНФ-2, or at a separate seminar session?
-- **Diagram A.1's „краен рок?“ has no [не] branch.** We read it as "wait until the deadline passes". Can submissions arrive late?
-- **The simplification promised in §2.3.** Which organisational steps (calendar, the O12 round-trip to the school) does the system actually model, and which are just recorded?
+- **#24** **Seminar записник vs. рецензија.** The faculty practice requires both. Is it one signed document or two?
+- **#25** **Where the seminar results are presented.** Y2-S3-08 says "at the annual conference". Does СЕМ-1's presentation then happen at КОНФ-2, or at a separate seminar session?
+- **#26** **Diagram A.1's „краен рок?“ has no [не] branch.** We read it as "wait until the deadline passes". Can submissions, or corrections, arrive late?
+- **#27** **The simplification promised in §2.3.** Which organisational steps (calendar, the O12 round-trip to the school) does the system actually model, and which are just recorded?

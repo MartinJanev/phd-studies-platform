@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" lang="mk">
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security" lang="mk">
 <head th:replace="~{fragments :: head}"></head>
 <body>
 <nav th:replace="~{fragments :: nav}"></nav>
@@ -26,6 +26,8 @@
 
     <p th:unless="${e.status == 'DRAFT'}">
         <a class="btn" th:href="@{/activities/events/{id}/intake(id=${e.id})}" th:text="#{activities.intake.heading}">Applications</a>
+        <a class="btn" th:if="${d.kind == 'CONFERENCE' and e.status != 'OPEN'}"
+           th:href="@{/activities/events/{id}/o12(id=${e.id})}" th:text="#{activities.o12.link}">О12</a>
     </p>
 
     <section th:if="${e.status == 'DRAFT'}">
@@ -73,6 +75,14 @@
             <button class="btn" type="submit" th:text="#{'activities.step.' + ${to}}">Open</button>
         </form>
     </section>
+
+    <!-- A42.8f. Nothing is mailed about a draft. -->
+    <th:block th:unless="${e.status == 'DRAFT'}">
+        <section th:replace="~{activities/fragments :: deliveries(${deliveries})}"></section>
+        <p sec:authorize="hasAnyRole('COORDINATOR','SYSTEM_ADMIN')">
+            <a th:href="@{/activities/mentors-without-account}" th:text="#{nav.mentorsWithoutAccount}">Mentors without an account</a>
+        </p>
+    </th:block>
 
     <h2 th:text="#{activities.history}">History</h2>
     <p th:if="${detail.history().isEmpty()}" th:text="#{activities.noHistory}">Not stepped yet.</p>

@@ -29,6 +29,9 @@ public class AnnualReportServiceImpl implements AnnualReportService {
 
     private static final Set<String> EDITABLE = Set.of("DRAFT", "SUPERVISOR_REVISION", "COORDINATOR_REVISION");
 
+    /** Approved by the mentor; the final decision is next. */
+    private static final String AWAITING_DECISION = "SUPERVISOR_APPROVED";
+
     private final AppUserRepository users;
     private final DoctoralStudentRepository students;
     private final DoctoralAnnualReportRepository reports;
@@ -189,7 +192,7 @@ public class AnnualReportServiceImpl implements AnnualReportService {
 
     @Override
     @Transactional
-    public void reviewByMentor(Long reportId, String username, boolean approve, String feedback) {
+    public void reviewByMentor(Long reportId, ActorRole role, String username, boolean approve, String feedback) {
         DoctoralAnnualReport report = reportForMentor(reportId, username);
         if (!"SUBMITTED".equals(report.getStatus())) {
             throw new IllegalStateException("annual.error.mentorAlreadyReviewed");
@@ -198,7 +201,7 @@ public class AnnualReportServiceImpl implements AnnualReportService {
         if (!approve && note.isBlank()) {
             throw new IllegalArgumentException("annual.error.feedbackRequired");
         }
-        stampActor(ActorRole.MENTOR, username, note);
+        stampActor(role, username, note);
         report.setMentorFeedback(emptyToNull(note));
         report.setMentorReviewedBy(username);
         report.setMentorReviewedAt(Instant.now());
@@ -208,11 +211,9 @@ public class AnnualReportServiceImpl implements AnnualReportService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<DoctoralAnnualReport> reportsForCoordinator(String academicYear, ActorRole actingRole,
-                                                            String username) {
-        requireCoordinatorRole(actingRole);
+    public List<DoctoralAnnualReport> reportsForProgramme(String academicYear, ActorRole actingRole, String username) {
         ProgrammeScope scope = programmeAccess.scopeOf(actingRole, username);
-        List<DoctoralAnnualReport> all = reports.findAllForCoordinator().stream()
+        List<DoctoralAnnualReport> all = reports.findAllForDisplay().stream()
                 .filter(r -> scope.covers(
                         r.getStudent().getApplication().getCallStudyProgram().getStudyProgram().getId()))
                 .toList();
@@ -222,8 +223,7 @@ public class AnnualReportServiceImpl implements AnnualReportService {
 
     @Override
     @Transactional(readOnly = true)
-    public DoctoralAnnualReport reportForCoordinator(Long reportId, ActorRole actingRole, String username) {
-        requireCoordinatorRole(actingRole);
+    public DoctoralAnnualReport reportForProgramme(Long reportId, ActorRole actingRole, String username) {
         DoctoralAnnualReport report = displayReport(reportId);
         programmeAccess.require(actingRole, username, report.getStudent().getApplication());
         return report;
@@ -231,30 +231,42 @@ public class AnnualReportServiceImpl implements AnnualReportService {
 
     @Override
     @Transactional(readOnly = true)
-    public List<StudentConferenceParticipation> conferencesForCoordinator(Long reportId, ActorRole actingRole,
-                                                                          String username) {
-        reportForCoordinator(reportId, actingRole, username);
+    public List<StudentConferenceParticipation> conferencesForProgramme(Long reportId, ActorRole actingRole,
+                                                                        String username) {
+        reportForProgramme(reportId, actingRole, username);
         return conferences.findByAnnualReportIdOrderByEventStartAsc(reportId);
     }
 
     @Override
+    @Transactional(readOnly = true)
+    public boolean mayDecide(Long reportId, ActorRole actingRole, String username) {
+        DoctoralAnnualReport report = reportForProgramme(reportId, actingRole, username);
+        return AWAITING_DECISION.equals(report.getStatus())
+                && !reports.nextStatuses(reportId, actingRole.name()).isEmpty();
+    }
+
+    @Override
     @Transactional
-    public void reviewByCoordinator(Long reportId, String username, ActorRole actingRole,
-                                    boolean approve, String feedback) {
-        // The role, and the programme (V36; V37's trigger is the authority for the latter).
-        DoctoralAnnualReport report = reportForCoordinator(reportId, actingRole, username);
-        if (!"SUPERVISOR_APPROVED".equals(report.getStatus())) {
+    public void decide(Long reportId, ActorRole actingRole, String username, boolean approve, String feedback) {
+        // The programme (V36; V37's trigger is the authority for it).
+        DoctoralAnnualReport report = reportForProgramme(reportId, actingRole, username);
+        if (!AWAITING_DECISION.equals(report.getStatus())) {
             throw new IllegalStateException("annual.error.coordinatorAlreadyReviewed");
         }
         String note = feedback == null ? "" : feedback.trim();
         if (!approve && note.isBlank()) {
             throw new IllegalArgumentException("annual.error.feedbackRequired");
         }
-        stampActor(ActorRole.COORDINATOR, username, note);
+        String decision = approve ? "APPROVED" : "COORDINATOR_REVISION";
+        // Whose decision it is, is a row (V74, open question #14). The guard asks again.
+        if (!reports.nextStatuses(reportId, actingRole.name()).contains(decision)) {
+            throw new AccessDeniedException("annual.error.notYourDecision");
+        }
+        stampActor(actingRole, username, note);
         report.setCoordinatorFeedback(emptyToNull(note));
         report.setCoordinatorReviewedBy(username);
         report.setCoordinatorReviewedAt(Instant.now());
-        report.setStatus(approve ? "APPROVED" : "COORDINATOR_REVISION");
+        report.setStatus(decision);
         reports.saveAndFlush(report);
     }
 
@@ -293,18 +305,12 @@ public class AnnualReportServiceImpl implements AnnualReportService {
         }
     }
 
-    private static void requireCoordinatorRole(ActorRole role) {
-        if (role != ActorRole.COORDINATOR) {
-            throw new AccessDeniedException("act as coordinator to review annual reports");
-        }
-    }
-
     private void stampActor(ActorRole role, String username, String note) {
-        entityManager.createNativeQuery("select set_config('app.report_actor_role', :value, true)")
+        entityManager.createNativeQuery("select set_config('app.actor_role', :value, true)")
                 .setParameter("value", role.name()).getSingleResult();
-        entityManager.createNativeQuery("select set_config('app.report_actor_user', :value, true)")
+        entityManager.createNativeQuery("select set_config('app.actor_user', :value, true)")
                 .setParameter("value", username).getSingleResult();
-        entityManager.createNativeQuery("select set_config('app.report_transition_note', :value, true)")
+        entityManager.createNativeQuery("select set_config('app.transition_note', :value, true)")
                 .setParameter("value", note == null ? "" : note).getSingleResult();
     }
 

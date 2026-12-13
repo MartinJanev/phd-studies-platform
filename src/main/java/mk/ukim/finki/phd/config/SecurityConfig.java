@@ -48,6 +48,8 @@ public class SecurityConfig {
                 .requestMatchers("/council/mentor-reports/**").hasRole("SP_COUNCIL")
                 // Art. 37(4) (RC.13b): the молба for changing subjects is decided by the совет.
                 .requestMatchers("/council/subject-changes/**").hasRole("SP_COUNCIL")
+                // Elaborate p.18, rule 4 (T6.8): so is the review of subjects from another programme.
+                .requestMatchers("/council/cross-programme/**").hasRole("SP_COUNCIL")
                 // Art. 11, 23(1), 27(2): concluding the academic check and forming the листи
                 // are acts of the совет (RC.1, V39). The координатор keeps the queue and
                 // "save" — preparing an assessment — below. Must precede /council/**.
@@ -62,10 +64,15 @@ public class SecurityConfig {
                 // allowed until the professor settles it.
                 .requestMatchers("/calls/**").hasAnyRole("COORDINATOR", "SP_COUNCIL")
                 .requestMatchers("/mentor/**").hasRole("MENTOR")
-                .requestMatchers("/reports/**").hasAnyRole("COORDINATOR", "SYSTEM_ADMIN")
+                // The student's yearly report (RC.7, V74): the совет decides, the координатор follows
+                // them. Which of the two decides is rows in annual_report_allowed_transition.
+                .requestMatchers("/reports/**").hasAnyRole("COORDINATOR", "SP_COUNCIL", "SYSTEM_ADMIN")
                 // Статус на студент (RC.15). Art. 77(3) and 76(3) give the decisions to the
                 // совет; the coordinator is let in on the same footing as for /calls.
                 .requestMatchers("/students/**").hasAnyRole("COORDINATOR", "SP_COUNCIL", "SYSTEM_ADMIN")
+                // Mentors no notification reaches (A42.8f): the administrator opens the accounts, so this
+                // one page is theirs too. Must precede the wider /activities/** below.
+                .requestMatchers("/activities/mentors-without-account").hasAnyRole("COORDINATOR", "SYSTEM_ADMIN")
                 // Art. 32: the candidate generates/confirms their contract; the coordinator
                 // (раководител) and the dean provide the other two signatures, and the служба
                 // follows the contracts. The service maps each acting role to at most one

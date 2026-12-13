@@ -30,6 +30,9 @@ public interface ActivitySubmissionRepository extends JpaRepository<ActivitySubm
             """)
     Optional<ActivitySubmission> findForDisplay(@Param("id") Long id);
 
+    @Query("select s.id from ActivitySubmission s where s.event.id = :eventId")
+    List<Long> findIdsByEvent(@Param("eventId") Long eventId);
+
     /** The statuses {@code role} may move this submission to next: the edge rows, read as the guard reads them. */
     @Query(value = """
             SELECT t.to_status FROM activity_submission_allowed_transition t

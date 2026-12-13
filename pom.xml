@@ -61,6 +61,13 @@
             <artifactId>thymeleaf-extras-springsecurity6</artifactId>
         </dependency>
 
+        <!-- E-mail notifications (A42.8a). Only the SmtpMailer uses it; the default
+             phd.mail.transport=log sends nothing. See service/common/Mailer. -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-mail</artifactId>
+        </dependency>
+
         <!-- We own our schema. Flyway applies our migrations; Hibernate only validates. -->
         <dependency>
             <groupId>org.flywaydb</groupId>

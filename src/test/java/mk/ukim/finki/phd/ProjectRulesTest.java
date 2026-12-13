@@ -43,17 +43,16 @@ class ProjectRulesTest {
             "service/common/impl/ApplicationTransitionServiceImpl.java",   // the funnel itself
             "service/admission/impl/CandidateApplicationServiceImpl.java",    // a new application is created as DRAFT
             "service/common/impl/CallServiceImpl.java",                    // the конкурс lifecycle, guarded by V15
-            "service/progress/impl/AnnualReportServiceImpl.java",            // V26's report lifecycle
+            "service/progress/impl/AnnualReportServiceImpl.java",            // the report lifecycle, guarded by V74
             "service/activities/impl/ActivityEventTransitionServiceImpl.java", // the Art. 42 event funnel, guarded by V59
             "service/activities/impl/ActivitySubmissionTransitionServiceImpl.java", // the Art. 42 submission funnel, guarded by V60
             "config/DevDataSeeder.java");                           // a fixture, inserted rather than transitioned
 
     /**
      * Rule 2 — no hardcoded actor role other than the two unambiguous ones. Known offenders,
-     * which may only shrink: slice 7 checks and stamps its roles by name (open question #14).
+     * which may only shrink. RC.7 removed the last one; keep it empty.
      */
-    private static final Map<String, Integer> KNOWN_HARDCODED_ROLES = Map.of(
-            "service/progress/impl/AnnualReportServiceImpl.java", 3);
+    private static final Map<String, Integer> KNOWN_HARDCODED_ROLES = Map.of();
 
 
     @Test

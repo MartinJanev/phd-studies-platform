@@ -11,6 +11,8 @@ import mk.ukim.finki.phd.model.enrollment.DoctoralStudent;
 import mk.ukim.finki.phd.model.enumerations.ActorRole;
 import mk.ukim.finki.phd.service.activities.ActivitySubmissionService;
 import mk.ukim.finki.phd.service.activities.ActivitySubmissionService.Intake;
+import mk.ukim.finki.phd.service.activities.ActivitySubmissionService.O12;
+import mk.ukim.finki.phd.service.activities.ActivitySubmissionService.RegisteredStudent;
 import mk.ukim.finki.phd.service.activities.ActivitySubmissionService.Row;
 import mk.ukim.finki.phd.service.common.CurrentUser;
 import mk.ukim.finki.phd.web.activities.coordinator.ActivityIntakeController;
@@ -133,9 +135,53 @@ class ActivityIntakeControllerTest {
         then(service).should().moveOnAgenda(5L, true, ActorRole.COORDINATOR, "koordinator");
     }
 
+    // ---- A42.2f: О12 ----------------------------------------------------------------
+
+    private void o12(List<RegisteredStudent> students, long unchecked) {
+        ActivityEvent event = intake("ACCEPTED", List.of()).event();
+        event.getDefinition().getStudyProgram().setName("Компјутерски науки и инженерство");
+        given(service.o12(eq(9L), any(), any())).willReturn(new O12(event, students, unchecked));
+    }
+
+    @Test
+    void the_o12_names_the_form_the_programme_and_each_student() throws Exception {
+        o12(List.of(new RegisteredStudent("Марко Николов", "M-1", "д-р Биљана Тојтовска", "Преглед на литературата"),
+                new RegisteredStudent("Бојан Петров", "M-2", null, "Втор труд")), 0);
+
+        mvc.perform(get("/activities/events/9/o12")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Образец О12")))
+                .andExpect(content().string(containsString("Список на студенти пријавени за годишна конференција")))
+                .andExpect(content().string(containsString("Компјутерски науки и инженерство")))
+                .andExpect(content().string(containsString("КОНФ-1 · 2098/2099")))
+                .andExpect(content().string(containsString("Марко Николов")))
+                .andExpect(content().string(containsString("M-1")))
+                .andExpect(content().string(containsString("д-р Биљана Тојтовска")))
+                .andExpect(content().string(containsString("<td>—</td>")))
+                .andExpect(content().string(not(containsString("Непроверени"))))
+                .andExpect(content().string(not(containsString("??"))));
+        then(service).should().o12(9L, ActorRole.COORDINATOR, "koordinator");
+    }
+
+    @Test
+    void the_o12_warns_of_unchecked_applications_outside_the_printed_page() throws Exception {
+        o12(List.of(), 2);
+        mvc.perform(get("/activities/events/9/o12").param("lang", "en")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("class=\"error no-print\"")))
+                .andExpect(content().string(containsString("Unchecked applications: 2.")))
+                .andExpect(content().string(containsString("No accepted applications.")))
+                .andExpect(content().string(not(containsString("??"))));
+    }
+
+    @Test
+    void an_o12_that_is_not_due_yet_is_refused() throws Exception {
+        given(service.o12(any(), any(), any())).willThrow(new IllegalStateException("open"));
+        mvc.perform(get("/activities/events/9/o12")).andExpect(status().isConflict());
+    }
+
     @Test
     @WithMockUser(username = "ana", roles = "CANDIDATE")
     void a_candidate_is_kept_out() throws Exception {
+        mvc.perform(get("/activities/events/9/o12")).andExpect(status().isForbidden());
         mvc.perform(get("/activities/events/9/intake")).andExpect(status().isForbidden());
     }
 
