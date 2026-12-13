@@ -540,23 +540,23 @@ paid before deciding, make `fee_reference` required when the молба is appro
 
 ## 22. A mentor's places: per person per конкурс, and what happens when they run out?
 
-**Status: open. Encoded reading (V64, RC.20): per person per конкурс. (RC.14) A candidate
+**Status: open. V64 and V65 implement one quota per mentor per конкурс (RC.20). A candidate
 whose mentor is full goes to the rejected прелиминарна листа with `NO_MENTOR_CAPACITY`, and
-the line moves to the next candidate.**
+the line moves to the next candidate (RC.14).**
 
 Art. 20(3): *„Запишувањето … се врши според бројот на слободни места на акредитираните
-ментори“.* The places are the mentor's, so V64 counts a mentor's occupied places across every
-programme of a конкурс, against the number on the programme being filled. V3 counted per
-programme, so a mentor accredited on both programmes could take twice their places.
+ментори“.* An accredited mentor's occupied places count across every programme of the конкурс.
+V65 requires the same quota for every accreditation of the mentor in that конкурс. If old
+programme quotas disagree, the migration uses the lowest quota. A candidate who already holds
+a place keeps it when moving to final acceptance or enrollment.
 
 When a high-ranked candidate's mentor is full, the build used to roll back and the совет could
 not form the lists. Art. 20(3) makes the mentor's free places a condition of enrolment, so the
 candidate is not admitted on that mentor, and the place goes to the next on the ranking.
 
-**What breaks if wrong:** if places are per programme, drop the `call_id` join in
-`mentor_places_taken`. If the совет should choose another mentor for the candidate instead of
-rejecting them, the build must stop and show the conflict (the audit's alternative) rather than
-reject.
+**What breaks if wrong:** programme quotas would require changing both the occupancy count
+and the shared-quota constraint. If the совет should choose another mentor for the candidate,
+the list-building workflow needs to present the conflict for a decision.
 
 ---
 

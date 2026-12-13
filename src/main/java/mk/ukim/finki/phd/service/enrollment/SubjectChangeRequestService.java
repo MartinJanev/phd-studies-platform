@@ -7,13 +7,13 @@ import mk.ukim.finki.phd.model.enrollment.SubjectChangeRequest;
 import mk.ukim.finki.phd.model.enumerations.ActorRole;
 
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 /**
  * RC.13b, Art. 37(3)-(4): the молба for changing subjects after enrollment. The student or
- * their mentor files it (open question #21); the совет на студиската програма decides. An
- * approved молба lets the mentor withdraw the signature of each subject it drops, once
- * (V63); the rest of the change is the ordinary subject selection.
+ * their mentor files it (open question #21); the совет на студиската програма decides.
+ * The mentor then applies the approved changes through subject enrolment.
  */
 public interface SubjectChangeRequestService {
 
@@ -36,5 +36,5 @@ public interface SubjectChangeRequestService {
     void decide(Long requestId, boolean approve, String rationale, ActorRole role, String username);
 
     record ChangeForm(Application application, List<StudentCourseEnrolment> signed, List<Course> addable,
-                      List<SubjectChangeRequest> requests) {}
+                      List<SubjectChangeRequest> requests, Map<Long, Short> chosenSemesters) {}
 }

@@ -7,7 +7,6 @@ import org.springframework.data.repository.query.Param;
 
 import java.util.List;
 import java.util.Optional;
-import java.util.Set;
 
 public interface SubjectChangeRequestRepository extends JpaRepository<SubjectChangeRequest, Long> {
 
@@ -32,12 +31,6 @@ public interface SubjectChangeRequestRepository extends JpaRepository<SubjectCha
             """)
     Optional<SubjectChangeRequest> findForDisplay(@Param("id") Long id);
 
-    /** The subjects whose signature an approved молба has released and that are not dropped yet (V63). */
-    @Query(value = """
-            SELECT i.course_id FROM subject_change_request_item i
-              JOIN subject_change_request r ON r.id = i.request_id
-             WHERE r.application_id = :applicationId AND r.decision = 'APPROVED'
-               AND i.action = 'DROP' AND i.carried_out_at IS NULL
-            """, nativeQuery = true)
-    Set<Long> releasedCourseIds(@Param("applicationId") Long applicationId);
+    @Query(value = "SELECT subject_selection_frozen(:applicationId)", nativeQuery = true)
+    boolean selectionFrozen(@Param("applicationId") Long applicationId);
 }

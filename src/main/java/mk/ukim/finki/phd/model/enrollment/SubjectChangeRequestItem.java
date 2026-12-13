@@ -41,9 +41,9 @@ public class SubjectChangeRequestItem {
     @Column(nullable = false, length = 8, updatable = false)
     private String action;
 
-    /** When an approved DROP was carried out; set by the database (V63), never by the app. */
+    /** Signature withdrawal recorded before V67, when finishing used a separate action. */
     @Column(insertable = false, updatable = false)
-    private Instant carriedOutAt;
+    private Instant legacyReleasedAt;
 
     @Override
     public boolean equals(Object o) {

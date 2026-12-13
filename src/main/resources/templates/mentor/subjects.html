@@ -87,15 +87,14 @@
                                 th:disabled="${!selection.rules.canSign()}"
                                 th:text="#{subject.sign}">Sign</button>
                     </form>
-                    <!-- After enrollment a signed choice changes only on an approved молба (Art. 37(3)-(4), V44, V63). -->
-                    <form th:if="${s.signed and (selection.status != 'ENROLLED' or selection.releasedCourseIds.contains(s.courseId))}" method="post"
+                    <form th:if="${s.signed and selection.status != 'ENROLLED'}" method="post"
                           th:action="@{/mentor/candidates/{id}/subjects/{e}/unsign(id=${selection.applicationId},e=${s.enrolmentId})}"
                           class="inline-form">
                         <button class="btn small danger" type="submit"
                                 th:text="#{subject.withdraw-signature}">Withdraw</button>
                     </form>
                     <!-- A signed subject is frozen in the database (V24); no remove button. -->
-                    <form th:unless="${s.signed}" method="post"
+                    <form th:if="${!s.signed and !selection.frozen}" method="post"
                           th:action="@{/mentor/candidates/{id}/subjects/remove(id=${selection.applicationId})}"
                           class="inline-form">
                         <input type="hidden" name="courseId" th:value="${s.courseId}"/>
@@ -117,9 +116,9 @@
     </p>
 
     <!-- ── The pickers ─────────────────────────────────────────────────── -->
-    <h2 th:text="#{subject.add.heading}">Add a subject</h2>
+    <h2 th:unless="${selection.frozen}" th:text="#{subject.add.heading}">Add a subject</h2>
 
-    <div data-subject-picker>
+    <div th:unless="${selection.frozen}" data-subject-picker>
 
         <!-- Filters the groups below in the browser; it never changes what the server
              offers, which already excludes chosen and blocked courses. -->

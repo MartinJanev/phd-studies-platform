@@ -159,14 +159,14 @@ Each finding gives the article, what the code does, where, and the fix. The task
   - Add a "confirmed by `DOCTORAL_BOARD`" mark required before publication. Confirm with the professor whether to enforce it or only record it.
 
 ### RC.13 Chosen subjects can be changed freely after enrollment
-> **Fixed 2026-12-08.** `V44__subjects_frozen_after_enrollment.sql` (`sce_unsign_after_enrollment_tg`): once ENROLLED, a signature cannot be withdrawn, and V24 already blocks every other change to a signed subject. The молба recorded and decided by `SP_COUNCIL` is follow-up task RC.13b; until it exists, `app.admin_override` carries out a decision taken on paper. **RC.13b done 2026-12-13 (V63):** `subject_change_request` records the молба and the совет's decision; V44's function now releases the signature of a subject an approved молба drops, once.
+> **Fixed in V44, V63 and V67.** V44 freezes signed choices after enrollment. V63 records the молба and the совет's decision. V67 records the mentor's completion when the exact approved subjects have been withdrawn and added in one transaction.
 
 - **Правилник:** Art. 37(3)–(4): a change of chosen subjects needs a **request** (molba) and a fee, and the **Совет decides**.
 - **Code:** `SubjectEnrolmentServiceImpl.withdrawSignature` (`:187`) plus `removeCourse` let the mentor unsign and swap subjects at any time, including after `ENROLLED`. There is no request and no council decision.
 - **Fix:** after `ENROLLED`, withdrawing a signature is possible only through a recorded change request approved by `SP_COUNCIL`. The fee is outside the system; record it as a field if wanted.
 
 ### RC.14 One full mentor blocks the whole прелиминарна листа
-> **Encoded 2026-12-13, pending the professor (#22):** `buildPreliminaryLists` rejects that candidate with `NO_MENTOR_CAPACITY` and moves the line; the check is V64's `mentor_places_taken`, the same count the guard applies.
+> **Encoded, pending the professor (#22).** `buildPreliminaryLists` rejects the candidate with `NO_MENTOR_CAPACITY` and moves the line. V65 serializes the list build and capacity decisions across programmes of the same конкурс.
 
 - **Правилник:** Art. 20(3): enrolment follows *„бројот на слободни места на акредитираните ментори“*. The `NO_MENTOR_CAPACITY` reason already exists (V2).
 - **Code:** `AdmissionListServiceImpl.buildPreliminaryLists` (`:132`) admits strictly by rank. If a high-ranked candidate's mentor is full, V3 refuses the transition and **the whole build rolls back**. The Совет cannot form the lists at all until someone changes the ranking by hand.
@@ -211,7 +211,7 @@ Each finding gives the article, what the code does, where, and the fix. The task
 - **Code:** only `call.name_en` exists. Selection criteria, conditions, fees and other elements are Macedonian only, and `/open-calls` has no English version of them.
 
 ### RC.20 Mentor capacity across programmes
-> **Encoded 2026-12-13 (V64), pending the professor (#22):** a mentor's places are counted across every programme of the конкурс by `mentor_places_taken`.
+> **Encoded in V64 and V65, pending the professor (#22).** `mentor_places_taken` counts occupancy across every programme of the конкурс. V65 enforces one quota for the mentor and preserves places already occupied as candidates move through final acceptance and enrollment.
 
 - A mentor accredited on both programmes of one конкурс gets two independent slot counters (V3 counts per `call_study_program`). Art. 20(3) speaks of the mentor's free places, not a per-programme quota.
 - Decide whether a mentor's places are per person per конкурс. If so, count across all of that конкурс's programmes.

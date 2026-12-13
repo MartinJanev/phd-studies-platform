@@ -1,16 +1,20 @@
 package mk.ukim.finki.phd.service.enrollment.impl;
 
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.PersistenceContext;
 import mk.ukim.finki.phd.model.common.AppUser;
 import mk.ukim.finki.phd.model.common.Application;
 import mk.ukim.finki.phd.model.enrollment.Course;
 import mk.ukim.finki.phd.model.enrollment.CourseTeacher;
 import mk.ukim.finki.phd.model.common.Mentor;
 import mk.ukim.finki.phd.model.enrollment.StudentCourseEnrolment;
+import mk.ukim.finki.phd.model.enrollment.SubjectChangeRequest;
 import mk.ukim.finki.phd.repository.common.AppUserRepository;
 import mk.ukim.finki.phd.repository.common.ApplicationRepository;
 import mk.ukim.finki.phd.repository.enrollment.CourseRepository;
 import mk.ukim.finki.phd.repository.enrollment.CourseTeacherRepository;
 import mk.ukim.finki.phd.repository.enrollment.StudentCourseEnrolmentRepository;
+import mk.ukim.finki.phd.repository.enrollment.SubjectChangeRequestRepository;
 import mk.ukim.finki.phd.service.enrollment.SubjectEnrolmentService;
 import mk.ukim.finki.phd.subjects.SelectionRules;
 import org.springframework.security.access.AccessDeniedException;
@@ -24,7 +28,9 @@ import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.stream.Collectors;
 
 @Service
@@ -46,13 +52,16 @@ public class SubjectEnrolmentServiceImpl implements SubjectEnrolmentService {
     private final CourseTeacherRepository courseTeachers;
     private final StudentCourseEnrolmentRepository enrolments;
     private final AppUserRepository users;
-    private final mk.ukim.finki.phd.repository.enrollment.SubjectChangeRequestRepository changeRequests;
+    private final SubjectChangeRequestRepository changeRequests;
+
+    @PersistenceContext
+    private EntityManager em;
 
     public SubjectEnrolmentServiceImpl(ApplicationRepository applications, CourseRepository courses,
                                        CourseTeacherRepository courseTeachers,
                                        StudentCourseEnrolmentRepository enrolments,
                                        AppUserRepository users,
-                                       mk.ukim.finki.phd.repository.enrollment.SubjectChangeRequestRepository changeRequests) {
+                                       SubjectChangeRequestRepository changeRequests) {
         this.changeRequests = changeRequests;
         this.applications = applications;
         this.courses = courses;
@@ -94,18 +103,22 @@ public class SubjectEnrolmentServiceImpl implements SubjectEnrolmentService {
                 semesters,
                 available,
                 evaluation,
-                changeRequests.releasedCourseIds(applicationId));
+                changeRequests.selectionFrozen(applicationId));
     }
 
     @Override
     @Transactional
     public void addCourse(Long applicationId, Long courseId, short semester, String mentorUsername) {
-        Application application = requireOwnCandidate(applicationId, mentorUsername);
-
+        Application application = lockOwnCandidate(applicationId, mentorUsername);
+        requireEditableSelection(applicationId);
         Course course = courses.findById(courseId)
                 .orElseThrow(() -> new IllegalArgumentException("no course " + courseId));
+        addCourse(application, course, semester, mentorUsername);
+    }
 
-        if (enrolments.findByApplicationIdAndCourseId(applicationId, courseId).isPresent()) {
+    private StudentCourseEnrolment addCourse(Application application, Course course, short semester, String mentorUsername) {
+        Long applicationId = application.getId();
+        if (enrolments.findByApplicationIdAndCourseId(applicationId, course.getId()).isPresent()) {
             throw new IllegalStateException("subject.error.already-chosen");
         }
         if (!course.availableInSemester(semester)) {
@@ -142,13 +155,14 @@ public class SubjectEnrolmentServiceImpl implements SubjectEnrolmentService {
         enrolment.setAcademicYear(application.getCallStudyProgram().getCall().getAcademicYear());
         enrolment.setSelectedBy(mentorUsername);
         enrolment.setSelectedAt(Instant.now());
-        enrolments.save(enrolment);
+        return enrolments.save(enrolment);
     }
 
     @Override
     @Transactional
     public void removeCourse(Long applicationId, Long courseId, String mentorUsername) {
-        requireOwnCandidate(applicationId, mentorUsername);
+        lockOwnCandidate(applicationId, mentorUsername);
+        requireEditableSelection(applicationId);
 
         StudentCourseEnrolment enrolment = enrolments
                 .findByApplicationIdAndCourseId(applicationId, courseId)
@@ -162,11 +176,73 @@ public class SubjectEnrolmentServiceImpl implements SubjectEnrolmentService {
 
     @Override
     @Transactional
+    public void applyApprovedChange(Long applicationId, Long requestId, List<Short> semesters, String mentorUsername) {
+        Application application = lockOwnCandidate(applicationId, mentorUsername);
+        SubjectChangeRequest request = changeRequests.findForDisplay(requestId)
+                .filter(r -> r.getApplication().getId().equals(applicationId))
+                .orElseThrow(() -> new IllegalArgumentException("subjectChange.error.noRequest"));
+        if (!"ENROLLED".equals(application.getStatus()) || !request.canApply()) {
+            throw new IllegalStateException("subjectChange.error.notApplicable");
+        }
+
+        var adds = request.getItems().stream().filter(i -> "ADD".equals(i.getAction())).toList();
+        List<Short> requestedSemesters = semesters == null ? List.of() : semesters;
+        if (requestedSemesters.size() != adds.size() || requestedSemesters.stream().anyMatch(Objects::isNull)) {
+            throw new IllegalArgumentException("subject.error.wrong-semester");
+        }
+        Map<Long, StudentCourseEnrolment> current = enrolments.findForApplication(applicationId).stream()
+                .collect(Collectors.toMap(e -> e.getCourse().getId(), Function.identity()));
+        var drops = new ArrayList<StudentCourseEnrolment>();
+        for (var item : request.getItems()) {
+            if (!"DROP".equals(item.getAction())) {
+                continue;
+            }
+            StudentCourseEnrolment chosen = current.get(item.getCourse().getId());
+            if (chosen != null) {
+                drops.add(chosen);
+            } else if (item.getLegacyReleasedAt() == null) {
+                throw new IllegalStateException("subject.error.not-chosen");
+            }
+        }
+
+        // The database permits exactly this request's rows and requires it to finish by commit.
+        em.createNativeQuery("SELECT set_config('app.subject_change_request_id', ?1, true)")
+                .setParameter(1, requestId.toString()).getSingleResult();
+        enrolments.deleteAll(drops);
+        enrolments.flush();
+
+        List<StudentCourseEnrolment> added = new ArrayList<>();
+        for (int index = 0; index < adds.size(); index++) {
+            Course course = adds.get(index).getCourse();
+            StudentCourseEnrolment chosen = current.get(course.getId());
+            added.add(chosen == null
+                    ? addCourse(application, course, requestedSemesters.get(index), mentorUsername)
+                    : chosen);
+        }
+        requireRulesSatisfied(applicationId);
+
+        // Applying the change also signs the added subjects. Unrelated signatures stay as they were.
+        Instant now = Instant.now();
+        for (StudentCourseEnrolment enrolment : added) {
+            if (!enrolment.isSigned()) {
+                enrolment.setSignedBy(mentorUsername);
+                enrolment.setSignedAt(now);
+            }
+        }
+        enrolments.flush();
+        request.setAppliedBy(mentorUsername);
+        request.setAppliedAt(now);
+        changeRequests.saveAndFlush(request);
+    }
+
+    @Override
+    @Transactional
     public void sign(Long enrolmentId, String mentorUsername) {
         StudentCourseEnrolment enrolment = enrolments.findById(enrolmentId)
                 .orElseThrow(() -> new IllegalArgumentException("no enrolment " + enrolmentId));
         Long applicationId = enrolment.getApplication().getId();
-        requireOwnCandidate(applicationId, mentorUsername);
+        lockOwnCandidate(applicationId, mentorUsername);
+        em.refresh(enrolment);
 
         if (enrolment.isSigned()) {
             return;
@@ -181,7 +257,7 @@ public class SubjectEnrolmentServiceImpl implements SubjectEnrolmentService {
     @Override
     @Transactional
     public void signAll(Long applicationId, String mentorUsername) {
-        requireOwnCandidate(applicationId, mentorUsername);
+        lockOwnCandidate(applicationId, mentorUsername);
         requireRulesSatisfied(applicationId);
 
         Instant now = Instant.now();
@@ -204,12 +280,9 @@ public class SubjectEnrolmentServiceImpl implements SubjectEnrolmentService {
     public void withdrawSignature(Long enrolmentId, String mentorUsername) {
         StudentCourseEnrolment enrolment = enrolments.findById(enrolmentId)
                 .orElseThrow(() -> new IllegalArgumentException("no enrolment " + enrolmentId));
-        Application application = requireOwnCandidate(enrolment.getApplication().getId(), mentorUsername);
-        // Art. 37(3)-(4), V44, V63: after enrollment a signed choice changes only through a
-        // молба the совет approved, and only for the subjects it drops, once each. Every
-        // change to a signed subject starts with this withdrawal.
-        if (enrolment.isSigned() && "ENROLLED".equals(application.getStatus())
-                && !changeRequests.releasedCourseIds(application.getId()).contains(enrolment.getCourse().getId())) {
+        Application application = lockOwnCandidate(enrolment.getApplication().getId(), mentorUsername);
+        em.refresh(enrolment);
+        if (enrolment.isSigned() && "ENROLLED".equals(application.getStatus())) {
             throw new IllegalStateException("subject.error.enrolled-frozen");
         }
 
@@ -219,6 +292,19 @@ public class SubjectEnrolmentServiceImpl implements SubjectEnrolmentService {
     }
 
     // ---------------------------------------------------------------------
+
+    private Application lockOwnCandidate(Long applicationId, String mentorUsername) {
+        // Same lock as V41 and V67. Serialize selection edits and signing before reading subject rows.
+        em.createNativeQuery("SELECT id FROM application WHERE id = ?1 FOR NO KEY UPDATE")
+                .setParameter(1, applicationId).getResultList();
+        return requireOwnCandidate(applicationId, mentorUsername);
+    }
+
+    private void requireEditableSelection(Long applicationId) {
+        if (changeRequests.selectionFrozen(applicationId)) {
+            throw new IllegalStateException("subject.error.enrolled-frozen");
+        }
+    }
 
     /**
      * Rule 1 is a lower bound, so it can only be applied at the moment the choice

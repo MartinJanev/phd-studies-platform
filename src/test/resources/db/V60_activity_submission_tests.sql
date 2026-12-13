@@ -1,5 +1,6 @@
 -- Tests for V60__activity_submission.sql (A42.2a) and V61__activity_submission_guard.sql
--- (A42.2b). Run by SqlScriptTest on a fresh, fully migrated database. Dates are in 2098.
+-- (A42.2b), including the V66 obligation constraint. Run by SqlScriptTest on a fresh,
+-- fully migrated database. Dates are in 2098.
 
 CREATE OR REPLACE FUNCTION expect_reject(p_label text, p_sql text)
 RETURNS text LANGUAGE plpgsql AS $$
@@ -20,6 +21,21 @@ CREATE OR REPLACE FUNCTION expect_true(p_label text, p_ok boolean)
 RETURNS text LANGUAGE sql AS $$
     SELECT CASE WHEN p_ok THEN 'PASS   ' ELSE 'FAIL   ' END || p_label;
 $$;
+
+CREATE OR REPLACE FUNCTION expect_constraint(p_name text, p_sql text)
+RETURNS text LANGUAGE plpgsql AS $$
+DECLARE
+    v_name text;
+BEGIN
+    EXECUTE p_sql;
+    RETURN 'FAIL   ' || p_name || '   <-- ACCEPTED but must be REJECTED';
+EXCEPTION WHEN integrity_constraint_violation THEN
+    GET STACKED DIAGNOSTICS v_name = CONSTRAINT_NAME;
+    IF v_name = p_name THEN
+        RETURN 'PASS   ' || p_name;
+    END IF;
+    RETURN 'FAIL   ' || p_name || '   <-- wrong constraint (' || v_name || ')';
+END; $$;
 
 -- The admission and enrollment gates are not under test: two enrolled students are placed
 -- with the triggers off. Everything after RESET runs against the real guards.
@@ -161,8 +177,8 @@ SELECT expect_reject('activity_submission_content_tg: the seminar paper is not r
   $$UPDATE activity_submission SET status = 'SUBMITTED' WHERE id = 6104$$);
 -- Bojan's reviewed СЕМ-1, placed directly: the review edges are the commission's (A42.4).
 SET session_replication_role = replica;
-INSERT INTO activity_submission (id, doctoral_student_id, event_id, title, page_count, status)
-VALUES (6105, 602, 6012, 'Бојанов семинар', 8, 'REVIEWED');
+INSERT INTO activity_submission (id, doctoral_student_id, event_id, definition_id, title, page_count, status)
+SELECT 6105, 602, e.id, e.definition_id, 'Бојанов семинар', 8, 'REVIEWED' FROM activity_event e WHERE e.id = 6012;
 UPDATE activity_submission SET status = 'REVIEWED' WHERE id = 6103;
 RESET session_replication_role;
 UPDATE activity_submission SET prerequisite_submission_id = 6105 WHERE id = 6104;
@@ -177,8 +193,15 @@ VALUES (6106, 601, 6014, 'КОНФ-1 повторно', 6103);
 SELECT expect_reject('activity_submission_content_tg: КОНФ-1 has no prerequisite to name',
   $$UPDATE activity_submission SET status = 'SUBMITTED' WHERE id = 6106$$);
 UPDATE activity_submission SET prerequisite_submission_id = NULL WHERE id = 6106;
-SELECT expect_reject('activity_submission_content_tg: one live submission per obligation, across events',
+SELECT expect_constraint('activity_submission_one_obligation_uq',
   $$UPDATE activity_submission SET status = 'SUBMITTED' WHERE id = 6106$$);
+
+SELECT expect_true('activity_submission_definition_tg: a draft gets the definition of its event',
+  (SELECT s.definition_id = e.definition_id FROM activity_submission s JOIN activity_event e ON e.id = s.event_id
+    WHERE s.id = 6106));
+-- activity_submission_event_fk references the event and definition together (activity_event_id_definition_uq).
+SELECT expect_constraint('activity_submission_event_fk',
+  $$UPDATE activity_submission SET definition_id = (SELECT id FROM d WHERE code = 'СЕМ-1') WHERE id = 6106$$);
 
 \echo ''
 \echo '=================== constraints ==================='
@@ -224,3 +247,10 @@ SELECT expect_reject('activity_submission_change_role_fk: an unknown role',
   $$INSERT INTO activity_submission_status_change (submission_id, from_status, to_status, actor_role, actor_user) VALUES (6106, 'DRAFT', 'SUBMITTED', 'NOBODY', 'x')$$);
 SELECT expect_reject('activity_submission_change_no_self_ck: a change to the same status',
   $$INSERT INTO activity_submission_status_change (submission_id, from_status, to_status, actor_role, actor_user) VALUES (6106, 'DRAFT', 'DRAFT', 'CANDIDATE', 'x')$$);
+
+-- The commission owns this outcome (A42.5). A later event remains available for a retake.
+SET session_replication_role = replica;
+UPDATE activity_submission SET status = 'NOT_PASSED' WHERE id = 6101;
+RESET session_replication_role;
+SELECT expect_accept('activity_submission_one_obligation_uq: NOT_PASSED releases the obligation',
+  $$UPDATE activity_submission SET status = 'SUBMITTED' WHERE id = 6106$$);

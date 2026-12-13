@@ -23,9 +23,9 @@ import org.springframework.util.StringUtils;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Optional;
-import java.util.Set;
 import java.util.stream.Collectors;
 
 @Service
@@ -58,11 +58,13 @@ public class SubjectChangeRequestServiceImpl implements SubjectChangeRequestServ
         Application application = requireParty(applicationId, username);
         org.hibernate.Hibernate.initialize(application.getCandidate());   // the screen names the student
         List<StudentCourseEnrolment> chosen = enrolments.findForApplication(applicationId);
-        Set<Long> have = chosen.stream().map(e -> e.getCourse().getId()).collect(Collectors.toSet());
+        Map<Long, Short> semesters = chosen.stream()
+                .collect(Collectors.toMap(e -> e.getCourse().getId(), StudentCourseEnrolment::getSemester));
         return new ChangeForm(application,
                 chosen.stream().filter(StudentCourseEnrolment::isSigned).toList(),
-                courses.findByActiveTrueOrderByNameAsc().stream().filter(c -> !have.contains(c.getId())).toList(),
-                requests.findForApplication(applicationId));
+                courses.findByActiveTrueOrderByNameAsc().stream()
+                        .filter(c -> !semesters.containsKey(c.getId())).toList(),
+                requests.findForApplication(applicationId), semesters);
     }
 
     @Override

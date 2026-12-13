@@ -11,6 +11,7 @@ import mk.ukim.finki.phd.model.enumerations.ActorRole;
 import mk.ukim.finki.phd.service.common.CurrentUser;
 import mk.ukim.finki.phd.service.enrollment.SubjectChangeRequestService;
 import mk.ukim.finki.phd.service.enrollment.SubjectChangeRequestService.ChangeForm;
+import mk.ukim.finki.phd.service.enrollment.SubjectEnrolmentService;
 import mk.ukim.finki.phd.web.common.ErrorKeys;
 import mk.ukim.finki.phd.web.enrollment.candidate.MySubjectChangeController;
 import mk.ukim.finki.phd.web.enrollment.council.SubjectChangeCouncilController;
@@ -26,6 +27,7 @@ import org.springframework.test.web.servlet.MockMvc;
 
 import java.time.Instant;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import static org.hamcrest.Matchers.containsString;
@@ -51,6 +53,7 @@ class SubjectChangeControllersTest {
     @Autowired MockMvc mvc;
 
     @MockBean SubjectChangeRequestService service;
+    @MockBean SubjectEnrolmentService subjects;
     @MockBean CurrentUser currentUser;
 
     @BeforeEach
@@ -98,7 +101,8 @@ class SubjectChangeControllersTest {
     @WithMockUser(username = "mentor", roles = "MENTOR")
     void the_mentor_sees_the_form_and_files() throws Exception {
         given(currentUser.role()).willReturn(Optional.of(ActorRole.MENTOR));
-        given(service.form(eq(1L), any())).willReturn(new ChangeForm(application(), List.of(), List.of(), List.of(request(null))));
+        given(service.form(eq(1L), any())).willReturn(new ChangeForm(application(), List.of(), List.of(),
+                List.of(request(null)), Map.of()));
 
         mvc.perform(get("/mentor/candidates/1/subject-changes")).andExpect(status().isOk())
                 .andExpect(content().string(containsString("Марко Николов")))
@@ -110,6 +114,28 @@ class SubjectChangeControllersTest {
                 .andExpect(redirectedUrl("/mentor/candidates/1/subject-changes"))
                 .andExpect(flash().attribute("noticeKey", "subjectChange.notice.filed"));
         then(service).should().file(1L, "Промена", null, List.of(7L), List.of(9L), ActorRole.MENTOR, "user");
+    }
+
+    @Test
+    @WithMockUser(username = "mentor", roles = "MENTOR")
+    void the_mentor_applies_the_approved_request() throws Exception {
+        SubjectChangeRequest approved = request("APPROVED");
+        Course replacement = new Course();
+        replacement.setId(9L);
+        replacement.setName("Замена");
+        replacement.setSemesterMin((short) 1);
+        replacement.setSemesterMax((short) 2);
+        approved.addItem(replacement, "ADD");
+        given(service.form(eq(1L), any())).willReturn(new ChangeForm(application(), List.of(), List.of(),
+                List.of(approved), Map.of()));
+
+        mvc.perform(get("/mentor/candidates/1/subject-changes")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("/mentor/candidates/1/subject-changes/4/apply")))
+                .andExpect(content().string(containsString("name=\"semester\"")));
+        mvc.perform(post("/mentor/candidates/1/subject-changes/4/apply").with(csrf()).param("semester", "2"))
+                .andExpect(redirectedUrl("/mentor/candidates/1/subject-changes"))
+                .andExpect(flash().attribute("noticeKey", "subjectChange.notice.applied"));
+        then(subjects).should().applyApprovedChange(1L, 4L, List.of((short) 2), "user");
     }
 
     @Test

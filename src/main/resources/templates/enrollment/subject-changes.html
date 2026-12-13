@@ -39,16 +39,33 @@
         <h2 th:text="#{subjectChange.filed}">Filed requests</h2>
         <p th:if="${form.requests().isEmpty()}" th:text="#{subjectChange.none}">None yet.</p>
         <section th:each="r : ${form.requests()}">
-            <h3 th:text="|${#temporals.format(r.submittedAt, 'dd.MM.yyyy')} · #{${r.decision == null ? 'subjectChange.pending' : 'subjectChange.decision.' + r.decision}}|">01.02.2027 · Pending</h3>
+            <h3>
+                <span th:text="|${#temporals.format(r.submittedAt, 'dd.MM.yyyy')} · #{${r.decision == null ? 'subjectChange.pending' : 'subjectChange.decision.' + r.decision}}|">01.02.2027 · Pending</span>
+                <em th:if="${r.appliedAt}" th:text="#{subjectChange.carriedOut}">Carried out</em>
+            </h3>
             <ul>
                 <li th:each="i : ${r.items}">
                     <span th:text="#{'subjectChange.action.' + ${i.action}}">Drop</span>:
                     <span th:text="${i.course.name}">course</span>
-                    <em th:if="${i.carriedOutAt}" th:text="#{subjectChange.carriedOut}">done</em>
                 </li>
             </ul>
             <p th:text="${r.rationale}">reason</p>
             <p th:if="${r.decisionRationale}" class="hint" th:text="${r.decisionRationale}">council's reasons</p>
+            <form th:if="${canApply == true and r.canApply()}" method="post"
+                  th:action="@{/mentor/candidates/{id}/subject-changes/{requestId}/apply(id=${form.application().id},requestId=${r.id})}">
+                <th:block th:each="i : ${r.items}" th:if="${i.action == 'ADD'}"
+                          th:with="chosenSemester=${form.chosenSemesters().get(i.course.id)}">
+                    <input th:if="${chosenSemester != null}" type="hidden" name="semester" th:value="${chosenSemester}">
+                    <label th:unless="${chosenSemester != null}">
+                        <span th:text="${i.course.displayName()}">subject</span>
+                        <select name="semester" required>
+                            <option th:each="s : ${#numbers.sequence(i.course.semesterMin, i.course.semesterMax)}"
+                                    th:value="${s}" th:text="#{subject.semester(${s})}">Semester I</option>
+                        </select>
+                    </label>
+                </th:block>
+                <button class="btn" type="submit" th:text="#{subjectChange.apply}">Apply approved change</button>
+            </form>
         </section>
     </th:block>
 </main>

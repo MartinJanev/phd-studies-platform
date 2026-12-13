@@ -21,8 +21,8 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * RC.13b, Art. 37(3)-(4): Марко is enrolled with two signed subjects under mentor 1. A молба
- * approved by the совет lets the mentor withdraw the signature of exactly the dropped one.
+ * RC.13b, Art. 37(3)-(4): Марко is enrolled with a signed selection under mentor 1.
+ * The mentor applies the exact subjects approved by the совет together.
  */
 @SpringBootTest
 @Testcontainers
@@ -43,7 +43,11 @@ class SubjectChangeRequestServiceTest {
     @Autowired PlatformTransactionManager txManager;
 
     static final long APP = 1L;
-    long dropped, kept, added;
+    static final long DROPPED = 1001L;
+    static final long ADDED = 1002L;
+    static final long ALTERNATE = 1003L;
+    static final long GENERIC = 1004L;
+    long kept;
 
     @BeforeEach
     void seed() {
@@ -52,15 +56,19 @@ class SubjectChangeRequestServiceTest {
                      doctoral_student, application_status_change, application, app_user, candidate,
                      call_study_program, call, study_program RESTART IDENTITY CASCADE
             """);
-        List<Long> c = jdbc.queryForList("SELECT id FROM course ORDER BY id LIMIT 3", Long.class);
-        dropped = c.get(0);
-        kept = c.get(1);
-        added = c.get(2);
+        kept = jdbc.queryForObject("SELECT min(id) FROM course WHERE mandatory AND active", Long.class);
         new TransactionTemplate(txManager).executeWithoutResult(tx -> {
             jdbc.execute("SET LOCAL session_replication_role = replica");
             jdbc.execute("""
-            INSERT INTO study_program (id, code, name, name_en, duration_years, total_ects)
-            VALUES (1, 'INF', 'Информатика', 'Informatics', 3, 180);
+            DELETE FROM course_teacher WHERE course_id IN (1001, 1002, 1003, 1004);
+            DELETE FROM course WHERE id IN (1001, 1002, 1003, 1004);
+            INSERT INTO course (id, name, ects, catalogue, mandatory, semester_min, semester_max)
+            VALUES (1001, 'Drop', 6, 'KNI', FALSE, 1, 1), (1002, 'Add', 6, 'KNI', FALSE, 1, 1),
+                   (1003, 'Alternate', 6, 'KNI', FALSE, 1, 1), (1004, 'Generic', 6, 'GENERIC', FALSE, 1, 1);
+            INSERT INTO course_teacher (course_id, professor_id)
+            SELECT 1004, id FROM (SELECT id FROM professor ORDER BY id LIMIT 3) teachers;
+            INSERT INTO study_program (id, code, name, name_en, duration_years, total_ects, advanced_electives)
+            VALUES (1, 'INF', 'Информатика', 'Informatics', 3, 180, 1);
             INSERT INTO call (id, academic_year, name, name_en, status, teaching_starts_on, submission_deadline,
                               preliminary_list_date, appeal_deadline, final_list_date, enrollment_deadline)
             VALUES (1, '2097/2098', 'Конкурс', 'Call', 'DRAFT', DATE '2097-10-01', TIMESTAMPTZ '2097-04-30 21:59Z',
@@ -77,10 +85,11 @@ class SubjectChangeRequestServiceTest {
             VALUES (1, 1, 1, 'INF-1', 'ENROLLED', TIMESTAMPTZ '2097-04-20 10:00Z', 1);
             INSERT INTO doctoral_student (id, application_id, matriculation_number) VALUES (1, 1, 'M-1');
             """);
-            jdbc.update("""
+            jdbc.execute("""
                 INSERT INTO student_course_enrolment (application_id, course_id, semester, academic_year, selected_by, signed_by, signed_at)
-                VALUES (1, ?, 1, '2097/2098', 'mentor', 'mentor', now()), (1, ?, 1, '2097/2098', 'mentor', 'mentor', now())
-                """, dropped, kept);
+                SELECT 1, id, 1, '2097/2098', 'mentor', 'mentor', now()
+                  FROM course WHERE (mandatory AND active) OR id IN (1001, 1004)
+                """);
         });
         jdbc.execute("""
             INSERT INTO app_user (username, password_hash, full_name, email, role, candidate_id, active)
@@ -97,30 +106,61 @@ class SubjectChangeRequestServiceTest {
     }
 
     @Test
-    void an_approved_request_releases_exactly_the_dropped_subject_once() {
-        assertThatThrownBy(() -> subjects.withdrawSignature(enrolment(dropped), "mentor"))
-                .hasMessage("subject.error.enrolled-frozen");
-
-        Long id = service.file(APP, "Предметот не е поврзан со темата.", "УПЛ-17", List.of(dropped), List.of(added),
+    void an_approved_request_applies_exactly_its_subjects_once() {
+        Long id = service.file(APP, "Предметот не е поврзан со темата.", "УПЛ-17", List.of(DROPPED), List.of(ADDED),
                 ActorRole.MENTOR, "mentor");
         assertThat(service.awaitingDecision()).extracting(r -> r.getId()).containsExactly(id);
-
         service.decide(id, true, "Одобрено на седница.", ActorRole.SP_COUNCIL, "sovet");
 
-        assertThat(subjects.selectionFor(APP, "mentor").releasedCourseIds()).containsExactly(dropped);
-        subjects.withdrawSignature(enrolment(dropped), "mentor");
-        assertThat(jdbc.queryForObject("SELECT carried_out_at IS NOT NULL FROM subject_change_request_item WHERE action = 'DROP'",
-                Boolean.class)).isTrue();
-        assertThatThrownBy(() -> subjects.withdrawSignature(enrolment(kept), "mentor"))
+        assertThat(service.forDecision(id).getAppliedAt()).isNull();
+        assertThatThrownBy(() -> subjects.withdrawSignature(enrolment(DROPPED), "mentor"))
                 .hasMessage("subject.error.enrolled-frozen");
-        assertThat(subjects.selectionFor(APP, "mentor").releasedCourseIds()).isEmpty();
+        assertThatThrownBy(() -> subjects.addCourse(APP, ALTERNATE, (short) 1, "mentor"))
+                .hasMessage("subject.error.enrolled-frozen");
+        assertThatThrownBy(() -> subjects.applyApprovedChange(APP, id, List.of((short) 2), "mentor"))
+                .hasMessage("subject.error.wrong-semester");
+        assertThat(service.forDecision(id).getAppliedAt()).isNull();
+        assertThat(signedCourseIds()).contains(DROPPED, kept, GENERIC).doesNotContain(ADDED);
+
+        subjects.applyApprovedChange(APP, id, List.of((short) 1), "mentor");
+
+        assertThat(signedCourseIds()).contains(ADDED, kept, GENERIC).doesNotContain(DROPPED, ALTERNATE);
+        assertThat(service.forDecision(id)).satisfies(r -> {
+            assertThat(r.getAppliedAt()).isNotNull();
+            assertThat(r.getAppliedBy()).isEqualTo("mentor");
+        });
+        assertThatThrownBy(() -> subjects.applyApprovedChange(APP, id, List.of((short) 1), "mentor"))
+                .hasMessage("subjectChange.error.notApplicable");
+    }
+
+    @Test
+    void a_subject_unsign_recorded_by_v63_can_still_be_carried_out() {
+        Long id = service.file(APP, "Промена.", null, List.of(DROPPED), List.of(ADDED), ActorRole.MENTOR, "mentor");
+        service.decide(id, true, "Одобрено.", ActorRole.SP_COUNCIL, "sovet");
+        new TransactionTemplate(txManager).executeWithoutResult(tx -> {
+            jdbc.execute("SET LOCAL session_replication_role = replica");
+            jdbc.update("UPDATE student_course_enrolment SET signed_by = NULL, signed_at = NULL WHERE id = ?",
+                    enrolment(DROPPED));
+            jdbc.update("UPDATE subject_change_request_item SET legacy_released_at = now() WHERE request_id = ? AND action = 'DROP'",
+                    id);
+        });
+
+        assertThat(service.forDecision(id).getAppliedAt()).isNull();
+        subjects.applyApprovedChange(APP, id, List.of((short) 1), "mentor");
+        assertThat(signedCourseIds()).contains(ADDED, kept).doesNotContain(DROPPED);
+        assertThat(service.forDecision(id).getAppliedAt()).isNotNull();
+    }
+
+    private List<Long> signedCourseIds() {
+        return jdbc.queryForList("SELECT course_id FROM student_course_enrolment WHERE application_id = 1 AND signed_at IS NOT NULL",
+                Long.class);
     }
 
     @Test
     void a_rejected_request_releases_nothing() {
-        Long id = service.file(APP, "Промена.", null, List.of(dropped), List.of(), ActorRole.CANDIDATE, "student");
+        Long id = service.file(APP, "Промена.", null, List.of(DROPPED), List.of(), ActorRole.CANDIDATE, "student");
         service.decide(id, false, "Нема основ.", ActorRole.SP_COUNCIL, "sovet");
-        assertThatThrownBy(() -> subjects.withdrawSignature(enrolment(dropped), "mentor"))
+        assertThatThrownBy(() -> subjects.withdrawSignature(enrolment(DROPPED), "mentor"))
                 .hasMessage("subject.error.enrolled-frozen");
         assertThatThrownBy(() -> service.decide(id, true, "Сепак.", ActorRole.SP_COUNCIL, "sovet"))
                 .hasMessage("subjectChange.error.decided");
@@ -128,16 +168,16 @@ class SubjectChangeRequestServiceTest {
 
     @Test
     void only_the_council_decides() {
-        Long id = service.file(APP, "Промена.", null, List.of(dropped), List.of(), ActorRole.MENTOR, "mentor");
+        Long id = service.file(APP, "Промена.", null, List.of(DROPPED), List.of(), ActorRole.MENTOR, "mentor");
         assertThatThrownBy(() -> service.decide(id, true, "Да.", ActorRole.COORDINATOR, "koordinator"))
                 .hasStackTraceContaining("советот на студиската програма");
     }
 
     @Test
     void only_the_student_or_their_mentor_files_and_with_reasons_and_subjects() {
-        assertThatThrownBy(() -> service.file(APP, "Промена.", null, List.of(dropped), List.of(), ActorRole.CANDIDATE, "bojan"))
+        assertThatThrownBy(() -> service.file(APP, "Промена.", null, List.of(DROPPED), List.of(), ActorRole.CANDIDATE, "bojan"))
                 .isInstanceOf(AccessDeniedException.class);
-        assertThatThrownBy(() -> service.file(APP, " ", null, List.of(dropped), List.of(), ActorRole.CANDIDATE, "student"))
+        assertThatThrownBy(() -> service.file(APP, " ", null, List.of(DROPPED), List.of(), ActorRole.CANDIDATE, "student"))
                 .hasMessage("subjectChange.error.rationaleRequired");
         assertThatThrownBy(() -> service.file(APP, "Промена.", null, List.of(), List.of(), ActorRole.CANDIDATE, "student"))
                 .hasMessage("subjectChange.error.noSubjects");

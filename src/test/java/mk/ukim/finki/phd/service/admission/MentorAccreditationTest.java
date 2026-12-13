@@ -185,6 +185,31 @@ class MentorAccreditationTest {
     }
 
     @Test
+    void a_mentors_quota_and_occupancy_are_shared_but_accreditations_are_programme_specific() {
+        jdbc.execute("""
+            INSERT INTO study_program (id, code, name, name_en, duration_years, total_ects)
+            VALUES (2,'KNI','Компјутерски науки','Computer Science',3,180);
+            INSERT INTO call_study_program (id, call_id, study_program_id, available_slots, tuition_amount,
+                                            ects_min, ects_min_integrated, gpa_min, english_level_min)
+            VALUES (4,1,2,10,60000,300,360,8.00,'B2');
+            """);
+
+        mentors.accredit(CSP, BILJANA, 3);
+        mentors.accredit(4L, BILJANA, 2);
+        admit(1L, 1L, BILJANA);
+        assertThat(mentors.accreditedFor(CSP).get(0).slots()).isEqualTo(2);
+        assertThat(mentors.accreditedFor(4L).get(0).free()).isEqualTo(1);
+
+        // call_study_program_mentor_quota_tg also rejects divergent quotas written directly.
+        assertThatThrownBy(() -> jdbc.update("""
+                UPDATE call_study_program_mentor SET slots = 3 WHERE call_study_program_id = 4 AND mentor_id = 1
+                """)).hasStackTraceContaining("call_study_program_mentor_quota_tg");
+        mentors.withdrawAccreditation(4L, BILJANA);
+        assertThat(mentors.accreditedFor(4L)).isEmpty();
+        assertThat(mentors.accreditedFor(CSP).get(0).used()).isEqualTo(1);
+    }
+
+    @Test
     void anUnusedAccreditationCanBeWithdrawn() {
         mentors.accredit(CSP, BILJANA, 3);
         mentors.withdrawAccreditation(CSP, BILJANA);

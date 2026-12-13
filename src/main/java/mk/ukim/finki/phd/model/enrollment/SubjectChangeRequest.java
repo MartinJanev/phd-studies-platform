@@ -25,8 +25,7 @@ import java.util.Objects;
 
 /**
  * Молба за промена на избраните предмети (Art. 37(3)) and the совет's decision on it
- * (Art. 37(4)). Maps {@code subject_change_request} (V63). An approved one releases the
- * signature of exactly the subjects it drops, once each.
+ * (Art. 37(4)). The mentor carries out the approved subjects together (V67).
  */
 @Entity
 @Table(name = "subject_change_request")
@@ -68,12 +67,20 @@ public class SubjectChangeRequest {
 
     private Instant decidedAt;
 
+    private Instant appliedAt;
+
+    private String appliedBy;
+
     @OneToMany(mappedBy = "request", cascade = CascadeType.PERSIST)
     @OrderBy("action desc, id")
     private List<SubjectChangeRequestItem> items = new ArrayList<>();
 
     public boolean isDecided() {
         return decision != null;
+    }
+
+    public boolean canApply() {
+        return "APPROVED".equals(decision) && appliedAt == null && !items.isEmpty();
     }
 
     public void addItem(Course course, String action) {

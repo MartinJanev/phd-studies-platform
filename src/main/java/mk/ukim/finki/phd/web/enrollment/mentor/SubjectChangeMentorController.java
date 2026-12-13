@@ -2,6 +2,7 @@ package mk.ukim.finki.phd.web.enrollment.mentor;
 
 import mk.ukim.finki.phd.service.common.CurrentUser;
 import mk.ukim.finki.phd.service.enrollment.SubjectChangeRequestService;
+import mk.ukim.finki.phd.service.enrollment.SubjectEnrolmentService;
 import mk.ukim.finki.phd.web.common.ErrorKeys;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
@@ -20,11 +21,14 @@ import java.util.List;
 public class SubjectChangeMentorController {
 
     private final SubjectChangeRequestService service;
+    private final SubjectEnrolmentService subjects;
     private final CurrentUser currentUser;
     private final ErrorKeys errorKeys;
 
-    public SubjectChangeMentorController(SubjectChangeRequestService service, CurrentUser currentUser, ErrorKeys errorKeys) {
+    public SubjectChangeMentorController(SubjectChangeRequestService service, SubjectEnrolmentService subjects,
+                                         CurrentUser currentUser, ErrorKeys errorKeys) {
         this.service = service;
+        this.subjects = subjects;
         this.currentUser = currentUser;
         this.errorKeys = errorKeys;
     }
@@ -34,6 +38,7 @@ public class SubjectChangeMentorController {
         model.addAttribute("form", service.form(id, currentUser.requireUsername()));
         model.addAttribute("postUrl", "/mentor/candidates/" + id + "/subject-changes");
         model.addAttribute("backUrl", "/mentor/candidates/" + id + "/subjects");
+        model.addAttribute("canApply", true);
         return "enrollment/subject-changes";
     }
 
@@ -48,6 +53,19 @@ public class SubjectChangeMentorController {
             redirect.addFlashAttribute("noticeKey", "subjectChange.notice.filed");
         } catch (RuntimeException e) {
             redirect.addFlashAttribute("errorKey", errorKeys.of(e, "subjectChange.error.file"));
+        }
+        return "redirect:/mentor/candidates/" + id + "/subject-changes";
+    }
+
+    @PostMapping("/{requestId}/apply")
+    public String apply(@PathVariable Long id, @PathVariable Long requestId,
+                        @RequestParam(name = "semester", required = false) List<Short> semesters,
+                        RedirectAttributes redirect) {
+        try {
+            subjects.applyApprovedChange(id, requestId, semesters, currentUser.requireUsername());
+            redirect.addFlashAttribute("noticeKey", "subjectChange.notice.applied");
+        } catch (RuntimeException e) {
+            redirect.addFlashAttribute("errorKey", errorKeys.of(e, "subjectChange.error.apply"));
         }
         return "redirect:/mentor/candidates/" + id + "/subject-changes";
     }

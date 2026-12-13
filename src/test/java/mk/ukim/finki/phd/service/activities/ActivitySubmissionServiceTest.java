@@ -2,6 +2,7 @@ package mk.ukim.finki.phd.service.activities;
 
 import mk.ukim.finki.phd.model.activities.ActivitySubmissionDocument;
 import mk.ukim.finki.phd.model.enumerations.ActorRole;
+import mk.ukim.finki.phd.model.exceptions.TransitionNotAllowedException;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -12,6 +13,7 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.TransactionDefinition;
 import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
@@ -23,7 +25,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * A42.2: a student's Art. 42 submissions through the real guards (V60–V62). Марко (student 1)
+ * A42.2: a student's Art. 42 submissions through the real guards. Марко (student 1)
  * and Бојан (student 2) are enrolled in INF; КОНФ-1 is open, with a deadline in 2098.
  */
 @SpringBootTest
@@ -91,18 +93,23 @@ class ActivitySubmissionServiceTest {
             VALUES (1, 'student', 'x', 'Марко', 'm@e.mk', 'CANDIDATE', 1, TRUE),
                    (2, 'bojan', 'x', 'Бојан', 'b@e.mk', 'CANDIDATE', 2, TRUE);
             """);
-        konf1 = jdbc.queryForObject("""
-            INSERT INTO activity_event (definition_id, academic_year, submission_deadline)
-            SELECT id, '2098/2099', TIMESTAMPTZ '2098-03-01 22:59Z' FROM activity_definition WHERE code = 'КОНФ-1'
-            RETURNING id""", Long.class);
-        new TransactionTemplate(txManager).executeWithoutResult(tx -> {
-            jdbc.execute("SET LOCAL app.actor_role = 'COORDINATOR'");
-            jdbc.execute("SET LOCAL app.actor_user = 'koordinator'");
-            jdbc.update("UPDATE activity_event SET status = 'OPEN' WHERE id = ?", konf1);
-        });
+        konf1 = openKonf1("2098/2099");
         submission = jdbc.queryForObject("""
             INSERT INTO activity_submission (doctoral_student_id, event_id, title) VALUES (?, ?, 'Преглед на литературата')
             RETURNING id""", Long.class, MARKO, konf1);
+    }
+
+    private long openKonf1(String academicYear) {
+        long event = jdbc.queryForObject("""
+            INSERT INTO activity_event (definition_id, academic_year, submission_deadline)
+            SELECT id, ?, TIMESTAMPTZ '2098-03-01 22:59Z' FROM activity_definition WHERE code = 'КОНФ-1'
+            RETURNING id""", Long.class, academicYear);
+        new TransactionTemplate(txManager).executeWithoutResult(tx -> {
+            jdbc.execute("SET LOCAL app.actor_role = 'COORDINATOR'");
+            jdbc.execute("SET LOCAL app.actor_user = 'koordinator'");
+            jdbc.update("UPDATE activity_event SET status = 'OPEN' WHERE id = ?", event);
+        });
+        return event;
     }
 
     private static MockMultipartFile pdf(String name) {
@@ -238,6 +245,32 @@ class ActivitySubmissionServiceTest {
     }
 
     @Test
+    void only_one_event_can_take_the_obligation_when_submissions_overlap() {
+        long anotherEvent = openKonf1("2099/2100");
+        long secondDraft = service.startDraft(anotherEvent, "Втор термин", "student");
+        var competing = new TransactionTemplate(txManager);
+        competing.setIsolationLevel(TransactionDefinition.ISOLATION_REPEATABLE_READ);
+        var first = new TransactionTemplate(txManager);
+        first.setPropagationBehavior(TransactionDefinition.PROPAGATION_REQUIRES_NEW);
+
+        // Keep the competing transaction's snapshot from before the first submit commits.
+        // An EXISTS check on that snapshot still sees a draft. The unique index sees the conflict.
+        assertThatThrownBy(() -> competing.executeWithoutResult(tx -> {
+            assertThat(status(submission)).isEqualTo("DRAFT");
+            first.executeWithoutResult(other -> service.submit(submission, "student"));
+            service.submit(secondDraft, "student");
+        }))
+                .isInstanceOf(TransitionNotAllowedException.class)
+                .hasStackTraceContaining("activity_submission_one_obligation_uq");
+
+        assertThat(status(submission)).isEqualTo("SUBMITTED");
+        assertThat(status(secondDraft)).isEqualTo("DRAFT");
+        service.withdraw(submission, "student");
+        service.submit(secondDraft, "student");
+        assertThat(status(secondDraft)).isEqualTo("SUBMITTED");
+    }
+
+    @Test
     void someone_without_a_dossier_has_no_obligations_and_cannot_touch_one() {
         jdbc.update("""
             INSERT INTO candidate (id, first_name, last_name, email, date_of_birth, citizenship,
@@ -264,8 +297,9 @@ class ActivitySubmissionServiceTest {
         long paper = new TransactionTemplate(txManager).execute(tx -> {
             jdbc.execute("SET LOCAL session_replication_role = replica");
             return jdbc.queryForObject("""
-                INSERT INTO activity_submission (doctoral_student_id, event_id, title, page_count, status)
-                VALUES (1, ?, 'Семинарски труд', 8, 'REVIEWED') RETURNING id""", Long.class, sem1);
+                INSERT INTO activity_submission (doctoral_student_id, event_id, definition_id, title, page_count, status)
+                SELECT 1, id, definition_id, 'Семинарски труд', 8, 'REVIEWED' FROM activity_event WHERE id = ?
+                RETURNING id""", Long.class, sem1);
         });
 
         Long id = service.startDraft(konf2, "Презентација на семинарскиот труд", "student");

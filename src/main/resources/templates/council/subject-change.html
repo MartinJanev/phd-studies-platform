@@ -25,9 +25,9 @@
         <li th:each="i : ${request.items}">
             <span th:text="#{'subjectChange.action.' + ${i.action}}">Drop</span>:
             <span th:text="|${i.course.code ?: ''} ${i.course.name}|">course</span>
-            <em th:if="${i.carriedOutAt}" th:text="#{subjectChange.carriedOut}">done</em>
         </li>
     </ul>
+    <p th:if="${request.appliedAt}" th:text="|#{subjectChange.carriedOut} · ${request.appliedBy} · ${#temporals.format(request.appliedAt, 'dd.MM.yyyy')}|">Carried out</p>
 
     <th:block th:if="${request.decision != null}">
         <h2 th:text="#{'subjectChange.decision.' + ${request.decision}}">Approved</h2>

@@ -38,13 +38,16 @@ VALUES (631, 631, 631, 10, 60000, 300, 360, 8.00, 'B2');
 INSERT INTO candidate (id, first_name, last_name, email, date_of_birth, citizenship, identity_document_type, identity_document_number)
 VALUES (631, 'Марко', 'Н', 'm63@e.mk', DATE '1997-09-03', 'MK', 'NATIONAL_ID', '6301'),
        (632, 'Бојан', 'П', 'b63@e.mk', DATE '1997-01-01', 'MK', 'NATIONAL_ID', '6302');
-INSERT INTO application (id, candidate_id, call_study_program_id, application_code, status, submitted_at)
-VALUES (631, 631, 631, 'T63-001', 'ENROLLED',       TIMESTAMPTZ '2097-04-20 10:00+02'),
-       (632, 632, 631, 'T63-002', 'FINAL_ACCEPTED', TIMESTAMPTZ '2097-04-20 10:00+02');
-CREATE TEMP TABLE c AS SELECT id, row_number() OVER (ORDER BY id) AS n FROM course ORDER BY id LIMIT 3;
+INSERT INTO application (id, candidate_id, call_study_program_id, application_code, status, submitted_at, proposed_mentor_id)
+VALUES (631, 631, 631, 'T63-001', 'ENROLLED',       TIMESTAMPTZ '2097-04-20 10:00+02', (SELECT min(id) FROM mentor)),
+       (632, 632, 631, 'T63-002', 'FINAL_ACCEPTED', TIMESTAMPTZ '2097-04-20 10:00+02', NULL);
+CREATE TEMP TABLE c AS SELECT id, row_number() OVER (ORDER BY id) AS n FROM course ORDER BY id LIMIT 4;
 INSERT INTO student_course_enrolment (application_id, course_id, semester, academic_year, selected_by, signed_by, signed_at)
 SELECT 631, id, 1, '2097/2098', 'mentor', 'mentor', TIMESTAMPTZ '2097-10-05 10:00+02' FROM c WHERE n IN (1, 2);
 RESET session_replication_role;
+INSERT INTO app_user (username, password_hash, full_name, email, role, mentor_id, active)
+SELECT 'mentor63', 'x', 'Mentor', 'mentor63@e.mk', 'MENTOR', proposed_mentor_id, TRUE
+  FROM application WHERE id = 631;
 
 \echo ''
 \echo '=================== subject_change_request_guard_tg: filing ==================='
@@ -77,7 +80,7 @@ SELECT expect_reject('subject_change_item_guard_tg: dropping a subject the stude
 SELECT expect_reject('subject_change_item_guard_tg: adding a subject the student already has',
   $$INSERT INTO subject_change_request_item (request_id, course_id, action) SELECT 6301, id, 'ADD' FROM c WHERE n = 1$$);
 SELECT expect_reject('subject_change_item_guard_tg: carried out before approval',
-  $$INSERT INTO subject_change_request_item (request_id, course_id, action, carried_out_at) SELECT 6301, id, 'DROP', now() FROM c WHERE n = 1$$);
+  $$INSERT INTO subject_change_request_item (request_id, course_id, action, legacy_released_at) SELECT 6301, id, 'DROP', now() FROM c WHERE n = 1$$);
 SELECT expect_accept('subject_change_item_guard_tg: drop one, add another',
   $$INSERT INTO subject_change_request_item (request_id, course_id, action) SELECT 6301, id, 'DROP' FROM c WHERE n = 1;
     INSERT INTO subject_change_request_item (request_id, course_id, action) SELECT 6301, id, 'ADD' FROM c WHERE n = 3$$);
@@ -124,26 +127,46 @@ SELECT expect_reject('subject_change_item_guard_tg: nor loses one',
 RESET app.actor_role;
 
 \echo ''
-\echo '=================== sce_unsign_after_enrollment_tg: exactly the approved subjects ==================='
+\echo '=================== sce_unsign_after_enrollment_tg: signatures stay frozen ==================='
 SELECT expect_reject('sce_unsign_after_enrollment_tg: a subject the молба does not drop stays frozen',
   $$UPDATE student_course_enrolment SET signed_at = NULL, signed_by = NULL
      WHERE application_id = 631 AND course_id = (SELECT id FROM c WHERE n = 2)$$);
-SELECT expect_accept('sce_unsign_after_enrollment_tg: the dropped subject is released',
+SELECT expect_reject('sce_unsign_after_enrollment_tg: approval does not allow standalone withdrawal',
   $$UPDATE student_course_enrolment SET signed_at = NULL, signed_by = NULL
      WHERE application_id = 631 AND course_id = (SELECT id FROM c WHERE n = 1)$$);
-SELECT expect_true('sce_unsign_after_enrollment_tg: and the item is carried out',
-  (SELECT carried_out_at IS NOT NULL FROM subject_change_request_item
-    WHERE request_id = 6301 AND action = 'DROP'));
+SELECT expect_true('approval alone does not say the course has been removed',
+  (SELECT applied_at IS NULL FROM subject_change_request WHERE id = 6301));
 SET session_replication_role = replica;
-UPDATE student_course_enrolment SET signed_at = now(), signed_by = 'mentor'
- WHERE application_id = 631 AND course_id = (SELECT id FROM c WHERE n = 1);
+SELECT expect_reject('subject_change_item_carried_ck: the old signature release was only recorded for DROP',
+  $$INSERT INTO subject_change_request_item (request_id, course_id, action, legacy_released_at) SELECT 6301, id, 'ADD', now() FROM c WHERE n = 2$$);
+SELECT expect_reject('subject_change_request_applied_ck: the completion audit needs a mentor',
+  $$UPDATE subject_change_request SET applied_at = now() WHERE id = 6301$$);
 RESET session_replication_role;
-SELECT expect_reject('sce_unsign_after_enrollment_tg: one approval releases a subject once',
-  $$UPDATE student_course_enrolment SET signed_at = NULL, signed_by = NULL
-     WHERE application_id = 631 AND course_id = (SELECT id FROM c WHERE n = 1)$$);
-SELECT expect_reject('subject_change_item_guard_tg: a carried-out item is not undone',
-  $$UPDATE subject_change_request_item SET carried_out_at = NULL WHERE request_id = 6301 AND action = 'DROP'$$);
-SET session_replication_role = replica;
-SELECT expect_reject('subject_change_item_carried_ck: an ADD is never carried out',
-  $$INSERT INTO subject_change_request_item (request_id, course_id, action, carried_out_at) SELECT 6301, id, 'ADD', now() FROM c WHERE n = 2$$);
-RESET session_replication_role;
+
+\echo ''
+\echo '=================== V67: the mentor applies the exact approved changes ==================='
+SELECT expect_reject('sce_subject_change_selection_tg: the generic picker cannot add to a signed selection',
+  $$INSERT INTO student_course_enrolment (application_id, course_id, semester, academic_year, selected_by)
+    SELECT 631, id, 1, '2097/2098', 'mentor63' FROM c WHERE n = 3$$);
+BEGIN;
+SET LOCAL app.subject_change_request_id = '6301';
+SELECT expect_reject('sce_subject_change_selection_tg: adding any replacement other than the approved ADD is refused',
+  $$INSERT INTO student_course_enrolment (application_id, course_id, semester, academic_year, selected_by)
+    SELECT 631, id, 1, '2097/2098', 'mentor63' FROM c WHERE n = 4$$);
+SELECT expect_accept('sce_signed_not_deletable_trg: an approved DROP may remove the signed row',
+  $$DELETE FROM student_course_enrolment WHERE application_id = 631 AND course_id = (SELECT id FROM c WHERE n = 1)$$);
+SELECT expect_reject('subject_change_request_guard_tg: a partially changed selection is not complete',
+  $$UPDATE subject_change_request SET applied_at = now(), applied_by = 'mentor63' WHERE id = 6301$$);
+SELECT expect_reject('sce_subject_change_completion_tg: a partial change fails the commit check',
+  $$SET CONSTRAINTS sce_subject_change_completion_tg IMMEDIATE$$);
+SELECT expect_accept('sce_subject_change_selection_tg: the approved ADD is accepted',
+  $$INSERT INTO student_course_enrolment (application_id, course_id, semester, academic_year, selected_by)
+    SELECT 631, id, 1, '2097/2098', 'mentor63' FROM c WHERE n = 3$$);
+SELECT expect_reject('subject_change_request_guard_tg: only the assigned mentor records completion',
+  $$UPDATE subject_change_request SET applied_at = now(), applied_by = 'other' WHERE id = 6301$$);
+SELECT expect_accept('subject_change_request_guard_tg: record the completed council decision',
+  $$UPDATE subject_change_request SET applied_at = now(), applied_by = 'mentor63' WHERE id = 6301$$);
+COMMIT;
+SELECT expect_true('the approved drop is absent and the approved add is enrolled',
+    EXISTS (SELECT 1 FROM student_course_enrolment WHERE application_id = 631 AND course_id = (SELECT id FROM c WHERE n = 3))
+    AND NOT EXISTS (SELECT 1 FROM student_course_enrolment WHERE application_id = 631 AND course_id = (SELECT id FROM c WHERE n = 1)));
