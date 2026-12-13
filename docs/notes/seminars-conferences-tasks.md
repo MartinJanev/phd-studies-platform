@@ -35,7 +35,8 @@ This is open question **#13**; update it in `open-regulatory-questions.md` with 
 |---|---|
 | A42.3a | One conference commission per candidate (the mentor differs per student), or one per event with the mentor added per candidate? The sources describe the composition *per presenting student*, so per candidate is the safer default |
 | A42.2a | **Settled 2026-12-13:** the proposed status names were confirmed as written and are in V60 |
-| A42.4e | Is the seminar записник the same document as the рецензија? (A42.0b) |
+| A42.4a, A42.4e | Is the seminar записник the same document as the рецензија? (#24) Settle it before A42.4a |
+| A42.2b, A42.2e | May a returned submission be corrected after the deadline? Today it cannot be, and stays stuck (#26) |
 | A42.3c | Which council approves the seminar commission: the Совет на студиската програма (Art. 42(2), encoded) or the Стручен совет (diagram A.3)? (#9) |
 | A42.1b | Does a seminar event need SCHEDULED / PUBLISHED at all, or only OPEN → CLOSED → ARCHIVED? **Encoded in V59:** a seminar may take them or go CLOSED → HELD; dropping the longer path is one DELETE of edge rows |
 | A42.0d | Who advances the student's semester, how pauses and repeats are handled, and whether the activity check is "equal" or "at least" (#13) |

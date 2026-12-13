@@ -335,7 +335,8 @@ back; the remedy is `WITHDRAWN` and a fresh application.
 
 ---
 
-> **#9–#13 belong to the Art. 42 module** (докторски семинари и годишни конференции).
+> **#9–#13 belong to the Art. 42 module** (докторски семинари и годишни конференции), and so do
+> #24–#27 further down.
 > Sources: `docs/sources/seminars-conferences.md` (the docx and the three diagrams as text)
 > and Art. 42 in `regulations.pdf`.
 
@@ -392,7 +393,7 @@ becomes a trigger on `activity_submission`.
 **Status: open. Encoded reading: yes — `DOCTORAL_BOARD`.**
 
 Diagram A.1 sends the O12 list to *„школата за докторски студии на УКИМ“*, which returns a
-date and a представник. Art. 42(4) puts *„член на Стручниот совет за докторски студии“* on
+date and a претставник. Art. 42(4) puts *„член на Стручниот совет за докторски студии“* on
 the conference commission, and Art. 42(3)/(4) also name the *Универзитетска школа за
 докторски студии* as the organiser. The sources use both names for what may be one body.
 
@@ -584,6 +585,97 @@ Two more things the sentence leaves out:
 `enforce_cross_programme_review()`, in `SecurityConfig` and on the menu link; the records keep
 their shape. If signing must wait for the review, add a check of
 `selection_needing_council_review` to the signing trigger and to `SelectionRules.canSign()`.
+
+---
+
+> **#24–#27 belong to the Art. 42 module** too, with the same sources as #9–#13.
+
+## 24. Is the seminar's записник a second document, or the рецензија?
+
+**Status: open. Nothing is built yet. Planned reading (A42.4a, A42.4d, A42.4e): one document,
+the рецензија, signed by the three members and then validated by the координатор.**
+
+- **Art. 42(2)** asks for the рецензија only: *„Комисијата изготвува рецензија за трудот и ја
+  доставува до советот на студиската програма“*, and it is the рецензија that goes into the
+  досие. The записник is asked for conferences (Art. 42(4)).
+- **Docx §5.1:** *„На нашиот факултет трочлената комисија за рецензија на семинарскиот труд,
+  ЗАДОЛЖИТЕЛНО подготвува и потпишува записник за семинарот, кој дополнително координаторот на
+  студиската програма треба да го одобри и потпише.“*
+- **Docx §2.2** describes the same thing under another name: *„извештај со рецензија на која ќе
+  бидат потпишани сите членови“*, which the координатор *„треба да го потпише (валидира)“*.
+
+The two docx passages have the same authors, the same signatures and the same validation, so they
+most likely mean one paper. The docx's own list of documents (§5.5) has no seminar записник.
+
+**What breaks if wrong:** the записник needs its own record, three signatures of its own and its
+own printout, and the validation step (REVIEWED → PASSED) waits for both. That is an additive
+migration, cheaper to know **before A42.4a** than after. Ask for an example of each form.
+
+## 25. Where does the student present the seminar paper?
+
+**Status: open. Encoded reading (V59–V61): nowhere separately. The seminar ends with the
+рецензија, and its paper is presented at the next annual conference (СЕМ-1 at КОНФ-2, СЕМ-2 at
+КОНФ-3).**
+
+- **Art. 42(2)** gives a seminar no presentation. **Art. 42(4)** has the student present *„рецензираниот
+  труд од семинарот во претходниот семестар“* at the conference.
+- **Docx Y2-S3-08:** *„Презентирање на истражувачките резултати (**на годишна конференција**)“*.
+- **Docx Y3-S5-07**, the same step for the second seminar, names no place, only *„Според Водичот“*.
+- **The order is the problem.** Both tables put the presentation *before* the валоризација of the
+  seminar (Y2-S3-09, Y3-S5-08), yet the conference is a semester later.
+
+**Encoded:** the seminar's 3 ECTS do not wait for a presentation. КОНФ-2 and КОНФ-3 accept a
+seminar paper that is REVIEWED or PASSED (V61).
+
+**What breaks if wrong:**
+- If the seminar has a session of its own, it needs a date, a venue and an agenda. V59 already
+  lets a seminar go through SCHEDULED and PUBLISHED; the agenda order is kept for conferences only.
+- If the 3 ECTS are earned only after the conference talk, REVIEWED → PASSED has to wait for it.
+
+## 26. Can a student submit, or correct, after the deadline?
+
+**Status: open. Encoded reading (V60): no. A submission, and a corrected one, is accepted only
+while the event is OPEN and its deadline has not passed.**
+
+Diagram A.1 receives documents until *„краен рок?“*, and that decision has no `[не]` branch; we
+read it as "wait until the deadline passes". Art. 42 names no deadline for applying.
+
+**The corrections are the harder half.** The organiser may return a submission after the
+deadline, while the student may then no longer resubmit. A пријава submitted on the last day and
+returned the day after is stuck: the student can only withdraw it. The deadline is entered when
+the event is opened, and no screen moves it later.
+
+Possible answers:
+- **A.** The deadline is final for corrections as well. Then the organiser has to check everything
+  before it, and the screen should not offer a return afterwards.
+- **B.** A first пријава must be in time, and a returned one may be corrected after the deadline,
+  until the list of students (O12) is sent.
+- **C.** The organiser may move the deadline while the event is OPEN.
+
+**What breaks if wrong:** B is one `UPDATE` of `windowed` on the `RETURNED → SUBMITTED` row, plus an
+upper limit if there should be one. C is a field on the event's screen; the database already allows it.
+
+## 27. Which organisational steps does the system run, and which does it only record?
+
+**Status: open. The docx promises the answer (§2.3: *„Овој дел ќе пробаме да го поедноставиме
+… имплементациските детали заедно ќе ги специфицираме!“*) and it has not been given. Encoded
+reading: the table below.**
+
+| Step (docx §2.3, diagram A.1) | Today |
+|---|---|
+| Annual academic calendar, by the Стручен совет | **Outside.** Nothing holds it; an event is not checked against it |
+| Schedule of the conferences and seminars, by the Совет | **Recorded.** The координатор or the Совет creates the events one by one |
+| Appointing the commissions | **Run by the system** once A42.3 is built; until then, outside |
+| O12 sent to the школа | **Outside.** A42.2f prints the list; the faculty sends it |
+| The школа returns a date and a претставник | **Recorded.** The координатор enters both when scheduling the event (V59) |
+| Publication of date, venue and agenda | **Run by the system** as a step of the event; the public page is A42.1f, the 7-day notice (Art. 42(4)) A42.1c |
+
+**What breaks if wrong:**
+- If the calendar must be enforced, it needs a table of its own, and creating an event is checked
+  against it.
+- If the школа should answer in the system, the Стручен совет needs a screen on which to accept the
+  list and enter the date and its претставник. Both steps are additive: the event keeps its statuses.
+- If the date and the претставник should not be recorded at all, SCHEDULED stops requiring them.
 
 ---
 
