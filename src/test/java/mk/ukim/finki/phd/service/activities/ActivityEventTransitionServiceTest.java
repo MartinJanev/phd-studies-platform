@@ -1,0 +1,92 @@
+package mk.ukim.finki.phd.service.activities;
+
+import mk.ukim.finki.phd.model.enumerations.ActivityEventStatus;
+import mk.ukim.finki.phd.model.enumerations.ActorRole;
+import mk.ukim.finki.phd.model.exceptions.TransitionNotAllowedException;
+import mk.ukim.finki.phd.repository.activities.ActivityEventRepository;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
+import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+
+import java.time.Instant;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+/** A42.1b: the event funnel against V59's real guard. */
+@SpringBootTest
+@Testcontainers
+class ActivityEventTransitionServiceTest {
+    @Container
+    static final PostgreSQLContainer<?> POSTGRES = new PostgreSQLContainer<>("postgres:17-alpine");
+
+    @DynamicPropertySource
+    static void datasource(DynamicPropertyRegistry r) {
+        r.add("spring.datasource.url", POSTGRES::getJdbcUrl);
+        r.add("spring.datasource.username", POSTGRES::getUsername);
+        r.add("spring.datasource.password", POSTGRES::getPassword);
+    }
+
+    @Autowired ActivityEventTransitionService transitions;
+    @Autowired ActivityEventRepository events;
+    @Autowired JdbcTemplate jdbc;
+    @Autowired PlatformTransactionManager txManager;
+
+    private long eventId;
+
+    @BeforeEach
+    void seed() {
+        jdbc.execute("TRUNCATE activity_event, app_user_study_program, app_user, study_program RESTART IDENTITY CASCADE");
+        jdbc.execute("""
+            INSERT INTO study_program (id, code, name, name_en, duration_years, total_ects)
+            VALUES (1, 'INF', 'Информатика', 'Informatics', 3, 180);
+            INSERT INTO app_user (id, username, password_hash, full_name, email, role, active)
+            VALUES (1, 'koordinator', 'x', 'Координатор', 'k@e.mk', 'COORDINATOR', TRUE);
+            INSERT INTO app_user_study_program (app_user_id, study_program_id, assigned_by) VALUES (1, 1, 'test');
+            """);
+        eventId = jdbc.queryForObject("""
+            INSERT INTO activity_event (definition_id, academic_year)
+            SELECT id, '2098/2099' FROM activity_definition WHERE study_program_id = 1 AND code = 'КОНФ-1'
+            RETURNING id
+            """, Long.class);
+    }
+
+    @Test
+    void a_pending_deadline_and_the_step_land_in_one_update_with_its_history() {
+        new TransactionTemplate(txManager).executeWithoutResult(tx -> {
+            events.findById(eventId).orElseThrow().setSubmissionDeadline(Instant.parse("2098-03-01T22:59:00Z"));
+            transitions.transition(eventId, ActivityEventStatus.OPEN, ActorRole.COORDINATOR, "koordinator", null);
+        });
+
+        assertThat(jdbc.queryForObject("SELECT status FROM activity_event WHERE id = ?", String.class, eventId))
+                .isEqualTo("OPEN");
+        assertThat(jdbc.queryForObject("""
+                SELECT actor_user FROM activity_event_status_change WHERE event_id = ? AND to_status = 'OPEN'
+                """, String.class, eventId)).isEqualTo("koordinator");
+    }
+
+    @Test
+    void the_guard_refuses_a_step_without_its_deadline() {
+        assertThatThrownBy(() -> transitions.transition(
+                eventId, ActivityEventStatus.OPEN, ActorRole.COORDINATOR, "koordinator", null))
+                .isInstanceOf(TransitionNotAllowedException.class);
+        assertThat(jdbc.queryForObject("SELECT status FROM activity_event WHERE id = ?", String.class, eventId))
+                .isEqualTo("DRAFT");
+    }
+
+    @Test
+    void a_candidate_has_no_edge() {
+        assertThatThrownBy(() -> transitions.transition(
+                eventId, ActivityEventStatus.OPEN, ActorRole.CANDIDATE, "ana", null))
+                .isInstanceOf(TransitionNotAllowedException.class);
+    }
+}

@@ -44,6 +44,7 @@ class ProjectRulesTest {
             "service/admission/impl/CandidateApplicationServiceImpl.java",    // a new application is created as DRAFT
             "service/common/impl/CallServiceImpl.java",                    // the конкурс lifecycle, guarded by V15
             "service/progress/impl/AnnualReportServiceImpl.java",            // V26's report lifecycle
+            "service/activities/impl/ActivityEventTransitionServiceImpl.java", // the Art. 42 event funnel, guarded by V59
             "config/DevDataSeeder.java");                           // a fixture, inserted rather than transitioned
 
     /**
