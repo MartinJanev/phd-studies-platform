@@ -284,9 +284,11 @@ SELECT expect_true('commission_guard_tg: assembly records the coordinator as pro
 
 \echo ''
 \echo '=================== activity_submission_guard_tg: member_only edges (A42.3d) ==================='
+-- Test-only edges. The conference one is not ACCEPTED → PASSED: V74 seeds that edge and requires
+-- the three signatures for it (V74_conference_outcome_tests.sql); the membership rule is the same.
 INSERT INTO activity_submission_allowed_transition (from_status, to_status, actor_role, kind, member_only) VALUES
     ('UNDER_REVIEW', 'CHANGES_REQUESTED', 'MENTOR', 'SEMINAR', TRUE),
-    ('ACCEPTED', 'PASSED', 'DOCTORAL_BOARD', 'CONFERENCE', TRUE);
+    ('ACCEPTED', 'WITHDRAWN', 'DOCTORAL_BOARD', 'CONFERENCE', TRUE);
 SET app.actor_role = 'MENTOR';
 SET app.actor_user = 'ment73d';
 SELECT expect_reject_msg('activity_submission_guard_tg: a mentor who is not on the commission', 'approved commission',
@@ -298,14 +300,16 @@ SELECT expect_accept('activity_submission_guard_tg: any member of the approved c
 SET app.actor_role = 'DOCTORAL_BOARD';
 SET app.actor_user = 'strucen73';
 SELECT expect_reject_msg('activity_submission_guard_tg: a member of a commission that is not approved yet', 'approved commission',
-  $$UPDATE activity_submission SET status = 'PASSED' WHERE id = 7323$$);
+  $$UPDATE activity_submission SET status = 'WITHDRAWN' WHERE id = 7323$$);
 SET app.actor_user = 'strucen73b';
 SELECT expect_reject_msg('activity_submission_guard_tg: a board member who is not on this commission', 'approved commission',
-  $$UPDATE activity_submission SET status = 'PASSED' WHERE id = 7322$$);
+  $$UPDATE activity_submission SET status = 'WITHDRAWN' WHERE id = 7322$$);
 SET app.actor_user = 'strucen73';
 SELECT expect_accept('activity_submission_guard_tg: the school representative on the approved commission',
-  $$UPDATE activity_submission SET status = 'PASSED' WHERE id = 7322$$);
-DELETE FROM activity_submission_allowed_transition WHERE member_only;
+  $$UPDATE activity_submission SET status = 'WITHDRAWN' WHERE id = 7322$$);
+DELETE FROM activity_submission_allowed_transition
+ WHERE member_only AND (from_status, to_status, actor_role) IN
+       (('UNDER_REVIEW', 'CHANGES_REQUESTED', 'MENTOR'), ('ACCEPTED', 'WITHDRAWN', 'DOCTORAL_BOARD'));
 
 \echo ''
 \echo '=================== constraints ==================='
