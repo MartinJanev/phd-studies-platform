@@ -192,4 +192,86 @@ class ActivitySubmissionServiceTest {
         assertThat(service.intake(konf1, ActorRole.COORDINATOR, "koordinator").rows())
                 .extracting(r -> r.submission().getId()).containsExactly(bojans, submission);
     }
+
+    // ---- A42.2d: the student's own screen ------------------------------------------
+
+    @Test
+    void the_student_sees_five_obligations_and_applies_to_the_open_one() {
+        jdbc.update("DELETE FROM activity_submission WHERE id = ?", submission);
+
+        var mine = service.forStudent("student").orElseThrow();
+        assertThat(mine.obligations()).extracting(o -> o.definition().getCode())
+                .containsExactly("КОНФ-1", "СЕМ-1", "КОНФ-2", "СЕМ-2", "КОНФ-3");
+        assertThat(mine.obligations().get(0).openEvents()).extracting(e -> e.getId()).containsExactly(konf1);
+        assertThat(mine.ectsEarned()).isZero();
+
+        Long id = service.startDraft(konf1, "Преглед на литературата", "student");
+        service.upload(id, "O11_GK", pdf("o11.pdf"), ActorRole.CANDIDATE, "student");
+        service.submit(id, "student");
+
+        assertThat(status(id)).isEqualTo("SUBMITTED");
+        assertThat(service.forStudent("student").orElseThrow().obligations().get(0).current().getId()).isEqualTo(id);
+    }
+
+    @Test
+    void a_returned_application_is_corrected_resubmitted_and_shows_its_reason() {
+        service.submit(submission, "student");
+        service.returnToStudent(submission, "Недостасува О11-ГК.", ActorRole.COORDINATOR, "koordinator");
+
+        var view = service.view(submission, "student");
+        assertThat(view.editable()).isTrue();
+        assertThat(view.returnReason()).isEqualTo("Недостасува О11-ГК.");
+        assertThat(view.nextStatuses()).contains("SUBMITTED", "WITHDRAWN");
+
+        service.upload(submission, "O11_GK", pdf("o11.pdf"), ActorRole.CANDIDATE, "student");
+        service.saveDraft(submission, "Преглед (корегиран)", null, null, "student");
+        service.submit(submission, "student");
+        assertThat(status(submission)).isEqualTo("SUBMITTED");
+    }
+
+    @Test
+    void withdrawing_frees_the_obligation_for_a_new_application() {
+        service.withdraw(submission, "student");
+        assertThat(status(submission)).isEqualTo("WITHDRAWN");
+        Long again = service.startDraft(konf1, "Втор обид", "student");
+        assertThat(again).isNotEqualTo(submission);
+    }
+
+    @Test
+    void someone_without_a_dossier_has_no_obligations_and_cannot_touch_one() {
+        jdbc.update("""
+            INSERT INTO candidate (id, first_name, last_name, email, date_of_birth, citizenship,
+                                   identity_document_type, identity_document_number)
+            VALUES (3, 'Ана', 'С', 'a@e.mk', DATE '1998-04-12', 'MK', 'NATIONAL_ID', '3')""");
+        jdbc.update("""
+            INSERT INTO app_user (id, username, password_hash, full_name, email, role, candidate_id, active)
+            VALUES (3, 'ana', 'x', 'Ана', 'a@e.mk', 'CANDIDATE', 3, TRUE)""");
+        assertThat(service.forStudent("ana")).isEmpty();
+        assertThatThrownBy(() -> service.view(submission, "ana")).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> service.submit(submission, "bojan")).isInstanceOf(AccessDeniedException.class);
+    }
+
+    @Test
+    void for_a_later_conference_the_reviewed_seminar_paper_is_preselected() {
+        long sem1 = jdbc.queryForObject("""
+            INSERT INTO activity_event (definition_id, academic_year)
+            SELECT id, '2097/2098' FROM activity_definition WHERE code = 'СЕМ-1' RETURNING id""", Long.class);
+        long konf2 = jdbc.queryForObject("""
+            INSERT INTO activity_event (definition_id, academic_year, submission_deadline)
+            SELECT id, '2098/2099', TIMESTAMPTZ '2098-03-01 22:59Z' FROM activity_definition WHERE code = 'КОНФ-2'
+            RETURNING id""", Long.class);
+        // The review is the commission's (A42.4): the reviewed paper is placed directly.
+        long paper = new TransactionTemplate(txManager).execute(tx -> {
+            jdbc.execute("SET LOCAL session_replication_role = replica");
+            return jdbc.queryForObject("""
+                INSERT INTO activity_submission (doctoral_student_id, event_id, title, page_count, status)
+                VALUES (1, ?, 'Семинарски труд', 8, 'REVIEWED') RETURNING id""", Long.class, sem1);
+        });
+
+        Long id = service.startDraft(konf2, "Презентација на семинарскиот труд", "student");
+
+        assertThat(jdbc.queryForObject("SELECT prerequisite_submission_id FROM activity_submission WHERE id = ?",
+                Long.class, id)).isEqualTo(paper);
+        assertThat(service.view(id, "student").prerequisiteOptions()).extracting(s -> s.getId()).containsExactly(paper);
+    }
 }

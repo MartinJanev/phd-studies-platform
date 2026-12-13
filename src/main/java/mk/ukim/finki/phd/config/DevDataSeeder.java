@@ -61,6 +61,7 @@ public class DevDataSeeder implements CommandLineRunner {
     private final mk.ukim.finki.phd.repository.activities.ActivityDefinitionRepository activityDefinitions;
     private final mk.ukim.finki.phd.repository.activities.ActivityEventRepository activityEvents;
     private final mk.ukim.finki.phd.service.activities.ActivityEventTransitionService eventTransitions;
+    private final mk.ukim.finki.phd.service.activities.ActivitySubmissionService activitySubmissions;
 
     public DevDataSeeder(StudyProgramRepository studyPrograms, CallRepository calls,
                          CallStudyProgramRepository callStudyPrograms, CandidateRepository candidates,
@@ -74,7 +75,9 @@ public class DevDataSeeder implements CommandLineRunner {
                          mk.ukim.finki.phd.service.enrollment.EnrollmentService enrollment,
                          mk.ukim.finki.phd.repository.activities.ActivityDefinitionRepository activityDefinitions,
                          mk.ukim.finki.phd.repository.activities.ActivityEventRepository activityEvents,
-                         mk.ukim.finki.phd.service.activities.ActivityEventTransitionService eventTransitions) {
+                         mk.ukim.finki.phd.service.activities.ActivityEventTransitionService eventTransitions,
+                         mk.ukim.finki.phd.service.activities.ActivitySubmissionService activitySubmissions) {
+        this.activitySubmissions = activitySubmissions;
         this.consents = consents;
         this.enrollment = enrollment;
         this.activityDefinitions = activityDefinitions;
@@ -302,6 +305,10 @@ public class DevDataSeeder implements CommandLineRunner {
         konf1.setSubmissionDeadline(Instant.now().plus(java.time.Duration.ofDays(30)));
         eventTransitions.transition(konf1.getId(), mk.ukim.finki.phd.model.enumerations.ActivityEventStatus.OPEN,
                 mk.ukim.finki.phd.model.enumerations.ActorRole.valueOf("COORDINATOR"), "koordinator", null);
+
+        // Марко has applied to it, so the organiser's intake has something to check.
+        Long markoKonf1 = activitySubmissions.startDraft(konf1.getId(), "Преглед на литературата за графовски невронски мрежи", "student");
+        activitySubmissions.submit(markoKonf1, "student");
 
         mk.ukim.finki.phd.model.activities.ActivityEvent sem1 = new mk.ukim.finki.phd.model.activities.ActivityEvent();
         sem1.setDefinition(byCode.get("СЕМ-1"));

@@ -2,7 +2,12 @@ package mk.ukim.finki.phd.service.activities.impl;
 
 import mk.ukim.finki.phd.model.activities.ActivitySubmission;
 import mk.ukim.finki.phd.model.activities.ActivitySubmissionDocument;
+import mk.ukim.finki.phd.model.activities.ActivityDefinition;
 import mk.ukim.finki.phd.model.activities.ActivityEvent;
+import mk.ukim.finki.phd.model.enrollment.DoctoralStudent;
+import mk.ukim.finki.phd.repository.activities.ActivityDefinitionRepository;
+import mk.ukim.finki.phd.repository.activities.ActivitySubmissionStatusChangeRepository;
+import mk.ukim.finki.phd.repository.enrollment.DoctoralStudentRepository;
 import mk.ukim.finki.phd.model.common.AppUser;
 import mk.ukim.finki.phd.model.enumerations.ActivitySubmissionStatus;
 import mk.ukim.finki.phd.model.enumerations.ActorRole;
@@ -20,7 +25,11 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.Comparator;
+import java.util.Optional;
+import java.util.Set;
 import java.util.List;
 import java.util.Objects;
 
@@ -34,11 +43,20 @@ public class ActivitySubmissionServiceImpl implements ActivitySubmissionService 
     private final DocumentStorage storage;
     private final ActivityEventRepository events;
     private final ActivitySubmissionTransitionService transitions;
+    private final ActivityDefinitionRepository definitions;
+    private final ActivitySubmissionStatusChangeRepository history;
+    private final DoctoralStudentRepository students;
 
     public ActivitySubmissionServiceImpl(ActivitySubmissionRepository submissions,
                                          ActivitySubmissionDocumentRepository documents, AppUserRepository users,
                                          ProgrammeAccess programmeAccess, DocumentStorage storage,
-                                         ActivityEventRepository events, ActivitySubmissionTransitionService transitions) {
+                                         ActivityEventRepository events, ActivitySubmissionTransitionService transitions,
+                                         ActivityDefinitionRepository definitions,
+                                         ActivitySubmissionStatusChangeRepository history,
+                                         DoctoralStudentRepository students) {
+        this.definitions = definitions;
+        this.history = history;
+        this.students = students;
         this.events = events;
         this.transitions = transitions;
         this.submissions = submissions;
@@ -148,6 +166,114 @@ public class ActivitySubmissionServiceImpl implements ActivitySubmissionService 
         s.setAgendaPosition(other.getAgendaPosition());
         other.setAgendaPosition(mine);   // activity_submission_agenda_uq is deferred to commit
         submissions.saveAll(List.of(s, other));
+    }
+
+    // ---- A42.2d ------------------------------------------------------------------
+
+    /** A submission no longer in play: a new one for the same obligation may follow. */
+    private static final Set<String> GONE = Set.of("WITHDRAWN", "NOT_PASSED");
+
+    @Override
+    @Transactional(readOnly = true)
+    public Optional<StudentActivities> forStudent(String username) {
+        return student(username).map(st -> {
+            Long programme = st.getApplication().getCallStudyProgram().getStudyProgram().getId();
+            List<ActivitySubmission> mine = submissions.findForStudent(st.getId());
+            List<ActivityEvent> open = events.findOpenForProgramme(programme).stream()
+                    .filter(e -> e.getSubmissionDeadline() != null && e.getSubmissionDeadline().isAfter(Instant.now()))
+                    .toList();
+            List<Obligation> obligations = definitions.findByStudyProgramIdOrderBySemester(programme).stream()
+                    .map(d -> new Obligation(d, current(mine, d), open.stream()
+                            .filter(e -> e.getDefinition().getId().equals(d.getId())).toList()))
+                    .toList();
+            BigDecimal earned = obligations.stream().filter(Obligation::passed)
+                    .map(o -> o.definition().getEcts()).reduce(BigDecimal.ZERO, BigDecimal::add);
+            return new StudentActivities(st, obligations, earned);
+        });
+    }
+
+    @Override
+    @Transactional
+    public Long startDraft(Long eventId, String title, String username) {
+        DoctoralStudent st = student(username).orElseThrow(() -> new AccessDeniedException("no досие"));
+        ActivityEvent event = events.findForDisplay(eventId)
+                .orElseThrow(() -> new IllegalArgumentException("activities.error.noEvent"));
+        if (!StringUtils.hasText(title)) {
+            throw new IllegalArgumentException("activities.error.titleRequired");
+        }
+        ActivitySubmission s = new ActivitySubmission();
+        s.setStudent(st);
+        s.setEvent(event);
+        s.setTitle(title.strip());
+        // Art. 42(4): КОНФ-2 / КОНФ-3 present the reviewed paper of the seminar before them.
+        ActivityDefinition prerequisite = event.getDefinition().getPrerequisite();
+        if (prerequisite != null) {
+            s.setPrerequisite(reviewedPapers(st.getId(), prerequisite).stream().findFirst().orElse(null));
+        }
+        return submissions.saveAndFlush(s).getId();
+    }
+
+    @Override
+    @Transactional(readOnly = true)
+    public SubmissionView view(Long submissionId, String username) {
+        ActivitySubmission s = readable(submissionId, ActorRole.CANDIDATE, username);
+        ActivityDefinition d = s.getEvent().getDefinition();
+        return new SubmissionView(s,
+                documents.findBySubmissionIdOrderByDocumentTypeAscVersionDesc(submissionId),
+                history.findBySubmissionIdOrderByChangedAtAscIdAsc(submissionId),
+                submissions.nextStatuses(submissionId, ActorRole.CANDIDATE.name()),
+                documents.typesFor(d.getKind()),
+                d.getPrerequisite() == null ? List.of() : reviewedPapers(s.getStudent().getId(), d.getPrerequisite()));
+    }
+
+    @Override
+    @Transactional
+    public void saveDraft(Long submissionId, String title, Short pageCount, Long prerequisiteSubmissionId, String username) {
+        ActivitySubmission s = readable(submissionId, ActorRole.CANDIDATE, username);
+        if (!StringUtils.hasText(title)) {
+            throw new IllegalArgumentException("activities.error.titleRequired");
+        }
+        s.setTitle(title.strip());
+        s.setPageCount(pageCount);
+        s.setPrerequisite(prerequisiteSubmissionId == null ? null : submissions.findById(prerequisiteSubmissionId)
+                .orElseThrow(() -> new IllegalArgumentException("activities.error.noSubmission")));
+        submissions.saveAndFlush(s);
+    }
+
+    @Override
+    @Transactional
+    public void submit(Long submissionId, String username) {
+        readable(submissionId, ActorRole.CANDIDATE, username);
+        transitions.transition(submissionId, ActivitySubmissionStatus.SUBMITTED, ActorRole.CANDIDATE, username, null);
+    }
+
+    @Override
+    @Transactional
+    public void withdraw(Long submissionId, String username) {
+        readable(submissionId, ActorRole.CANDIDATE, username);
+        transitions.transition(submissionId, ActivitySubmissionStatus.WITHDRAWN, ActorRole.CANDIDATE, username, null);
+    }
+
+    private Optional<DoctoralStudent> student(String username) {
+        return users.findByUsernameIgnoreCase(username).map(AppUser::getCandidate)
+                .flatMap(c -> students.findForCandidate(c.getId()).stream().findFirst());
+    }
+
+    /** The latest submission for this obligation that is still in play, else the latest one. */
+    private static ActivitySubmission current(List<ActivitySubmission> mine, ActivityDefinition d) {
+        List<ActivitySubmission> forD = mine.stream()
+                .filter(s -> s.getEvent().getDefinition().getId().equals(d.getId()))
+                .sorted(Comparator.comparing(ActivitySubmission::getId).reversed()).toList();
+        return forD.stream().filter(s -> !GONE.contains(s.getStatus())).findFirst()
+                .orElse(forD.isEmpty() ? null : forD.get(0));
+    }
+
+    /** The student's REVIEWED or PASSED papers for the given seminar, newest first (D6, D11). */
+    private List<ActivitySubmission> reviewedPapers(Long studentId, ActivityDefinition seminar) {
+        return submissions.findForStudent(studentId).stream()
+                .filter(p -> p.getEvent().getDefinition().getId().equals(seminar.getId()))
+                .filter(p -> "REVIEWED".equals(p.getStatus()) || "PASSED".equals(p.getStatus()))
+                .sorted(Comparator.comparing(ActivitySubmission::getId).reversed()).toList();
     }
 
     /** The submission, if this actor may see it: its student, or an organiser of its programme. */
