@@ -56,6 +56,12 @@ public class DevDataSeeder implements CommandLineRunner {
     private final ApplicationRepository applications;
     private final mk.ukim.finki.phd.repository.common.AppUserStudyProgramRepository programmeAssignments;
     private final PasswordEncoder encoder;
+    private final mk.ukim.finki.phd.repository.admission.MentorConsentRepository consents;
+    private final mk.ukim.finki.phd.service.enrollment.EnrollmentService enrollment;
+    private final mk.ukim.finki.phd.repository.activities.ActivityDefinitionRepository activityDefinitions;
+    private final mk.ukim.finki.phd.repository.activities.ActivityEventRepository activityEvents;
+    private final mk.ukim.finki.phd.service.activities.ActivityEventTransitionService eventTransitions;
+    private final mk.ukim.finki.phd.service.activities.ActivitySubmissionService activitySubmissions;
 
     public DevDataSeeder(StudyProgramRepository studyPrograms, CallRepository calls,
                          CallStudyProgramRepository callStudyPrograms, CandidateRepository candidates,
@@ -64,7 +70,19 @@ public class DevDataSeeder implements CommandLineRunner {
                          mk.ukim.finki.phd.repository.common.CallStudyProgramMentorRepository accreditedMentors,
                          mk.ukim.finki.phd.repository.common.ProfessorRepository professors,
                          ApplicationRepository applications,
-                         mk.ukim.finki.phd.repository.common.AppUserStudyProgramRepository programmeAssignments) {
+                         mk.ukim.finki.phd.repository.common.AppUserStudyProgramRepository programmeAssignments,
+                         mk.ukim.finki.phd.repository.admission.MentorConsentRepository consents,
+                         mk.ukim.finki.phd.service.enrollment.EnrollmentService enrollment,
+                         mk.ukim.finki.phd.repository.activities.ActivityDefinitionRepository activityDefinitions,
+                         mk.ukim.finki.phd.repository.activities.ActivityEventRepository activityEvents,
+                         mk.ukim.finki.phd.service.activities.ActivityEventTransitionService eventTransitions,
+                         mk.ukim.finki.phd.service.activities.ActivitySubmissionService activitySubmissions) {
+        this.activitySubmissions = activitySubmissions;
+        this.consents = consents;
+        this.enrollment = enrollment;
+        this.activityDefinitions = activityDefinitions;
+        this.activityEvents = activityEvents;
+        this.eventTransitions = eventTransitions;
         this.programmeAssignments = programmeAssignments;
         this.professors = professors;
         this.applications = applications;
@@ -167,10 +185,10 @@ public class DevDataSeeder implements CommandLineRunner {
             biljanaProfessor = professors.save(biljanaProfessor);
         }
 
-        Mentor biljana = new Mentor();
-        biljana.setProfessor(biljanaProfessor);
-        biljana.setActive(true);
-        biljana = mentors.save(biljana);
+        // V57 seeded her as an accredited mentor too (Табела 8.1, number 42).
+        Mentor biljana = mentors.findByProfessor(biljanaProfessor)
+                .orElseThrow(() -> new IllegalStateException(
+                        "V57 should have seeded Билјана Тојтовска Рибарски as a mentor"));
         mentorUser("mentor", biljana);
 
         // Accredit her for both programmes so a candidate has someone to propose
@@ -226,6 +244,87 @@ public class DevDataSeeder implements CommandLineRunner {
         anaApplication.setProposedMentorId(biljana.getId());
         anaApplication.setResearchInterest("Федерирано машинско учење во здравството.");
         applications.save(anaApplication);
+
+        seedSlice8(dates, kni, kniCsp, biljana);
+    }
+
+    /**
+     * A42.0c — Art. 42 demo data: an enrolled doctoral student, two more accredited mentors
+     * with accounts (a seminar commission has three members, Art. 42(2)), and a КОНФ-1 open
+     * for applications next to a СЕМ-1 still in DRAFT, so /activities and /my/activities
+     * have something to show.
+     */
+    private void seedSlice8(Timeline dates, StudyProgram kni, CallStudyProgram kniCsp, Mentor biljana) {
+        demoMentor("Марјан", "Гушев", "marjan.gusev@finki.ukim.mk", "mentor2");
+        demoMentor("Катерина", "Здравкова", "katerina.zdravkova@finki.ukim.mk", "mentor3");
+
+        Candidate marko = new Candidate();
+        marko.setFirstName("Марко");
+        marko.setLastName("Николов");
+        marko.setEmail("marko@example.mk");
+        marko.setDateOfBirth(LocalDate.of(1997, 9, 3));
+        marko.setCitizenship("MK");
+        marko.setIdentityDocumentType("NATIONAL_ID");
+        marko.setIdentityDocumentNumber("0309997450021");
+        marko = candidates.save(marko);
+        user("student", "Марко Николов", "marko@example.mk", "CANDIDATE", marko);
+
+        // Admitted like Ана, then enrolled the real way (Art. 31, 32): the mentor's final
+        // consent, the договор signed by all three parties, and the student's confirmation.
+        Application markoApplication = new Application();
+        markoApplication.setCandidate(marko);
+        markoApplication.setCallStudyProgram(kniCsp);
+        markoApplication.setStatus("FINAL_ACCEPTED");
+        markoApplication.setApplicationCode("КНИ-" + dates.academicYear().substring(0, 4) + "-002");
+        markoApplication.setSubmittedAt(dates.submittedAt());
+        markoApplication.setProposedMentorId(biljana.getId());
+        markoApplication.setResearchInterest("Графовски невронски мрежи за откривање измами.");
+        markoApplication = applications.saveAndFlush(markoApplication);
+
+        mk.ukim.finki.phd.model.admission.MentorConsent consent = new mk.ukim.finki.phd.model.admission.MentorConsent();
+        consent.setApplication(markoApplication);
+        consent.setMentor(biljana);
+        consent.setStage("FINAL");
+        consent.setGranted(true);
+        consents.saveAndFlush(consent);
+
+        Long appId = markoApplication.getId();
+        enrollment.generateContract(appId, "student", null);
+        enrollment.sign(appId, mk.ukim.finki.phd.model.enumerations.ActorRole.CANDIDATE, "student");
+        enrollment.sign(appId, mk.ukim.finki.phd.model.enumerations.ActorRole.valueOf("COORDINATOR"), "koordinator");
+        enrollment.sign(appId, mk.ukim.finki.phd.model.enumerations.ActorRole.valueOf("DEAN"), "dekan");
+        enrollment.enroll(appId, "student");
+
+        java.util.Map<String, mk.ukim.finki.phd.model.activities.ActivityDefinition> byCode = new java.util.HashMap<>();
+        activityDefinitions.findByStudyProgramIdOrderBySemester(kni.getId()).forEach(d -> byCode.put(d.getCode(), d));
+
+        mk.ukim.finki.phd.model.activities.ActivityEvent konf1 = new mk.ukim.finki.phd.model.activities.ActivityEvent();
+        konf1.setDefinition(byCode.get("КОНФ-1"));
+        konf1.setAcademicYear(dates.academicYear());
+        konf1 = activityEvents.saveAndFlush(konf1);
+        konf1.setSubmissionDeadline(Instant.now().plus(java.time.Duration.ofDays(30)));
+        eventTransitions.transition(konf1.getId(), mk.ukim.finki.phd.model.enumerations.ActivityEventStatus.OPEN,
+                mk.ukim.finki.phd.model.enumerations.ActorRole.valueOf("COORDINATOR"), "koordinator", null);
+
+        // Марко has applied to it, so the organiser's intake has something to check.
+        Long markoKonf1 = activitySubmissions.startDraft(konf1.getId(), "Преглед на литературата за графовски невронски мрежи", "student");
+        activitySubmissions.submit(markoKonf1, "student");
+
+        mk.ukim.finki.phd.model.activities.ActivityEvent sem1 = new mk.ukim.finki.phd.model.activities.ActivityEvent();
+        sem1.setDefinition(byCode.get("СЕМ-1"));
+        sem1.setAcademicYear(dates.academicYear());
+        activityEvents.save(sem1);
+    }
+
+    /** An accredited mentor from V57's Табела 8.1, given an e-mail and an account. */
+    private void demoMentor(String firstName, String lastName, String email, String username) {
+        Professor professor = professors.findByFirstNameAndLastName(firstName, lastName)
+                .orElseThrow(() -> new IllegalStateException("V23/V57 should have seeded " + firstName + " " + lastName));
+        professor.setEmail(email);
+        professor = professors.save(professor);
+        Mentor mentor = mentors.findByProfessor(professor)
+                .orElseThrow(() -> new IllegalStateException("V57 should have seeded " + firstName + " " + lastName + " as a mentor"));
+        mentorUser(username, mentor);
     }
 
     private StudyProgram studyProgram(String code, String name, String nameEn) {

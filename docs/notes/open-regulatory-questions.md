@@ -503,6 +503,61 @@ condition in `clear_mentor_list_confirmation()`. Then the screens must tell cand
 a mentor is "pending confirmation", and decide whether such a mentor can already be
 proposed.
 
+## 20. Is a mentor with no recorded решение or звање accredited?
+
+**Status: open. Encoded reading (V57): yes. Nine of the 46 in Табела 8.1 of the elaborate
+have no decision number, and they are seeded as accredited mentors with
+`accreditation_decision_no` NULL. A professor whose звање is not recorded (`academic_rank`
+NULL) may also be put on a конкурс's list.**
+
+Art. 45(2) requires accreditation *„од страна на Одборот за акредитација“*. Табела 8.1 lists
+Арменски, Спасов, Ајановски, Триводалиев, Мирчева, Илиевска, П. Рибарски, Михајлоска and
+Китановски as accredited mentors but gives no решение for them. Табела 7.1 gives no звање for
+the teachers who are not in Табела 8.1.
+
+**What breaks if wrong:** if a mentor without a recorded решение is not accredited, V57 lets
+nine people supervise who may not. The fix is to make `academic_rank` and the decision
+columns required in `enforce_mentor_eligibility()` once the служба has filled them in.
+
+---
+
+## 21. Who files the молба for changing subjects, and what of the fee?
+
+**Status: open. Encoded reading (V63): the student or their mentor files it; the fee is an
+optional free-text reference.**
+
+Art. 37(3): *„Промена на избраните предмети е можна со поднесување молба за промена на
+предметот, со плаќање надомест утврден со акт на Универзитетот.“* It does not say who files
+the молба. Art. 37(1) has the student choose the subjects *„во договор со менторот“*, so
+both may file it. The fee's amount is set by a University act outside this system, so V63
+keeps only a reference (a receipt number), and does not require it.
+
+**What breaks if wrong:** if only the student may file, drop `'MENTOR'` from
+`subject_change_request_requester_ck` and the mentor's form. If the совет must see the fee
+paid before deciding, make `fee_reference` required when the молба is approved.
+
+---
+
+## 22. A mentor's places: per person per конкурс, and what happens when they run out?
+
+**Status: open. V64 and V65 implement one quota per mentor per конкурс (RC.20). A candidate
+whose mentor is full goes to the rejected прелиминарна листа with `NO_MENTOR_CAPACITY`, and
+the line moves to the next candidate (RC.14).**
+
+Art. 20(3): *„Запишувањето … се врши според бројот на слободни места на акредитираните
+ментори“.* An accredited mentor's occupied places count across every programme of the конкурс.
+V65 requires the same quota for every accreditation of the mentor in that конкурс. If old
+programme quotas disagree, the migration uses the lowest quota. A candidate who already holds
+a place keeps it when moving to final acceptance or enrollment.
+
+When a high-ranked candidate's mentor is full, the build used to roll back and the совет could
+not form the lists. Art. 20(3) makes the mentor's free places a condition of enrolment, so the
+candidate is not admitted on that mentor, and the place goes to the next on the ranking.
+
+**What breaks if wrong:** programme quotas would require changing both the occupancy count
+and the shared-quota constraint. If the совет should choose another mentor for the candidate,
+the list-building workflow needs to present the conflict for a decision.
+
 ---
 
 ## 15. The doctoral student's status: what RC.15 had to assume

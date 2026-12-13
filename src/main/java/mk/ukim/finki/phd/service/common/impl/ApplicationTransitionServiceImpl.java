@@ -79,6 +79,15 @@ public class ApplicationTransitionServiceImpl implements ApplicationTransitionSe
         Application application = applications.findById(applicationId)
                 .orElseThrow(() -> new IllegalArgumentException("no application " + applicationId));
 
+        if (toStatus == ApplicationStatus.PRELIMINARY_ACCEPTED || toStatus == ApplicationStatus.FINAL_ACCEPTED
+                || toStatus == ApplicationStatus.ENROLLED) {
+            // Match the preliminary builder's order: call capacity lock before application write.
+            em.createNativeQuery("SELECT lock_call_admission_capacity(?1)")
+                    .setFlushMode(jakarta.persistence.FlushModeType.COMMIT)
+                    .setParameter(1, application.getCallStudyProgram().getId())
+                    .getSingleResult();
+        }
+
         // Hand the guard its inputs. Transaction-scoped, so they cannot leak to the next
         // user of this pooled connection.
         setLocal("app.actor_role", role.name());

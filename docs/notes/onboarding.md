@@ -117,7 +117,7 @@ src/main/java/mk/ukim/finki/phd/config/SecurityConfig.java
 | Thing | Rule | Example |
 |---|---|---|
 | **Migration** | `V<n>__snake_case.sql`, plain sequential integer. **Claim the number in the group chat first.** Cite the Правилник article in a header comment. **Never edit an applied one** — Flyway checksums them | `V29__prior_education_guard.sql` |
-| **Branch** | `feature/<task-id>-short-name`, using the ID from `TASKS.md`, off `seminars-and-annual-conferences` (PR back into it, never into `main`) | `feature/TX.4-status-timeline` |
+| **Branch** | `feature/<task-id>-short-name`, using the ID from `TASKS.md`, off `develop` (PR back into it, never into `main`) | `feature/TX.4-status-timeline` |
 | **PR title** | Starts with the task ID | `TX.4 — status history timeline` |
 | **Entity** | Singular, matching the table in `@Table(name = ...)` | `AdmissionListEntry` → `admission_list_entry` |
 | **Service** | Interface `XService` in `service/<section>/`, impl `XServiceImpl` in `service/<section>/impl/` | `AppealService` / `AppealServiceImpl` |
@@ -177,6 +177,7 @@ citation and no constraint tests yet.
 | **V42** | the `DEAN` actor; a DEAN signature on the договор must come from a DEAN account (RC.2, Art. 32(2)) |
 | **V43** | a mentor's consent is frozen once it has had legal effect: INITIAL from admission, FINAL from enrollment (RC.10, Art. 31) |
 | **V44** | after enrollment a subject's signature cannot be withdrawn: changes need a молба and the совет (RC.13, Art. 37(3)-(4)) |
+| **V63** | the молба itself (RC.13b): the student or mentor files it, the совет decides, and an approved one releases each subject it drops, once |
 | **V45** | the матичен број is assigned on enrollment, never typed by the student (RC.11, Art. 89(1)) |
 | **V46** | the рок for deciding приговори, between filing and the конечна листа; overdue appeals are flagged, not refused (RC.9, Art. 30) |
 | **V47** | the mentor list: no additions after the рок за пријавување, no withdrawal under a pending candidate, confirmed by the Стручен совет before publication (RC.12, Art. 8, 46) |

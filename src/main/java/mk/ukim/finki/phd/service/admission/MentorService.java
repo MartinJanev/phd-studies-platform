@@ -25,10 +25,8 @@ public interface MentorService {
     List<Mentor> availableToAccredit(Long callStudyProgramId);
 
     /**
-     * Accredit a mentor for a конкурс/programme with {@code slots} places, or change the
-     * count of an existing accreditation. Refuses to drop the count below the places
-     * already taken — the V3 capacity trigger would otherwise be consulted against a
-     * number smaller than the admissions already made.
+     * Accredit a mentor for a programme or change their existing quota. The requested
+     * {@code slots} and the places already taken are shared across the конкурс.
      */
     void accredit(Long callStudyProgramId, Long mentorId, int slots);
 
@@ -60,15 +58,15 @@ public interface MentorService {
     /**
      * A mentor's accreditation on one конкурс/programme.
      *
-     * @param slots "број на места по ментор" — how many candidates they may supervise here
-     * @param used  how many places are already taken, counting the statuses V3 treats as
+     * @param slots "број на места по ментор" — how many candidates they may supervise in the конкурс
+     * @param used  how many places are already taken across the конкурс, counting the statuses treated as
      *              occupying a slot ({@code PRELIMINARY_ACCEPTED}, {@code FINAL_ACCEPTED},
      *              {@code ENROLLED})
      */
     record AccreditedMentor(Long mentorId, String displayName, int slots, long used) {
 
         public long free() {
-            return slots - used;
+            return Math.max(0, slots - used);
         }
     }
 }

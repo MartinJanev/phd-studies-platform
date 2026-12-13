@@ -36,6 +36,8 @@ VALUES (1, 1, 1, 2, 60000, 300, 360, 8.00, 'B2');
 -- mentors: A accredited with 1 slot, B with 2 slots; C exists but is NOT accredited here.
 -- Since V22 the person lives on professor; mentor is the accredited role on top of it.
 -- V23 seeds the catalogue's professors, so these test persons take ids from 901 up.
+-- V57 seeds the elaborate's mentors (ids 1-46); this script uses its own.
+DELETE FROM mentor;
 INSERT INTO professor (id, first_name, last_name, email, title) VALUES
   (901, 'Билјана', 'Тојтовска', 'biljana.test@finki.ukim.mk', 'проф. д-р'),
   (902, 'Слободан', 'Калајџиски', 'slobodan.test@finki.ukim.mk', 'проф. д-р'),

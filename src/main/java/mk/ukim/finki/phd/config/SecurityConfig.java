@@ -46,6 +46,8 @@ public class SecurityConfig {
                 // координатор — so this one /council screen is the совет's alone. Before the
                 // wider rule below, because the first matching rule wins.
                 .requestMatchers("/council/mentor-reports/**").hasRole("SP_COUNCIL")
+                // Art. 37(4) (RC.13b): the молба for changing subjects is decided by the совет.
+                .requestMatchers("/council/subject-changes/**").hasRole("SP_COUNCIL")
                 // Art. 11, 23(1), 27(2): concluding the academic check and forming the листи
                 // are acts of the совет (RC.1, V39). The координатор keeps the queue and
                 // "save" — preparing an assessment — below. Must precede /council/**.
@@ -70,6 +72,9 @@ public class SecurityConfig {
                 // signatory role (V42: only DEAN signs as the dean).
                 .requestMatchers("/enrollment/**")
                     .hasAnyRole("CANDIDATE", "COORDINATOR", "DEAN", "ADMIN_OFFICE", "SYSTEM_ADMIN")
+                // Art. 42(4): the совет organises the conferences; diagram A.1 gives the steps to the
+                // раководител (the координатор, open question #4). Both, scoped to their programmes (V59).
+                .requestMatchers("/activities/**").hasAnyRole("COORDINATOR", "SP_COUNCIL")
                 .requestMatchers("/board/**").hasAnyRole("DOCTORAL_BOARD", "SYSTEM_ADMIN")
                 // Administration/demo tooling
                 .requestMatchers("/admin/**", "/switch-role").hasRole("SYSTEM_ADMIN")

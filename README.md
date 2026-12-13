@@ -7,8 +7,8 @@ Art. 42: doctoral seminars and annual conferences.**
 
 Spring Boot 3.3 · Java 17 · PostgreSQL 17 · Thymeleaf · Flyway
 
-**Current work is on `seminars-and-annual-conferences`;** `main` holds the last release
-(v2.3.0). Branch from, and open pull requests into, `seminars-and-annual-conferences`.
+**Current work is on `develop`;** `main` holds the last release
+(v2.3.0). Branch from, and open pull requests into, `develop`.
 
 ## Start here
 

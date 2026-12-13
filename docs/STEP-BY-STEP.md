@@ -44,7 +44,7 @@ to settle before continuing — half the confusing failures below are just Docke
 ```sh
 git clone https://github.com/MartinJanev/phd-studies-platform.git
 cd phd-studies-platform
-git checkout seminars-and-annual-conferences   # current work; main holds the last release
+git checkout develop   # current work; main holds the last release
 ```
 
 ## 3. Point the build at Java 17
@@ -141,6 +141,8 @@ Every one uses the password **`lozinka`**:
 | `strucen` | Стручен совет за докторски студии | Confirm each programme's mentor list before a конкурс is published; confirm and publish the конечна листа |
 | `dekan` | Декан | Sign the договор за студирање as the dean (Art. 32(2)) |
 | `mentor` | Ментор | Grant Art. 31 consent; pick and sign an accepted candidate's subjects; review assigned doctoral students' annual reports |
+| `mentor2`, `mentor3` | Ментор | Two more accredited mentors (Гушев, Здравкова), for three-member commissions (Art. 42(2)) |
+| `student` | Докторанд (logs in as Кандидат) | Марко, already enrolled under `mentor`: the Art. 42 seminars and conferences (`/my/activities`) |
 | `admin` | Систем администратор | Switch into any role, force a status, edit/delete |
 
 `admin` is the one to use while developing: it can switch roles from the nav bar, so you
@@ -197,12 +199,12 @@ the candidate portal — is the reference for how a screen is built.
 ## 9. Branch
 
 ```sh
-git checkout seminars-and-annual-conferences
+git checkout develop
 git pull
 git checkout -b feature/TX.4-status-timeline
 ```
 
-**Never commit to `main`.** Work branches off `seminars-and-annual-conferences` and merges
+**Never commit to `main`.** Work branches off `develop` and merges
 back into it; that branch goes to `main` as a whole when slice 8 is done. One branch per task. Put the task ID from `TASKS.md` in the
 branch name and the PR title, so the review and the task line up without anyone explaining
 which is which.
@@ -412,7 +414,7 @@ here — rejections are the thing that gets audited, and they are legal acts.
 
 ```sh
 git push -u origin feature/TX.4-status-timeline
-gh pr create --base seminars-and-annual-conferences --fill      # or open it on github.com
+gh pr create --base develop --fill      # or open it on github.com
 ```
 
 **Reviewers are requested automatically** from `.github/CODEOWNERS` (@MartinJanev,
