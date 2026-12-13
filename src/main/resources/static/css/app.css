@@ -386,7 +386,7 @@ form input[type=file] { margin-top: 0.35rem; }
 
 /* On narrow screens keep each record and its actions together. The header
    remains available to assistive technology, and labels use the page language. */
-@media (max-width: 900px) {
+@media screen and (max-width: 900px) {
     .stacked-table, .stacked-table > tbody { display: block; }
     .stacked-table > thead {
         position: absolute;
@@ -431,16 +431,25 @@ form input[type=file] { margin-top: 0.35rem; }
     .stacked-table td:not([data-label]) > a:only-child { display: block; padding: .4rem 0; }
 }
 
-/* --- A42.5c: the printable записник. The first printable document; screens print through
-       their own page, the browser's print dialog, with the navigation hidden. --- */
+/* A42.5c: the printable записник. */
 .minutes .minutes-org { text-align: center; color: var(--muted); margin: 0; }
 .minutes h1 { text-align: center; margin-bottom: 0; }
 .minutes .minutes-sub { text-align: center; margin-top: 0.2rem; }
 .minutes .minutes-outcome { font-size: 1.2rem; margin: 1.2rem 0; }
 .minutes .minutes-draft { color: #b00020; font-weight: 700; text-align: center; border: 2px dashed #b00020; padding: 0.4rem; }
+
+/* Printed forms (О12, A42.2f): the page is the document, without the app around it.
+   Stacking above is screen-only, because an A4 page is narrower than its breakpoint. */
+.form-code { text-align: right; font-weight: 600; }
+.print-page :is(th:first-child, td:nth-child(3)) { white-space: nowrap; } /* the ordinal and the матичен број */
+.signature { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem 2rem; margin-top: 3rem; }
 @media print {
+    @page { size: A4; margin: 18mm; }
+    body { background: none; }
     .nav, .no-print, .notice, .error:not(.minutes-draft) { display: none !important; }
-    body { background: #fff; }
-    .container { box-shadow: none; border: 0; margin: 0; max-width: none; padding: 0; }
+    .container { max-width: none; margin: 0; padding: 0; border: 0; box-shadow: none; overflow: visible; }
+    .print-page h1 { color: inherit; font-size: 1.3rem; text-align: center; }
+    thead { display: table-header-group; }
     tbody tr:hover { background: none; }
+    tr, .signature { break-inside: avoid; }
 }

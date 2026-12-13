@@ -149,7 +149,7 @@ public class AnnualReportController {
                                @RequestParam(required = false) String feedback,
                                RedirectAttributes redirect) {
         try {
-            annualReports.reviewByMentor(reportId, currentUser.requireUsername(),
+            annualReports.reviewByMentor(reportId, currentUser.role().orElseThrow(), currentUser.requireUsername(),
                     approval(decision), feedback);
             redirect.addFlashAttribute("noticeKey", "annual.mentorReviewed");
         } catch (RuntimeException e) {
@@ -159,9 +159,9 @@ public class AnnualReportController {
     }
 
     @GetMapping("/reports")
-    public String coordinatorReports(@RequestParam(required = false) String year, Model model) {
+    public String programmeReports(@RequestParam(required = false) String year, Model model) {
         ActorRole role = currentUser.role().orElseThrow();
-        List<DoctoralAnnualReport> all = annualReports.reportsForCoordinator(null, role, currentUser.requireUsername());
+        List<DoctoralAnnualReport> all = annualReports.reportsForProgramme(null, role, currentUser.requireUsername());
         List<DoctoralAnnualReport> filtered = year == null || year.isBlank() ? all : all.stream()
                 .filter(r -> year.equals(r.getAcademicYear())).toList();
         Set<String> years = new TreeSet<>((a, b) -> b.compareTo(a));
@@ -173,25 +173,26 @@ public class AnnualReportController {
     }
 
     @GetMapping("/reports/{reportId}")
-    public String coordinatorReport(@PathVariable Long reportId, Model model) {
+    public String programmeReport(@PathVariable Long reportId, Model model) {
         ActorRole role = currentUser.role().orElseThrow();
         String username = currentUser.requireUsername();
         // Refused (403) for a координатор bound to other programmes — V36.
-        DoctoralAnnualReport report = annualReports.reportForCoordinator(reportId, role, username);
-        model.addAttribute("mode", "coordinator");
+        DoctoralAnnualReport report = annualReports.reportForProgramme(reportId, role, username);
+        model.addAttribute("mode", "programme");
         model.addAttribute("report", report);
-        model.addAttribute("conferences", annualReports.conferencesForCoordinator(reportId, role, username));
+        model.addAttribute("conferences", annualReports.conferencesForProgramme(reportId, role, username));
+        model.addAttribute("canDecide", annualReports.mayDecide(reportId, role, username));
         model.addAttribute("editable", false);
         return "annual/detail";
     }
 
     @PostMapping("/reports/{reportId}/review")
-    public String coordinatorReview(@PathVariable Long reportId, @RequestParam String decision,
-                                   @RequestParam(required = false) String feedback,
-                                   RedirectAttributes redirect) {
+    public String programmeDecision(@PathVariable Long reportId, @RequestParam String decision,
+                                    @RequestParam(required = false) String feedback,
+                                    RedirectAttributes redirect) {
         try {
-            annualReports.reviewByCoordinator(reportId, currentUser.requireUsername(),
-                    currentUser.role().orElseThrow(), approval(decision), feedback);
+            annualReports.decide(reportId, currentUser.role().orElseThrow(), currentUser.requireUsername(),
+                    approval(decision), feedback);
             redirect.addFlashAttribute("noticeKey", "annual.coordinatorReviewed");
         } catch (RuntimeException e) {
             redirect.addFlashAttribute("errorKey", errorKey(e, "annual.error.review"));

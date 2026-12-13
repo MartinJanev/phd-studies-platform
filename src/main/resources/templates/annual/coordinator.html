@@ -18,7 +18,7 @@
     </form>
     <div class="stats">
         <span><strong th:text="${reports.size()}">0</strong> <span th:text="#{annual.filteredCount}">reports in this view</span></span>
-        <span><strong th:text="${#lists.size(reports.?[status == 'SUPERVISOR_APPROVED'])}">0</strong> <span th:text="#{annual.awaitingCoordinator}">awaiting coordinator review</span></span>
+        <span><strong th:text="${#lists.size(reports.?[status == 'SUPERVISOR_APPROVED'])}">0</strong> <span th:text="#{annual.awaitingCoordinator}">awaiting the final decision</span></span>
         <span><strong th:text="${#lists.size(reports.?[status == 'APPROVED'])}">0</strong> <span th:text="#{annual.approvedCount}">approved</span></span>
     </div>
     <p th:if="${reports.isEmpty()}" th:text="#{annual.emptyCoordinator}">No reports match this selection.</p>

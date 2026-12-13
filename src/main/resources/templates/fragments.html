@@ -42,11 +42,12 @@
                 <a sec:authorize="hasAnyRole('COORDINATOR','SP_COUNCIL','SYSTEM_ADMIN')" th:href="@{/students}" th:text="#{nav.students}">Students</a>
                 <a sec:authorize="hasRole('CANDIDATE')" th:href="@{/my/subject-changes}" th:text="#{nav.mySubjectChanges}">Change of subjects</a>
                 <a sec:authorize="hasRole('SP_COUNCIL')" th:href="@{/council/subject-changes}" th:text="#{nav.councilSubjectChanges}">Subject changes</a>
+                <a sec:authorize="hasRole('SP_COUNCIL')" th:href="@{/council/cross-programme}" th:text="#{nav.councilCrossProgramme}">Subjects from another programme</a>
                 <a sec:authorize="hasRole('CANDIDATE')" th:href="@{/my/progress}" th:text="#{nav.annualReports}">Annual reports</a>
                 <a sec:authorize="hasRole('MENTOR')" th:href="@{/mentor/progress}" th:text="#{nav.mentorReports}">Progress reports</a>
                 <a sec:authorize="hasRole('MENTOR')" th:href="@{/mentor/yearly-reports}" th:text="#{nav.mentorYearlyReports}">Reports to the council</a>
                 <a sec:authorize="hasRole('SP_COUNCIL')" th:href="@{/council/mentor-reports}" th:text="#{nav.councilMentorReports}">Mentors' reports</a>
-                <a th:if="${actingRoleNow == 'COORDINATOR'}" th:href="@{/reports}" th:text="#{nav.coordinatorReports}">Annual reports</a>
+                <a th:if="${actingRoleNow == 'COORDINATOR' or actingRoleNow == 'SP_COUNCIL'}" th:href="@{/reports}" th:text="#{nav.coordinatorReports}">Annual reports</a>
             </div>
         </details>
         <details class="nav-group" name="navigation">
@@ -58,6 +59,7 @@
                 <a sec:authorize="hasAnyRole('COORDINATOR','SP_COUNCIL')" th:href="@{/activities}" th:text="#{nav.activities}">Seminars and conferences</a>
                 <a th:if="${commissionRole}" th:href="@{/commissions}" th:text="#{nav.commissions}">Commissions</a>
                 <a th:if="${commissionRole or actingRoleNow == 'DOCTORAL_BOARD'}" th:href="@{/commissions/sessions}" th:text="#{nav.sessions}">Conference sessions</a>
+                <a sec:authorize="hasAnyRole('COORDINATOR','SYSTEM_ADMIN')" th:href="@{/activities/mentors-without-account}" th:text="#{nav.mentorsWithoutAccount}">Mentors without an account</a>
             </div>
         </details>
         <details class="nav-group admin-menu" name="navigation" sec:authorize="hasRole('SYSTEM_ADMIN')">

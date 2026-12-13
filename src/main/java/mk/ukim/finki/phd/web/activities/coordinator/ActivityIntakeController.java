@@ -18,7 +18,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 
 /**
  * A42.2e, diagram A.1: the organiser receives the пријави of an event, checks the documents,
- * returns one with a reason or accepts it, and orders the accepted conference talks.
+ * returns one with a reason or accepts it, orders the accepted conference talks, and prints О12.
  */
 @Controller
 @RequestMapping("/activities")
@@ -38,6 +38,13 @@ public class ActivityIntakeController {
     public String intake(@PathVariable Long eventId, Model model) {
         model.addAttribute("intake", service.intake(eventId, currentUser.role().orElseThrow(), currentUser.requireUsername()));
         return "activities/intake";
+    }
+
+    /** A42.2f: О12, printed from the browser and sent to the школа за докторски студии outside the system. */
+    @GetMapping("/events/{eventId}/o12")
+    public String o12(@PathVariable Long eventId, Model model) {
+        model.addAttribute("list", service.o12(eventId, currentUser.role().orElseThrow(), currentUser.requireUsername()));
+        return "activities/o12";
     }
 
     @PostMapping("/events/{eventId}/submissions/{id}/return")

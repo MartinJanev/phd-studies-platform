@@ -2,14 +2,17 @@ package mk.ukim.finki.phd.service.progress;
 
 import mk.ukim.finki.phd.model.enumerations.ActorRole;
 import mk.ukim.finki.phd.model.enumerations.HoldGround;
+import mk.ukim.finki.phd.model.enumerations.StudentAttention;
 import mk.ukim.finki.phd.model.enumerations.StudentEndReason;
 import mk.ukim.finki.phd.service.common.AdminService;
+import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -171,7 +174,7 @@ class StudentStatusServiceTest {
     @Test
     void a_hold_stops_the_clock_and_resuming_adds_the_time_on_hold_to_the_deadline() {
         LocalDate from = LocalDate.now().minusDays(100);
-        service.putOnHold(ANA, HoldGround.ILLNESS, " 02-55/3 ", from, COUNCIL, "sovet");
+        service.putOnHold(ANA, HoldGround.ILLNESS, " 02-55/3 ", from, null, COUNCIL, "sovet");
 
         assertThat(status(ANA)).isEqualTo("ON_HOLD");
         assertThat(overview(ANA).clockStopped()).isTrue();
@@ -196,11 +199,11 @@ class StudentStatusServiceTest {
 
     @Test
     void a_hold_needs_a_ground_a_decision_and_a_date_that_is_not_in_the_future() {
-        assertThatThrownBy(() -> service.putOnHold(ANA, null, "02-1", LocalDate.now(), COUNCIL, "sovet"))
+        assertThatThrownBy(() -> service.putOnHold(ANA, null, "02-1", LocalDate.now(), null, COUNCIL, "sovet"))
                 .hasMessage("students.error.holdIncomplete");
-        assertThatThrownBy(() -> service.putOnHold(ANA, HoldGround.FAMILY, "  ", LocalDate.now(), COUNCIL, "sovet"))
+        assertThatThrownBy(() -> service.putOnHold(ANA, HoldGround.FAMILY, "  ", LocalDate.now(), null, COUNCIL, "sovet"))
                 .hasMessage("students.error.decisionRequired");
-        assertThatThrownBy(() -> service.putOnHold(ANA, HoldGround.FAMILY, "02-1", LocalDate.now().plusDays(1),
+        assertThatThrownBy(() -> service.putOnHold(ANA, HoldGround.FAMILY, "02-1", LocalDate.now().plusDays(1), null,
                 COUNCIL, "sovet")).hasMessage("students.error.futureDate");
         assertThat(status(ANA)).isEqualTo("ENROLLED_DOCTORAL");
         assertThat(service.detail(ANA, COUNCIL, "sovet").holds()).isEmpty();
@@ -209,9 +212,9 @@ class StudentStatusServiceTest {
     @Test
     void a_student_on_hold_cannot_be_put_on_hold_again_and_resuming_needs_a_sensible_date() {
         LocalDate from = LocalDate.now().minusDays(10);
-        service.putOnHold(ANA, HoldGround.FAMILY, "02-1", from, COUNCIL, "sovet");
+        service.putOnHold(ANA, HoldGround.FAMILY, "02-1", from, null, COUNCIL, "sovet");
 
-        assertThatThrownBy(() -> service.putOnHold(ANA, HoldGround.FAMILY, "02-2", from, COUNCIL, "sovet"))
+        assertThatThrownBy(() -> service.putOnHold(ANA, HoldGround.FAMILY, "02-2", from, null, COUNCIL, "sovet"))
                 .hasMessage("students.error.wrongStatus");
         assertThatThrownBy(() -> service.interrupt(ANA, null, COUNCIL, "sovet"))
                 .hasMessage("students.error.wrongStatus");
@@ -271,6 +274,81 @@ class StudentStatusServiceTest {
                 .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
     }
 
+    /** A42.0d: whoever enrols starts in semester I, and the semester cannot be taken away. */
+    @Test
+    void every_student_starts_in_semester_one_and_always_has_one() {
+        assertThat(service.students(COUNCIL, "sovet")).hasSize(2).allSatisfy(o -> {
+            assertThat(o.student().getCurrentSemester()).isEqualTo((short) 1);
+            assertThat(o.student().getCurrentStudyYear()).isEqualTo((short) 1);
+        });
+        new TransactionTemplate(txManager).executeWithoutResult(tx -> {
+            jdbc.execute("SET LOCAL session_replication_role = replica");   // past V71's guard, to the CHECK
+            assertThatThrownBy(() -> jdbc.update("UPDATE doctoral_student SET current_semester = NULL WHERE id = 1"))
+                    .hasMessageContaining("student_semester_known_ck");
+            tx.setRollbackOnly();
+        });
+    }
+
+    /** V76: the students V71 left without a semester get the one they are in by now. */
+    @Test
+    void upgrading_calculates_the_semester_of_every_student_without_one() {
+        jdbc.execute("CREATE DATABASE semester_upgrade");
+        String url = POSTGRES.getJdbcUrl().replace("/" + POSTGRES.getDatabaseName(), "/semester_upgrade");
+        var legacy = new JdbcTemplate(new DriverManagerDataSource(url, POSTGRES.getUsername(), POSTGRES.getPassword()));
+        var flyway = Flyway.configure().dataSource(legacy.getDataSource()).locations("classpath:db/migration");
+        flyway.target("75").load().migrate();
+        // Конкурс n started teaching n months ago; application n is on it.
+        legacy.execute("""
+            SET LOCAL session_replication_role = replica;
+            INSERT INTO call (id, academic_year, name, name_en, status, teaching_starts_on, submission_deadline,
+                              preliminary_list_date, appeal_deadline, final_list_date, enrollment_deadline)
+            SELECT m, (1000 + m) || '/' || (1001 + m), 'C', 'C', 'DRAFT', (CURRENT_DATE - make_interval(months => m))::date,
+                   DATE '2015-04-30', DATE '2015-05-15', DATE '2015-05-25', DATE '2015-06-10', DATE '2015-09-15'
+              FROM unnest(ARRAY[0, 5, 6, 26, 80]) m;
+            INSERT INTO study_program (id, code, name, name_en, duration_years, total_ects)
+            VALUES (901, 'UP', 'П', 'P', 3, 180);
+            INSERT INTO call_study_program (id, call_id, study_program_id, available_slots, tuition_amount,
+                                            ects_min, ects_min_integrated, gpa_min, english_level_min)
+            SELECT id, id, 901, 5, 60000, 300, 360, 8.00, 'B2' FROM call WHERE academic_year LIKE '10%';
+            INSERT INTO application (id, candidate_id, call_study_program_id, application_code, status, submitted_at)
+            SELECT n, n, csp, 'UP-' || n, 'ENROLLED', now()
+              FROM unnest(ARRAY[0, 5, 6, 26, 80, 26, 26, 26, 26]) WITH ORDINALITY AS a(csp, n);
+            INSERT INTO doctoral_student (id, application_id, matriculation_number, current_semester,
+                                          academic_status, ended_reason)
+            SELECT n, n, 'M-' || n, CASE WHEN n = 8 THEN 4 END,
+                   CASE n WHEN 6 THEN 'ON_HOLD' WHEN 9 THEN 'ENDED' ELSE 'ENROLLED_DOCTORAL' END,
+                   CASE n WHEN 9 THEN 'BY_LAW' END
+              FROM generate_series(1, 9) n;
+            -- 6 has been on hold for the last 12 months; 7 was interrupted for 12 and came back.
+            INSERT INTO doctoral_student_hold (doctoral_student_id, ground, decision_ref, started_on)
+            VALUES (6, 'ILLNESS', '02-1', (CURRENT_DATE - interval '12 months')::date);
+            INSERT INTO doctoral_student_status_change
+                (doctoral_student_id, from_status, to_status, actor_role, actor_user, changed_at)
+            VALUES (7, 'ENROLLED_DOCTORAL', 'INTERRUPTED', 'SP_COUNCIL', 'sovet', now() - interval '14 months'),
+                   (7, 'INTERRUPTED', 'ENROLLED_DOCTORAL', 'SP_COUNCIL', 'sovet', now() - interval '2 months');
+            """);
+
+        flyway.target("76").load().migrate();
+
+        assertThat(legacy.queryForList("""
+                SELECT id || ':' || COALESCE(current_semester::text, '-') || '/' || COALESCE(current_study_year::text, '-')
+                  FROM doctoral_student ORDER BY id
+                """, String.class)).containsExactly(
+                "1:1/1", "2:1/1",   // just started; five months in
+                "3:2/1",            // six months in
+                "4:5/3",            // 26 months in: the third year, semester V
+                "5:6/3",            // there is none after VI
+                "6:3/2", "7:3/2",   // 26 months, of which 12 on hold or interrupted
+                "8:4/2",            // recorded by staff: kept
+                "9:-/-");           // the status ended
+        assertThat(legacy.queryForList("SELECT student_id FROM student_semester_change "
+                + "WHERE actor_role = 'SYSTEM' AND note LIKE 'Пресметано%' ORDER BY student_id", Long.class))
+                .as("marked as calculated, and only those").containsExactly(1L, 2L, 3L, 4L, 5L, 6L, 7L);
+        // V71's guard is on again: a change still needs an actor and a reason.
+        assertThatThrownBy(() -> legacy.update("UPDATE doctoral_student SET current_semester = 2 WHERE id = 1"))
+                .hasStackTraceContaining("student_semester_guard_tg");
+    }
+
     // ---- Art. 79: прекин -------------------------------------------------------
 
     @Test
@@ -281,11 +359,93 @@ class StudentStatusServiceTest {
         assertThat(overview(ANA).clockStopped()).isFalse();
         assertThat(overview(ANA).deadline()).isEqualTo(LocalDate.of(2030, 10, 1));
         // There is no move between прекин and мирување.
-        assertThatThrownBy(() -> service.putOnHold(ANA, HoldGround.FAMILY, "02-1", LocalDate.now(), COUNCIL, "sovet"))
+        assertThatThrownBy(() -> service.putOnHold(ANA, HoldGround.FAMILY, "02-1", LocalDate.now(), null, COUNCIL, "sovet"))
                 .hasMessage("students.error.wrongStatus");
 
         service.resume(ANA, null, null, COUNCIL, "sovet");   // Art. 79(3); no date needed
         assertThat(status(ANA)).isEqualTo("ENROLLED_DOCTORAL");
+    }
+
+    // ---- what arises by itself, and is only pointed out ---------------------------
+
+    private List<StudentAttention> attention(long id) {
+        return overview(id).attention();
+    }
+
+    private void teachingStarted(LocalDate on) {
+        jdbc.update("UPDATE call SET published_on = LEAST(published_on, ?), teaching_starts_on = ? WHERE id = 1",
+                on.minusMonths(7), on);
+    }
+
+    /** Art. 76(2)–(3): Бојан's рок ran out in 2021; nobody ended the status, and nothing does it alone. */
+    @Test
+    void a_deadline_that_is_near_or_past_is_pointed_out_and_ends_nothing() {
+        teachingStarted(LocalDate.now().minusYears(6).plusMonths(7));
+        assertThat(attention(ANA)).doesNotContain(StudentAttention.DEADLINE_NEAR);
+        teachingStarted(LocalDate.now().minusYears(6).plusMonths(5));
+        assertThat(attention(ANA)).contains(StudentAttention.DEADLINE_NEAR);
+
+        assertThat(attention(BOJAN)).contains(StudentAttention.DEADLINE_EXPIRED)
+                .doesNotContain(StudentAttention.DEADLINE_NEAR);
+        assertThat(status(BOJAN)).isEqualTo("ENROLLED_DOCTORAL");
+        service.end(BOJAN, StudentEndReason.DEADLINE_EXPIRED, null, COUNCIL, "sovet");
+        assertThat(attention(BOJAN)).isEmpty();
+    }
+
+    /** Art. 78(3)–(4): 15 days after the date the мирување was granted until, if it names one. */
+    @Test
+    void a_hold_not_reactivated_in_fifteen_days_is_pointed_out() {
+        LocalDate from = LocalDate.now().minusDays(100);
+        assertThatThrownBy(() -> service.putOnHold(ANA, HoldGround.ILLNESS, "02-1", from, from.minusDays(1),
+                COUNCIL, "sovet")).hasMessage("students.error.expectedEnd");
+
+        service.putOnHold(ANA, HoldGround.ILLNESS, "02-1", from, LocalDate.now().minusDays(15), COUNCIL, "sovet");
+        assertThat(attention(ANA)).isEmpty();   // the fifteenth day is still in time
+        jdbc.update("UPDATE doctoral_student_hold SET expected_end_on = expected_end_on - 1");
+        assertThat(attention(ANA)).containsExactly(StudentAttention.HOLD_NOT_REACTIVATED);
+        jdbc.update("UPDATE doctoral_student_hold SET expected_end_on = NULL");
+        assertThat(attention(ANA)).isEmpty();   // the decision named no date
+        assertThat(status(ANA)).isEqualTo("ON_HOLD");
+    }
+
+    /** Art. 79(1): more than three semesters, when both readings of question #15 agree. */
+    @Test
+    void more_than_three_semesters_without_a_new_one_is_pointed_out() {
+        teachingStarted(LocalDate.now().minusMonths(17));
+        assertThat(attention(ANA)).isEmpty();
+        teachingStarted(LocalDate.now().minusMonths(19));
+        assertThat(attention(ANA)).containsExactly(StudentAttention.NO_NEW_SEMESTER);
+        assertThat(service.students(COUNCIL, "sovet")).filteredOn(o -> o.student().getId() == ANA)
+                .singleElement().satisfies(o ->
+                        assertThat(o.attention()).containsExactly(StudentAttention.NO_NEW_SEMESTER));
+
+        // Coming back from a прекин starts the count again, and so does a recorded semester.
+        service.interrupt(ANA, null, COUNCIL, "sovet");
+        assertThat(attention(ANA)).isEmpty();
+        service.resume(ANA, null, null, COUNCIL, "sovet");
+        assertThat(attention(ANA)).isEmpty();
+        jdbc.update("UPDATE doctoral_student_status_change SET changed_at = now() - interval '19 months'");
+        assertThat(attention(ANA)).containsExactly(StudentAttention.NO_NEW_SEMESTER);
+        service.recordSemester(ANA, (short) 2, "Registration", ActorRole.COORDINATOR, "koordinator");
+        assertThat(attention(ANA)).isEmpty();
+
+        // Nothing to enrol in after VI.
+        service.recordSemester(ANA, (short) 6, "Registration", ActorRole.COORDINATOR, "koordinator");
+        jdbc.update("UPDATE student_semester_change SET changed_at = now() - interval '19 months'");
+        assertThat(attention(ANA)).isEmpty();
+    }
+
+    /** Art. 86(2), V75: the mentor's place comes back when the status ends, and only then. */
+    @Test
+    void an_ended_status_frees_the_mentors_place() {
+        String taken = "SELECT mentor_places_taken(1, 1, NULL)";
+        assertThat(jdbc.queryForObject(taken, Integer.class)).isEqualTo(1);
+        service.interrupt(ANA, null, COUNCIL, "sovet");
+        assertThat(jdbc.queryForObject(taken, Integer.class)).as("Art. 79(2) is RC.16").isEqualTo(1);
+
+        service.end(ANA, StudentEndReason.BY_LAW, "withdrew", COUNCIL, "sovet");
+
+        assertThat(jdbc.queryForObject(taken, Integer.class)).isZero();
     }
 
     // ---- Art. 86: престанок ----------------------------------------------------
@@ -323,7 +483,7 @@ class StudentStatusServiceTest {
 
     @Test
     void a_hold_that_is_not_reactivated_ends_the_status_and_closes_the_period() {
-        service.putOnHold(ANA, HoldGround.FINANCIAL, "02-1", LocalDate.now().minusDays(30), COUNCIL, "sovet");
+        service.putOnHold(ANA, HoldGround.FINANCIAL, "02-1", LocalDate.now().minusDays(30), null, COUNCIL, "sovet");
 
         service.end(ANA, StudentEndReason.NOT_REACTIVATED, null, COUNCIL, "sovet");
 
@@ -380,7 +540,7 @@ class StudentStatusServiceTest {
         asCouncil("UPDATE doctoral_student SET academic_status = 'INTERRUPTED' WHERE id = 1");
         assertThatThrownBy(() -> asCouncil("UPDATE doctoral_student SET academic_status = 'ON_HOLD' WHERE id = 1"))
                 .hasMessageContaining("illegal student status change");
-        service.putOnHold(BOJAN, HoldGround.FAMILY, "02-1", LocalDate.now(), COUNCIL, "sovet");
+        service.putOnHold(BOJAN, HoldGround.FAMILY, "02-1", LocalDate.now(), null, COUNCIL, "sovet");
         assertThatThrownBy(() -> asCouncil("UPDATE doctoral_student SET academic_status = 'ENROLLED_DOCTORAL' WHERE id = 2"))
                 .hasMessageContaining("must be closed");
         // Ended is final, and its reason is not rewritten afterwards.

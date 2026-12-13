@@ -24,7 +24,7 @@ See [question 13](open-regulatory-questions.md#13-which-semester-is-the-student-
 for the manual semester record, how reminders use it and the open decisions on eligibility.
 Before enforcing a new submission rule, confirm the re-enrolment process with the student
 office and council, then check the rule against a repeat, a return from leave and an
-existing student whose semester has yet to be recorded.
+older student whose semester was calculated and not confirmed (V76).
 
 ## Decisions to confirm before or while building
 
@@ -44,7 +44,8 @@ existing student whose semester has yet to be recorded.
 | A42.5a | **Provisional in V78:** a change of the outcome **or of its note** before it is final clears every signature and makes a new version of the record (a signature attests the whole record, note included, as A42.4a does for a new seminar upload); a change of whitespace only is not a change; once the commission has recorded an outcome, the student can no longer withdraw |
 | A42.5d | A retake is any later OPEN event of the same activity, with no limit on attempts (#11). „Later“ is not checked by date: the failed event is HELD by then, and V60 allows one live submission per student and event |
 | A42.2a | **Settled 2026-12-13:** the proposed status names were confirmed as written and are in V60 |
-| A42.4e | Is the seminar записник the same document as the рецензија? (A42.0b) |
+| A42.4a, A42.4e | Is the seminar записник the same document as the рецензија? (#24) Settle it before A42.4a |
+| A42.2b, A42.2e | May a returned submission be corrected after the deadline? Today it cannot be, and stays stuck (#26) |
 | A42.3c | Which council approves the seminar commission: the Совет на студиската програма (Art. 42(2), encoded) or the Стручен совет (diagram A.3)? (#9) |
 | A42.1b | Does a seminar event need SCHEDULED / PUBLISHED at all, or only OPEN → CLOSED → ARCHIVED? **Encoded in V59:** a seminar may take them or go CLOSED → HELD; dropping the longer path is one DELETE of edge rows |
 | A42.0d | Who advances the student's semester, how pauses and repeats are handled, and whether the activity check is "equal" or "at least" (#13) |
@@ -54,7 +55,7 @@ existing student whose semester has yet to be recorded.
 Known gaps, not defects. None is built here; each names the task or decision it waits on.
 
 - **Members do not see the commissions they sit on.** `/commissions` is open to `MENTOR`, `COORDINATOR` and `SP_COUNCIL`. A `DOCTORAL_BOARD` member (the school's representative) cannot open it, and a mentor sees only their own students' commissions. A member's own view belongs to the review and session screens (A42.4, A42.5b). **Since V78** a conference member, the school's representative included, works from `/commissions/sessions`; the seminar view is still A42.4's.
-- **No `member_only` edge exists yet.** V77's guard is ready, but the review and outcome edges are seeded by A42.4/A42.5. Each one needs a row per role that may take it, because the member must act in the edge's role. **Since V78** the conference outcome edges exist; the seminar review edges are still A42.4's.
+- **Seminar review remains open.** V77 checks approved commission membership for `member_only` transitions. V78 adds the conference outcomes. A42.4 still needs a row for each role allowed to review a seminar.
 - **One person, two accounts.** A MENTOR account holds no other role (V11), so a professor who is also a coordinator or council member has two accounts. `commission_member_uq` is per account, so the same person could fill two seats of a seminar commission. A conference commission cannot, because its three seats need three different roles. The fix needs a person identity across accounts, which the schema does not have.
 - **Membership is checked when a member is added.** An account deactivated afterwards stays on the commission and is not rechecked at proposal or approval.
 - **An approved commission is final.** A later change of the student's mentor or the event's school representative is not reflected, and a member cannot be replaced (provisional, above).
@@ -66,7 +67,7 @@ Known gaps, not defects.
 
 - **The session needs its date to have come.** `held_on` must be in the past, and PUBLISHED needs it at least `notice_days_min` ahead (V70). The demo cannot reach a session without moving time; the tests move `held_on` with the triggers off.
 - **A candidate without an approved commission blocks → HELD.** No outcome can be recorded without one (for example a mentor with no account, E3). The ways out are forming the commission, or the student's withdrawal before an outcome is recorded. There is no organiser override.
-- **The записник is a printed page.** It is rendered only from the persisted outcome and signatures and printed by the browser; no PDF is stored, and a signature is the member's authenticated action (compare #18). It is the first printable document in the project; its print CSS is in `app.css` for A42.2f and A42.4e to reuse.
+- **The записник is a printed page.** The browser prints the recorded outcome and signatures using the same print styles as О12. No PDF is stored. Each signature is the member's authenticated action (compare #18).
 - **Filed to the досие, partly.** The student reaches their записник from `/my/activities`, and members and organisers from the session. The staff досие page (`/students/**`) and `ADMIN_OFFICE` get it with A42.6b.
 - **The индекс signature (#10) is not a step**, and no e-mail is sent on an outcome (E5).
 - **Members of several commissions.** A member sees and signs only the candidates whose commission they sit on; the school's representative and the coordinator sit on all of an event's commissions, a mentor on their own students' only.

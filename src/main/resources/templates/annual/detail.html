@@ -16,7 +16,7 @@
         <strong th:text="#{annual.mentorFeedback}">Mentor feedback</strong><br><span th:text="${report.mentorFeedback}">Feedback</span>
     </p>
     <p th:if="${mode == 'student' and report.coordinatorFeedback != null}" class="notice">
-        <strong th:text="#{annual.coordinatorFeedback}">Coordinator feedback</strong><br><span th:text="${report.coordinatorFeedback}">Feedback</span>
+        <strong th:text="#{annual.coordinatorFeedback}">Comment on the final decision</strong><br><span th:text="${report.coordinatorFeedback}">Feedback</span>
     </p>
 
     <form th:if="${mode == 'student' and editable}" method="post"
@@ -91,13 +91,15 @@
         <form method="post" th:action="@{/mentor/progress/{id}/review(id=${report.id})}">
             <label for="mentorFeedback" th:text="#{annual.feedback}">Feedback (required when requesting changes)</label>
             <textarea id="mentorFeedback" name="feedback" rows="4" maxlength="10000"></textarea>
-            <button type="submit" name="decision" value="approve" th:text="#{annual.approveForCoordinator}">Approve for coordinator</button>
+            <button type="submit" name="decision" value="approve" th:text="#{annual.approveForCoordinator}">Approve and pass on for the final decision</button>
             <button class="btn small danger" type="submit" name="decision" value="return" th:text="#{annual.returnToStudent}">Return for changes</button>
         </form>
     </section>
 
-    <section th:if="${mode == 'coordinator' and report.status == 'SUPERVISOR_APPROVED'}">
-        <h2 th:text="#{annual.coordinatorDecision}">Coordinator review</h2>
+    <p class="hint" th:if="${mode == 'programme' and report.status == 'SUPERVISOR_APPROVED' and !canDecide}"
+       th:text="#{annual.error.notYourDecision}">Your role does not make the final decision.</p>
+    <section th:if="${mode == 'programme' and canDecide}">
+        <h2 th:text="#{annual.coordinatorDecision}">Final decision</h2>
         <form method="post" th:action="@{/reports/{id}/review(id=${report.id})}">
             <label for="coordinatorFeedback" th:text="#{annual.feedback}">Feedback (required when requesting changes)</label>
             <textarea id="coordinatorFeedback" name="feedback" rows="4" maxlength="10000"></textarea>
@@ -108,11 +110,11 @@
 
     <p th:if="${report.mentorReviewedBy != null}"><span th:text="#{annual.mentorReviewedBy}">Mentor review</span>:
         <span th:text="${report.mentorReviewedBy}">mentor</span> · <span th:text="${#temporals.format(report.mentorReviewedAt, 'dd.MM.yyyy HH:mm')}">date</span></p>
-    <p th:if="${report.coordinatorReviewedBy != null}"><span th:text="#{annual.coordinatorReviewedBy}">Coordinator review</span>:
+    <p th:if="${report.coordinatorReviewedBy != null}"><span th:text="#{annual.coordinatorReviewedBy}">Final decision</span>:
         <span th:text="${report.coordinatorReviewedBy}">coordinator</span> · <span th:text="${#temporals.format(report.coordinatorReviewedAt, 'dd.MM.yyyy HH:mm')}">date</span></p>
     <p><a th:if="${mode == 'student'}" th:href="@{/my/progress}" th:text="#{annual.back}">Back</a>
        <a th:if="${mode == 'mentor'}" th:href="@{/mentor/progress}" th:text="#{annual.back}">Back</a>
-       <a th:if="${mode == 'coordinator'}" th:href="@{/reports}" th:text="#{annual.back}">Back</a></p>
+       <a th:if="${mode == 'programme'}" th:href="@{/reports}" th:text="#{annual.back}">Back</a></p>
 </main>
 </body>
 </html>

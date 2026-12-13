@@ -1,0 +1,17 @@
+<!DOCTYPE html>
+<!--/* Parameters: ActivityNotifications.eventOpen. Read by students and mentors alike. */-->
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{mail/_layout :: mail(~{::title}, ~{::content})}">
+<head>
+    <title th:with="activity=#{${'mail.activity.' + kind}(${ordinal})}, until=${#temporals.format(T(java.time.LocalDateTime).parse(deadline), 'dd.MM.yyyy HH:mm')}"
+           th:text="#{mail.event-open.subject(${activity}, ${until})}">Applications open</title>
+</head>
+<body>
+<div th:fragment="content"
+     th:with="activity=#{${'mail.activity.' + kind}(${ordinal})}, until=${#temporals.format(T(java.time.LocalDateTime).parse(deadline), 'dd.MM.yyyy HH:mm')}">
+    <p th:text="#{mail.event-open.intro(${activity}, ${academicYear})}">Applications are open.</p>
+    <p><strong th:text="#{mail.event-open.deadline(${until})}">Deadline: 20.03.2027 23:59</strong></p>
+    <p th:text="#{mail.event-open.student}">For students.</p>
+    <p th:text="#{mail.event-open.mentor}">For mentors.</p>
+</div>
+</body>
+</html>

@@ -3,23 +3,33 @@ package mk.ukim.finki.phd.service.activities.impl;
 import mk.ukim.finki.phd.model.activities.ActivityDefinition;
 import mk.ukim.finki.phd.model.activities.ActivityEvent;
 import mk.ukim.finki.phd.model.common.AppUser;
+import mk.ukim.finki.phd.model.common.Application;
+import mk.ukim.finki.phd.model.enrollment.DoctoralStudent;
 import mk.ukim.finki.phd.model.enumerations.ActivityEventStatus;
 import mk.ukim.finki.phd.model.enumerations.ActorRole;
 import mk.ukim.finki.phd.repository.activities.ActivityDefinitionRepository;
 import mk.ukim.finki.phd.repository.activities.ActivityEventRepository;
 import mk.ukim.finki.phd.repository.activities.ActivityEventStatusChangeRepository;
 import mk.ukim.finki.phd.repository.common.AppUserRepository;
+import mk.ukim.finki.phd.repository.enrollment.DoctoralStudentRepository;
 import mk.ukim.finki.phd.service.activities.ActivityEventService;
 import mk.ukim.finki.phd.service.activities.ActivityEventTransitionService;
+import mk.ukim.finki.phd.service.activities.ActivityNotifications;
+import mk.ukim.finki.phd.service.common.NotificationService;
+import mk.ukim.finki.phd.service.common.NotificationService.Recipient;
 import mk.ukim.finki.phd.service.common.ProgrammeAccess;
 import mk.ukim.finki.phd.service.common.ProgrammeScope;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.EnumMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 @Service
 public class ActivityEventServiceImpl implements ActivityEventService {
@@ -30,16 +40,21 @@ public class ActivityEventServiceImpl implements ActivityEventService {
     private final AppUserRepository users;
     private final ActivityEventTransitionService transitions;
     private final ProgrammeAccess programmeAccess;
+    private final DoctoralStudentRepository students;
+    private final NotificationService notifications;
 
     public ActivityEventServiceImpl(ActivityDefinitionRepository definitions, ActivityEventRepository events,
                                     ActivityEventStatusChangeRepository history, AppUserRepository users,
-                                    ActivityEventTransitionService transitions, ProgrammeAccess programmeAccess) {
+                                    ActivityEventTransitionService transitions, ProgrammeAccess programmeAccess,
+                                    DoctoralStudentRepository students, NotificationService notifications) {
         this.definitions = definitions;
         this.events = events;
         this.history = history;
         this.users = users;
         this.transitions = transitions;
         this.programmeAccess = programmeAccess;
+        this.students = students;
+        this.notifications = notifications;
     }
 
     @Override
@@ -116,6 +131,29 @@ public class ActivityEventServiceImpl implements ActivityEventService {
         // The pending edits and the status reach the database as one UPDATE (the funnel sets
         // its actor without flushing), so the guard sees the date it is asked to require.
         transitions.transition(eventId, toStatus, role, actorUser, StringUtils.hasText(input.note()) ? input.note() : null);
+        if (toStatus == ActivityEventStatus.OPEN) {
+            announce(event);
+        }
+    }
+
+    /**
+     * Diagram A.1: the announcement goes „до сите студенти (и нивните ментори)“, with the deadline.
+     * In the step's transaction, so an event that did not open tells no one. A mentor without an
+     * account is on /activities/mentors-without-account instead (A42.8f).
+     */
+    private void announce(ActivityEvent event) {
+        ActivityDefinition d = event.getDefinition();
+        Set<Recipient> recipients = new LinkedHashSet<>();
+        for (DoctoralStudent student : students.findWithOpenObligation(d.getId())) {
+            Application application = student.getApplication();
+            recipients.add(Recipient.candidate(application.getCandidate().getId()));
+            if (application.getProposedMentorId() != null) {
+                recipients.add(Recipient.mentor(application.getProposedMentorId()));
+            }
+        }
+        notifications.enqueue(ActivityNotifications.eventOpen(event.getId(), d.activityKind(), d.getOrdinal(),
+                event.getAcademicYear(),
+                LocalDateTime.ofInstant(event.getSubmissionDeadline(), ZoneId.systemDefault())), recipients);
     }
 
     private ActivityEvent scoped(Long eventId, ActorRole role, String actorUser) {

@@ -1,6 +1,7 @@
 package mk.ukim.finki.phd.service.enrollment;
 
 import mk.ukim.finki.phd.model.enrollment.Course;
+import mk.ukim.finki.phd.model.enrollment.CrossProgrammeReview;
 import mk.ukim.finki.phd.subjects.SelectionRules;
 
 import java.math.BigDecimal;
@@ -50,6 +51,8 @@ public interface SubjectEnrolmentService {
      * @param semesters   one entry per semester that carries courses (I and II)
      * @param available   courses not yet chosen, grouped by catalogue for the pickers
      * @param rules       the elaborate's four rules, evaluated over the whole selection
+     * @param councilReview the совет's review that covers this selection (rule 4); null while
+     *                    there is none, whether or not one is needed
      */
     record SubjectSelection(Long applicationId,
                             String candidateName,
@@ -59,7 +62,8 @@ public interface SubjectEnrolmentService {
                             List<Semester> semesters,
                             List<CourseGroup> available,
                             SelectionRules.Evaluation rules,
-                            boolean frozen) {
+                            boolean frozen,
+                            CrossProgrammeReview councilReview) {
 
         public boolean anySigned() {
             return semesters.stream().flatMap(s -> s.subjects().stream()).anyMatch(EnrolledSubject::signed);

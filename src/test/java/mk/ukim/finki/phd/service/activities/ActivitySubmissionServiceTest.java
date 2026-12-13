@@ -182,6 +182,27 @@ class ActivitySubmissionServiceTest {
                 """, String.class, submission)).isEqualTo("Недостасува потпис.");
     }
 
+    /** A42.8e: in the return's transaction, so a refused return tells no one. */
+    @Test
+    void a_return_tells_the_student_why_and_a_refused_one_tells_no_one() {
+        assertThatThrownBy(() -> service.returnToStudent(submission, "Сè уште е нацрт.", ActorRole.COORDINATOR, "koordinator"))
+                .isInstanceOf(TransitionNotAllowedException.class);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM notification_outbox", Long.class)).isZero();
+
+        submitAs(submission, "student");
+        service.returnToStudent(submission, " Недостасува потпис. ", ActorRole.COORDINATOR, "koordinator");
+
+        assertThat(jdbc.queryForMap("""
+                SELECT u.username, o.template, o.source_type, o.source_id, o.params->>'reason' AS reason,
+                       o.params->>'kind' AS kind, o.params->>'academicYear' AS year
+                  FROM notification_outbox o JOIN app_user u ON u.id = o.recipient_user_id
+                """)).containsEntry("username", "student").containsEntry("template", "submission-returned")
+                .containsEntry("source_type", "activity_submission").containsEntry("source_id", submission)
+                .containsEntry("reason", "Недостасува потпис.").containsEntry("kind", "CONFERENCE")
+                .containsEntry("year", "2098/2099");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM in_app_notice", Long.class)).isEqualTo(1);
+    }
+
     @Test
     void accepted_conference_talks_form_the_agenda_and_can_be_reordered() {
         long bojans = jdbc.queryForObject("""
@@ -307,5 +328,76 @@ class ActivitySubmissionServiceTest {
         assertThat(jdbc.queryForObject("SELECT prerequisite_submission_id FROM activity_submission WHERE id = ?",
                 Long.class, id)).isEqualTo(paper);
         assertThat(service.view(id, "student").prerequisiteOptions()).extracting(s -> s.getId()).containsExactly(paper);
+    }
+
+    // ---- A42.2f: О12 -----------------------------------------------------------------
+
+    private void stepKonf1(String to) {
+        new TransactionTemplate(txManager).executeWithoutResult(tx -> {
+            jdbc.execute("SET LOCAL app.actor_role = 'COORDINATOR'");
+            jdbc.execute("SET LOCAL app.actor_user = 'koordinator'");
+            jdbc.update("UPDATE activity_event SET status = ? WHERE id = ?", to, konf1);
+        });
+    }
+
+    private void mentorOfMarko() {
+        long mentor = jdbc.queryForObject("""
+            WITH p AS (INSERT INTO professor (first_name, last_name, title) VALUES ('О12', 'Ментор', 'д-р') RETURNING id)
+            INSERT INTO mentor (professor_id) SELECT id FROM p RETURNING id""", Long.class);
+        new TransactionTemplate(txManager).executeWithoutResult(tx -> {
+            jdbc.execute("SET LOCAL session_replication_role = replica");
+            jdbc.update("UPDATE application SET proposed_mentor_id = ? WHERE id = 1", mentor);
+        });
+    }
+
+    @Test
+    void the_o12_lists_the_accepted_in_agenda_order_and_counts_the_unchecked() {
+        mentorOfMarko();
+        long bojans = service.startDraft(konf1, "Втор труд", "bojan");
+        service.submit(submission, "student");
+        service.submit(bojans, "bojan");
+        service.accept(submission, ActorRole.COORDINATOR, "koordinator");
+        stepKonf1("CLOSED");
+
+        var before = service.o12(konf1, ActorRole.COORDINATOR, "koordinator");
+        assertThat(before.students()).containsExactly(new ActivitySubmissionService.RegisteredStudent(
+                "Марко Николов", "M-1", "д-р О12 Ментор", "Преглед на литературата"));
+        assertThat(before.unchecked()).isEqualTo(1);
+
+        service.accept(bojans, ActorRole.COORDINATOR, "koordinator");
+        service.moveOnAgenda(bojans, true, ActorRole.COORDINATOR, "koordinator");
+        var after = service.o12(konf1, ActorRole.COORDINATOR, "koordinator");
+        assertThat(after.students()).extracting(r -> r.matriculationNumber()).containsExactly("M-2", "M-1");
+        assertThat(after.students().get(0).mentor()).isNull();
+        assertThat(after.unchecked()).isZero();
+    }
+
+    @Test
+    void returned_and_withdrawn_applications_are_not_on_the_o12() {
+        long bojans = service.startDraft(konf1, "Втор труд", "bojan");
+        service.submit(submission, "student");
+        service.submit(bojans, "bojan");
+        service.returnToStudent(submission, "Недостасува О11-ГК.", ActorRole.COORDINATOR, "koordinator");
+        service.accept(bojans, ActorRole.COORDINATOR, "koordinator");
+        service.withdraw(bojans, "bojan");
+        stepKonf1("CLOSED");
+
+        var list = service.o12(konf1, ActorRole.COORDINATOR, "koordinator");
+        assertThat(list.students()).isEmpty();
+        assertThat(list.unchecked()).isZero();
+    }
+
+    @Test
+    void there_is_no_o12_before_the_deadline_for_a_seminar_or_for_another_programme() {
+        assertThatThrownBy(() -> service.o12(konf1, ActorRole.COORDINATOR, "koordinator"))
+                .isInstanceOf(IllegalStateException.class);
+        stepKonf1("CLOSED");
+        assertThatThrownBy(() -> service.o12(konf1, ActorRole.COORDINATOR, "drug"))
+                .isInstanceOf(AccessDeniedException.class);
+        long seminar = jdbc.queryForObject("""
+            INSERT INTO activity_event (definition_id, academic_year)
+            SELECT id, '2098/2099' FROM activity_definition WHERE code = 'СЕМ-1' RETURNING id""", Long.class);
+        assertThatThrownBy(() -> service.o12(seminar, ActorRole.COORDINATOR, "koordinator"))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 }

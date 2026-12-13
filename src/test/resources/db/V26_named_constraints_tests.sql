@@ -3,7 +3,7 @@
 -- database.
 --
 -- The doctoral student's yearly report: one per student and academic year, moved through its
--- states by the student, the mentor and the coordinator, every move audited; the external
+-- states by the student, the mentor and the council (V74), every move audited; the external
 -- conferences in it are changed only while the report is editable. (V26 cites no article:
 -- open question #14.)
 --
@@ -87,8 +87,8 @@ SELECT expect_rejected_by('a report is a student''s who exists',
 SELECT expect_rejected_by('for an academic year YYYY/YYYY+1',
   'doctoral_annual_report_year_ck',
   $$INSERT INTO doctoral_annual_report (doctoral_student_id, academic_year) VALUES (901, '2099/2101')$$);
-SELECT expect_rejected_by('in one of the six report states',
-  'doctoral_annual_report_status_ck',
+SELECT expect_rejected_by('a report uses a known status',
+  'doctoral_annual_report_status_fk',
   $$INSERT INTO doctoral_annual_report (doctoral_student_id, academic_year, status) VALUES (901, '2099/2100', 'PUBLISHED')$$);
 SELECT expect_rejected_by('one report per student and year',
   'doctoral_annual_report_student_year_uq',
@@ -99,13 +99,13 @@ SELECT expect_rejected_by('one report per student and year',
 SELECT expect_rejected_by('a move names its actor',
   'doctoral_annual_report_status_guard',
   $$UPDATE doctoral_annual_report SET status = 'SUBMITTED' WHERE id = 901$$);
-SET app.report_actor_role = 'CANDIDATE'; SET app.report_actor_user = 'c901';
+SET app.actor_role = 'CANDIDATE'; SET app.actor_user = 'c901';
 SELECT expect_rejected_by('the student cannot approve their own report',
   'doctoral_annual_report_status_guard',
   $$UPDATE doctoral_annual_report SET status = 'APPROVED' WHERE id = 901$$);
 SELECT expect_accept('the student submits it',
   $$UPDATE doctoral_annual_report SET status = 'SUBMITTED' WHERE id = 901$$);
-RESET app.report_actor_role; RESET app.report_actor_user;
+RESET app.actor_role; RESET app.actor_user;
 
 \echo ''
 \echo '=================== doctoral_annual_report_status_change: the audit row ==================='

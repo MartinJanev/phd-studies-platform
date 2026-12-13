@@ -335,7 +335,8 @@ back; the remedy is `WITHDRAWN` and a fresh application.
 
 ---
 
-> **#9–#13 belong to the Art. 42 module** (докторски семинари и годишни конференции).
+> **#9–#13 belong to the Art. 42 module** (докторски семинари и годишни конференции), and so do
+> #24–#27 further down.
 > Sources: `docs/sources/seminars-conferences.md` (the docx and the three diagrams as text)
 > and Art. 42 in `regulations.pdf`.
 
@@ -423,7 +424,7 @@ A candidate who did not present is recorded as `NOT_PASSED` with a note. The oth
 **Status: open. Encoded reading: yes — `DOCTORAL_BOARD`.**
 
 Diagram A.1 sends the O12 list to *„школата за докторски студии на УКИМ“*, which returns a
-date and a представник. Art. 42(4) puts *„член на Стручниот совет за докторски студии“* on
+date and a претставник. Art. 42(4) puts *„член на Стручниот совет за докторски студии“* on
 the conference commission, and Art. 42(3)/(4) also name the *Универзитетска школа за
 докторски студии* as the organiser. The sources use both names for what may be one body.
 
@@ -436,24 +437,27 @@ on it.
 **Open decisions.** Confirm who records re-enrolment and whether the semester should
 block a submission. Art. 42 places seminars in III and V and conferences in II, IV and VI.
 
-**Current behaviour (V71).** New files start in I. Existing files have no recorded semester
-until staff confirm one. Staff with status-management access to the programme can record
+**Current behaviour (V71, V76).** Every enrolled student has a semester. A new student starts
+in I. Students enrolled before V71 had none; V76 calculated it once (decided by the project
+owner, 2026-12-13): one semester for every six full months since the start of teaching, less
+time in мирување or прекин, at most VI. That is an estimate, marked as calculated in the
+history, and staff correct it where a semester was not enrolled. Only a status that ended
+before V76 may have none. Staff with status-management access to the programme can record
 or correct an active student's semester with a reason. Each change records the actor and
 time. The year follows from the semester. Holds, interruptions and extensions never advance
 the semester automatically.
 
 **Reminders and eligibility.** Home reminders include open, unfinished obligations up to the
-recorded semester, keeping retakes visible. With an unknown semester, they follow the
-programme and prerequisite chain. A submission already made stays visible for its event.
+recorded semester, keeping retakes visible. A submission already made stays visible for its event.
 Submission itself still uses the existing prerequisite checks. Decide whether to require an
 exact semester match or allow later terms, including how to handle repeats and older files,
 before adding a rejection rule.
 
 ## 14. Who writes the yearly report, and who receives it?
 
-**Status: half settled. The mentor's report is modelled (V54, TX.21); whether V26 stays is
-open. Encoded reading (V26): the student writes it, the mentor reviews it, the coordinator
-approves it.**
+**Status: half settled. The mentor's report is modelled (V54, TX.21); whether the student's
+report (V26) stays, and who decides on it, is open. Encoded reading (V74, RC.7): the student
+writes it, the mentor approves it, the совет на студиската програма decides.**
 
 The only yearly report in the Правилник is the mentor's. Art. 47(1) lists among the mentor's
 duties (this note first said Art. 45, which is who may be a mentor): *„поднесува, најмалку еднаш во годината, писмен извештај до соодветниот совет на
@@ -475,6 +479,23 @@ Either way it is the mentor's Art. 47(1) report that was missing — **V54 adds 
 table (`mentor_report`): the mentor writes, the совет receives, nobody approves; whether V26 stays is the
 open part. Applied migrations are not edited, so the citation lands in V26's successor, not
 in V26.
+
+**What V74 (RC.7) does in the meantime.** It keeps the student's report and moves its final
+decision from the координатор, whom the Правилник does not know, to the совет. The nearest
+pattern in the Правилник is Art. 41(3), for the mobility report: *„подготвен од студентот и
+одобрен од менторот […] и усвоен од Советот за докторски студии“*, which Art. 11 lists among
+the powers of the совет на студиската програма. It is an analogy, not a rule about this report.
+The координатор still reads the reports of their programmes.
+
+**To ask the professor:**
+1. Does the student's yearly report stay, beside the mentor's Art. 47(1) report?
+2. If it stays, does the совет decide on it, or is it only input for the mentor's report?
+3. May the координатор decide instead, as before V74?
+
+**If the answer differs:** 3 is one `UPDATE` on `annual_report_allowed_transition`, given in
+V74's header, with no code change (`ProgrammeScopeProgressTest` runs it). "Only input" means
+deleting the совет's two edges and making `SUPERVISOR_APPROVED` the last state. "It goes" means
+hiding slice 7's screens; the reports already written stay.
 
 ## 16. May a конкурс be closed before its рок за пријавување?
 
@@ -592,6 +613,124 @@ the list-building workflow needs to present the conflict for a decision.
 
 ---
 
+## 23. Which council reviews subjects chosen from another programme?
+
+**Status: open. Encoded reading (V72): the совет на студиската програма (`SP_COUNCIL`). Its
+review holds until the candidate gets an elective it did not cover, and it blocks nothing.**
+
+The elaborate, p.18: *„Во случај на избор на предмети од друга студиска програма, Советот на
+докторски студии го разгледува изборот на кандидатот и презема мерки за да обезбеди соодветно
+непреклопување на наставните содржини на избраните предмети.“* This is the only place the
+elaborate names a „Совет на докторски студии“, and the Правилник has no body of that name: it
+has the совет на студиската програма (Art. 11) and the Стручен совет за докторски студии
+(Art. 8). The first decides on subjects already (Art. 37(4)), and knows their contents, so V72
+takes it to be that one.
+
+Two more things the sentence leaves out:
+
+1. **When.** It gives no рок and does not say the mentor must wait. Encoded: the mentor may
+   sign, and the candidate enroll, before the review.
+2. **What the measures may be.** Encoded: free text, shown to the mentor. The system does not
+   change or block a subject because of them.
+
+**What breaks if wrong:** if the Стручен совет is meant, the role changes in
+`enforce_cross_programme_review()`, in `SecurityConfig` and on the menu link; the records keep
+their shape. If signing must wait for the review, add a check of
+`selection_needing_council_review` to the signing trigger and to `SelectionRules.canSign()`.
+
+---
+
+> **#24–#27 belong to the Art. 42 module** too, with the same sources as #9–#13.
+
+## 24. Is the seminar's записник a second document, or the рецензија?
+
+**Status: open. Nothing is built yet. Planned reading (A42.4a, A42.4d, A42.4e): one document,
+the рецензија, signed by the three members and then validated by the координатор.**
+
+- **Art. 42(2)** asks for the рецензија only: *„Комисијата изготвува рецензија за трудот и ја
+  доставува до советот на студиската програма“*, and it is the рецензија that goes into the
+  досие. The записник is asked for conferences (Art. 42(4)).
+- **Docx §5.1:** *„На нашиот факултет трочлената комисија за рецензија на семинарскиот труд,
+  ЗАДОЛЖИТЕЛНО подготвува и потпишува записник за семинарот, кој дополнително координаторот на
+  студиската програма треба да го одобри и потпише.“*
+- **Docx §2.2** describes the same thing under another name: *„извештај со рецензија на која ќе
+  бидат потпишани сите членови“*, which the координатор *„треба да го потпише (валидира)“*.
+
+The two docx passages have the same authors, the same signatures and the same validation, so they
+most likely mean one paper. The docx's own list of documents (§5.5) has no seminar записник.
+
+**What breaks if wrong:** the записник needs its own record, three signatures of its own and its
+own printout, and the validation step (REVIEWED → PASSED) waits for both. That is an additive
+migration, cheaper to know **before A42.4a** than after. Ask for an example of each form.
+
+## 25. Where does the student present the seminar paper?
+
+**Status: open. Encoded reading (V59–V61): nowhere separately. The seminar ends with the
+рецензија, and its paper is presented at the next annual conference (СЕМ-1 at КОНФ-2, СЕМ-2 at
+КОНФ-3).**
+
+- **Art. 42(2)** gives a seminar no presentation. **Art. 42(4)** has the student present *„рецензираниот
+  труд од семинарот во претходниот семестар“* at the conference.
+- **Docx Y2-S3-08:** *„Презентирање на истражувачките резултати (**на годишна конференција**)“*.
+- **Docx Y3-S5-07**, the same step for the second seminar, names no place, only *„Според Водичот“*.
+- **The order is the problem.** Both tables put the presentation *before* the валоризација of the
+  seminar (Y2-S3-09, Y3-S5-08), yet the conference is a semester later.
+
+**Encoded:** the seminar's 3 ECTS do not wait for a presentation. КОНФ-2 and КОНФ-3 accept a
+seminar paper that is REVIEWED or PASSED (V61).
+
+**What breaks if wrong:**
+- If the seminar has a session of its own, it needs a date, a venue and an agenda. V59 already
+  lets a seminar go through SCHEDULED and PUBLISHED; the agenda order is kept for conferences only.
+- If the 3 ECTS are earned only after the conference talk, REVIEWED → PASSED has to wait for it.
+
+## 26. Can a student submit, or correct, after the deadline?
+
+**Status: open. Encoded reading (V60): no. A submission, and a corrected one, is accepted only
+while the event is OPEN and its deadline has not passed.**
+
+Diagram A.1 receives documents until *„краен рок?“*, and that decision has no `[не]` branch; we
+read it as "wait until the deadline passes". Art. 42 names no deadline for applying.
+
+**The corrections are the harder half.** The organiser may return a submission after the
+deadline, while the student may then no longer resubmit. A пријава submitted on the last day and
+returned the day after is stuck: the student can only withdraw it. The deadline is entered when
+the event is opened, and no screen moves it later.
+
+Possible answers:
+- **A.** The deadline is final for corrections as well. Then the organiser has to check everything
+  before it, and the screen should not offer a return afterwards.
+- **B.** A first пријава must be in time, and a returned one may be corrected after the deadline,
+  until the list of students (O12) is sent.
+- **C.** The organiser may move the deadline while the event is OPEN.
+
+**What breaks if wrong:** B is one `UPDATE` of `windowed` on the `RETURNED → SUBMITTED` row, plus an
+upper limit if there should be one. C is a field on the event's screen; the database already allows it.
+
+## 27. Which organisational steps does the system run, and which does it only record?
+
+**Status: open. The docx promises the answer (§2.3: *„Овој дел ќе пробаме да го поедноставиме
+… имплементациските детали заедно ќе ги специфицираме!“*) and it has not been given. Encoded
+reading: the table below.**
+
+| Step (docx §2.3, diagram A.1) | Today |
+|---|---|
+| Annual academic calendar, by the Стручен совет | **Outside.** Nothing holds it; an event is not checked against it |
+| Schedule of the conferences and seminars, by the Совет | **Recorded.** The координатор or the Совет creates the events one by one |
+| Appointing the commissions | **Run by the system** once A42.3 is built; until then, outside |
+| O12 sent to the школа | **Outside.** The system prints the list (`/activities/events/{id}/o12`); the faculty sends it. Our sources name the form but do not contain its template, so the columns (number, student, матичен број, mentor, title) and the signature of the раководител are ours, **to be checked against the real О12** |
+| The школа returns a date and a претставник | **Recorded.** The координатор enters both when scheduling the event (V59) |
+| Publication of date, venue and agenda | **Run by the system** as a step of the event; the public page is A42.1f, the 7-day notice (Art. 42(4)) A42.1c |
+
+**What breaks if wrong:**
+- If the calendar must be enforced, it needs a table of its own, and creating an event is checked
+  against it.
+- If the школа should answer in the system, the Стручен совет needs a screen on which to accept the
+  list and enter the date and its претставник. Both steps are additive: the event keeps its statuses.
+- If the date and the претставник should not be recorded at all, SCHEDULED stops requiring them.
+
+---
+
 ## 15. The doctoral student's status: what RC.15 had to assume
 
 **Status: open. Encoded: V35, built on a reading of Art. 76–79 and 86 on 2026-12-07.**
@@ -608,7 +747,9 @@ What had to be assumed:
    не запише семестар, а ги исполнил условите за тоа, или ако не извршил ниту една од
    обврските подолго од 3 (три) семестри“. Read one way, missing a single semester is
    already a прекин; read the other, both need three. `regulations-audit.md` takes the
-   second. **Encoded: neither** — a person records the прекин, with a note.
+   second. **Encoded: neither** — a person records the прекин, with a note. The screen points
+   at a student with no new semester for more than three semesters (18 months), when both
+   readings agree. It looks at semesters only: earned credits are not recorded (RC.17).
 2. **Voluntary withdrawal.** Art. 76–79 name two endings (76(2), 78(4)); Art. 86(1) sends
    the rest to the Закон за високото образование. A student who simply asks to leave is not
    named. **Encoded:** recorded as `BY_LAW`, which requires a note saying what happened.
@@ -620,12 +761,19 @@ What had to be assumed:
    `SP_COUNCIL`, `COORDINATOR` and `SYSTEM_ADMIN`, and the decision's number is required for
    a мирување and an extension.
 5. **Nothing is automatic.** 76(2) and 79(1) describe conditions that arise by themselves.
-   **Encoded:** the screen shows that the рок has run out; a person ends the status.
-6. **The mentor's place (77(5), 79(2), 86(2)).** Mentor capacity is counted per конкурс
-   (V3), so there is no cross-year place to free. **Encoded: nothing** — RC.16.
+   **Encoded:** the screen points at the student; a person ends the status. An ending cannot
+   be undone and 3 is an assumption, so a wrong date must not end anybody's studies.
+6. **The mentor's place (77(5), 79(2), 86(2)).** **Encoded (V75):** an ended status takes no
+   place (86(2)). Places are counted per конкурс (V64), so it is freed in the конкурс the
+   student enrolled through; a later one states its own number. The programme's places
+   (Art. 20(5)) are not freed, because 86(2) names only the mentor's. A new student in the
+   place of one on hold or interrupted (77(5), 79(2)) is RC.16.
 7. **A returning student's матичен број.** 76(4)–(6) describe re-applying and recognising
    credits, not the number. **Encoded:** a new application gets a new досие, as any other.
 8. **A successful defence** is not an ending here; the defence is not built.
+9. **When the 15 days of 78(3) start.** The article says „по истекување на настапување на
+   причините за мирување“. **Encoded (V75):** from the date the мирување was granted until,
+   which is optional. Without one, the screen says nothing.
 
 **What breaks if we guess wrong.** 1 and 5 only decide who presses the button. 3 moves
 every student's рок by the gap between the start of teaching and the start of their

@@ -136,8 +136,8 @@ Every one uses the password **`lozinka`**:
 |---|---|---|
 | `ana` | Кандидат | Apply, add prior education, upload documents, submit |
 | `sluzba` | Административна служба | Check document completeness, send on or reject |
-| `koordinator` | Координатор | Create and publish конкурси (publishing needs the Стручен совет's confirmed mentor lists and an English version of every text, V47/V50); review annual doctoral reports |
-| `sovet` | Совет на студиската програма | Eligibility, ranking, прелиминарни листи, приговори |
+| `koordinator` | Координатор | Create and publish конкурси (publishing needs the Стручен совет's confirmed mentor lists and an English version of every text, V47/V50); read the annual doctoral reports (`/reports`); run the Art. 42 seminars and conferences (`/activities`) |
+| `sovet` | Совет на студиската програма | Eligibility, ranking, прелиминарни листи, приговори, review of subjects from another programme; the final decision on annual doctoral reports (`/reports`) |
 | `strucen` | Стручен совет за докторски студии | Confirm each programme's mentor list before a конкурс is published; confirm and publish the конечна листа |
 | `dekan` | Декан | Sign the договор за студирање as the dean (Art. 32(2)) |
 | `mentor` | Ментор | Grant Art. 31 consent; pick and sign an accepted candidate's subjects; review assigned doctoral students' annual reports |
@@ -175,6 +175,83 @@ src/main/java/mk/ukim/finki/phd/web/admission/candidate/CandidateApplicationCont
 src/main/java/mk/ukim/finki/phd/service/admission/impl/CandidateApplicationServiceImpl.java
 src/main/resources/templates/candidate/application-detail.html
 ```
+
+### Click through seminars and conferences (slice 8)
+
+Art. 42 gives every doctoral student two seminars and three annual conferences. This walks one
+conference from application to the day it is held, then starts a seminar. It needs fresh demo
+data, and two browsers (or one private window) save you logging in and out.
+
+**The conference, КОНФ-1.** It starts open, and Марко (`student`) has already applied.
+
+1. As `koordinator`: **Конференции → Управување со настани**, open КОНФ-1, then **Пријави**. Марко's
+   application has no documents, so return it with a reason.
+2. As `student`: the home page shows the open deadline. Open the application, read the reason, upload
+   an О11-ГК (any PDF) and submit again.
+3. As `koordinator`: on the event's page choose **Затвори пријавувањето**. **Список О12** appears. Open
+   it: it is empty and warns that one application is not checked yet.
+4. Go to **Пријави** and accept it. It joins the agenda. О12 now lists Марко, and **Печати** prints only
+   the form. The faculty sends it to the школа за докторски студии outside the system.
+5. The школа answers with a date and a representative. **Закажи** with a date **three days** from now,
+   then try **Објави**. It is refused: Art. 42(4) wants the agenda out at least 7 days before.
+6. Publish again with a new date, **nine days** from now. This time it goes through.
+7. Log out and open `/conferences`. The agenda is public: date, venue, speaker and title.
+8. As `koordinator`, open Марко's **Комисија** from **Пријави**. Add `mentor`, `koordinator` and
+   the school representative selected when scheduling (`strucen`). Choose **Формирај ја комисијата**.
+9. Once the scheduled time arrives, a member can open **Сесии на конференции** and record Марко's
+   outcome. Until then the session is read-only. The demo can continue with the seminar below.
+10. Once every candidate has an outcome, `koordinator` can mark the conference **Одржан**.
+    Each member signs the minutes from their own account. The third signature finalises the
+    result for Марко. Archiving requires signed minutes for every candidate.
+
+**The seminar, СЕМ-1.** It starts as a draft.
+
+1. As `koordinator`: open СЕМ-1 and choose **Отвори за пријавување** with a future deadline. The event's
+   page now lists the e-mails to the programme's students and their mentors.
+2. As `student`: under **Конференции**, open your seminars and conferences and apply for СЕМ-1. Enter 5
+   pages and submit. It is refused: the paper must be **over** 5 pages (Art. 42(2)). Enter 6 and submit.
+3. As `koordinator`: accept it under **Пријави**.
+4. As `mentor`, open **Комисии**, propose a commission with `mentor`, `mentor2` and `mentor3`,
+   then sign in as `sovet` to approve it. The paper enters review. The review itself is
+   tracked under A42.4 in [`TASKS.md`](TASKS.md).
+
+### E-mail (optional)
+
+The app sends its e-mails itself, but it hands each one to an **SMTP mail server**, which
+delivers it to the inbox. Until a mail server is configured, the default
+`phd.mail.transport=log` only writes one log line per mail (masked address and subject,
+never the body) instead of sending it. So you need nothing extra to run the app, and a
+test copy with demo data can never e-mail a real person.
+
+To see the mails the app sends, run **Mailpit**. It is a mail server for development: it
+catches everything and shows it in a browser, and nothing reaches a real inbox:
+
+```sh
+docker run -d --name phd-mail -p 1025:1025 -p 8025:8025 axllent/mailpit
+./mvnw spring-boot:run "-Dspring-boot.run.profiles=dev,mailpit"   # quoted: PowerShell splits it otherwise
+```
+
+Open **http://localhost:8025** to read the mails. The settings are in
+`src/main/resources/application-mailpit.properties`.
+
+To get them in a real inbox, use the `gmail` profile instead of `mailpit`. It sends through your
+own Gmail, and every mail goes to you, whoever it is for (the subject names the recipient).
+How to set it up is at the top of `src/main/resources/application-gmail.properties`. Production needs FINKI's SMTP relay and
+sender address instead (open question E6 in
+[`notes/seminars-conferences-tasks.md`](notes/seminars-conferences-tasks.md)).
+
+Mails are not sent at the moment something happens. They wait in the `notification_outbox`
+table, and a background job sends the due ones every 30 seconds and retries those that fail
+(`phd.mail.dispatch.*` in `application.properties`). To see what happened to a mail, look at
+its `status`, `attempts` and `last_error` there.
+
+Each mail is a page in `src/main/resources/templates/mail/`: its `<title>` is the subject, and the
+words are `mail.*` keys in the three `messages*` bundles. To add one, add the template, the keys,
+a method in a factory such as `ActivityNotifications`, and a case in `ThymeleafMailRendererTest`.
+`phd.mail.disabled-templates` stops a template from being mailed. Two steps
+send mail today: opening a seminar or conference for applications (to the programme's students and
+their mentors) and returning an application (to its student). The event's page lists how each was
+delivered. The demo data opens its КОНФ-1 directly, so it starts with no mails.
 
 ## 7. Run the whole test suite
 

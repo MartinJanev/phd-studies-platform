@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="mk">
+<body>
+<!--/*
+  How the mails of one event were delivered (A42.8f), for the event's page (A42.1d):
+      <section th:replace="~{activities/fragments :: deliveries(${deliveries})}"></section>
+  with deliveries = ActivityMailService.deliveries(...).
+
+  The mail server's own answer (last_error) is not shown: it is technical English (TX.3).
+*/-->
+<section th:fragment="deliveries(deliveries)">
+    <h2 th:text="#{activities.mail.heading}">E-mails</h2>
+    <p th:if="${deliveries.isEmpty()}" th:text="#{activities.mail.empty}">No e-mails.</p>
+
+    <th:block th:unless="${deliveries.isEmpty()}">
+        <p><th:block th:each="st, at : ${ {'FAILED', 'NO_ADDRESS', 'PENDING', 'SENT'} }"
+            ><span th:text="|#{'activities.mail.status.' + ${st}}: ${deliveries.?[status == #root.st].size()}|">Sent: 12</span
+            ><span th:unless="${at.last}"> · </span></th:block></p>
+        <table>
+            <thead>
+            <tr>
+                <th th:text="#{activities.mail.recipient}">Recipient</th>
+                <th th:text="#{activities.mail.address}">E-mail</th>
+                <th th:text="#{activities.mail.about}">About</th>
+                <th th:text="#{activities.mail.status}">Status</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="d : ${deliveries}">
+                <td th:text="${d.recipient}">Ана Стојанова</td>
+                <td th:text="${d.address} ?: '—'">ana@example.mk</td>
+                <td th:text="#{'activities.mail.template.' + ${d.template}}">Applications open</td>
+                <td th:switch="${d.status}">
+                    <span th:case="'SENT'" class="ok" th:text="|#{activities.mail.status.SENT}, ${#temporals.format(d.sentAt, 'dd.MM.yyyy HH:mm')}|">Sent</span>
+                    <span th:case="'FAILED'" class="missing" th:text="#{activities.mail.failed(${d.attempts})}">Failed</span>
+                    <span th:case="'NO_ADDRESS'" class="missing" th:text="#{activities.mail.status.NO_ADDRESS}">No address</span>
+                    <th:block th:case="*">
+                        <span th:if="${d.attempts == 0}" th:text="#{activities.mail.status.PENDING}">Waiting</span>
+                        <span th:unless="${d.attempts == 0}" th:text="#{activities.mail.retrying(${d.attempts}, ${#temporals.format(d.nextAttemptAt, 'dd.MM.yyyy HH:mm')})}">Retrying</span>
+                    </th:block>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </th:block>
+</section>
+</body>
+</html>

@@ -3,6 +3,7 @@ package mk.ukim.finki.phd.web.activities.coordinator;
 import mk.ukim.finki.phd.model.enumerations.ActivityEventStatus;
 import mk.ukim.finki.phd.service.activities.ActivityEventService;
 import mk.ukim.finki.phd.service.activities.ActivityEventService.StepInput;
+import mk.ukim.finki.phd.service.activities.ActivityMailService;
 import mk.ukim.finki.phd.service.common.CurrentUser;
 import mk.ukim.finki.phd.web.common.ErrorKeys;
 import org.springframework.format.annotation.DateTimeFormat;
@@ -29,11 +30,14 @@ import java.time.ZoneId;
 public class ActivityEventController {
 
     private final ActivityEventService service;
+    private final ActivityMailService mail;
     private final CurrentUser currentUser;
     private final ErrorKeys errorKeys;
 
-    public ActivityEventController(ActivityEventService service, CurrentUser currentUser, ErrorKeys errorKeys) {
+    public ActivityEventController(ActivityEventService service, ActivityMailService mail, CurrentUser currentUser,
+                                   ErrorKeys errorKeys) {
         this.service = service;
+        this.mail = mail;
         this.currentUser = currentUser;
         this.errorKeys = errorKeys;
     }
@@ -61,6 +65,7 @@ public class ActivityEventController {
     public String detail(@PathVariable Long id, Model model) {
         model.addAttribute("detail", service.detail(id, currentUser.role().orElseThrow(), currentUser.requireUsername()));
         model.addAttribute("representatives", service.schoolRepresentatives());
+        model.addAttribute("deliveries", mail.deliveries(id, currentUser.role().orElseThrow(), currentUser.requireUsername()));
         return "activities/event";
     }
 

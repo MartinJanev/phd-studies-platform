@@ -1,0 +1,18 @@
+<!DOCTYPE html>
+<!--/* Parameters: ActivityNotifications.submissionReturned. */-->
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{mail/_layout :: mail(~{::title}, ~{::content})}">
+<head>
+    <title th:with="activity=#{${'mail.activity.' + kind}(${ordinal})}"
+           th:text="#{mail.submission-returned.subject(${activity})}">Submission returned</title>
+</head>
+<body>
+<div th:fragment="content" th:with="activity=#{${'mail.activity.' + kind}(${ordinal})}">
+    <p th:text="#{mail.submission-returned.intro(${activity}, ${academicYear})}">Your submission was returned.</p>
+    <p><strong th:text="#{mail.submission-returned.reason}">Reason:</strong></p>
+    <!--/* The coordinator's own line breaks are kept. */-->
+    <p style="margin-left:0; padding:8px 16px; border-left:4px solid #e68a00;"
+       ><th:block th:each="line, at : ${reason.split('\R')}"><th:block th:text="${line}">What to correct</th:block><br th:unless="${at.last}"></th:block></p>
+    <p th:text="#{mail.submission-returned.next}">Correct it and submit again.</p>
+</div>
+</body>
+</html>

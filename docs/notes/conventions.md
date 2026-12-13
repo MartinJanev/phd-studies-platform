@@ -62,8 +62,23 @@ licence to coin one (see open question #4, раководител).
 | активност по Art. 42 (СЕМ-1, КОНФ-2, …) | `ActivityDefinition` |
 | одржување / термин на семинар или конференција | `ActivityEvent` |
 | пријава O9-ПДС / O11-ГК | `ActivitySubmission` — **not** `Application`, which is the кандидатура |
-| комисија (за семинар / за конференција) | `Commission`, `CommissionMember` |
-| рецензија / записник | `review` / `minutes` |
+| тричлена комисија (за семинар / за конференција) и нејзин член | `Commission`, `CommissionMember` |
+| рецензија — what the **seminar** commission writes about the paper (Art. 42(2)) | `review` |
+| записник — what the **conference** commission writes about the public presentation (Art. 42(4)) | `minutes` |
+
+**The forms of Art. 42.** The Правилник does not name these codes; they and the titles are from
+[`seminars-conferences.md`](../sources/seminars-conferences.md) (§4.4, §5.5, diagram A.1).
+
+| Form | Macedonian title | Code term |
+|---|---|---|
+| О9-ПДС | Пријава за докторски семинар | `O9_PDS` — the student's form, uploaded with the `ActivitySubmission` (V62) |
+| О10-СТ | Упатство за изгледот и содржината (на семинарскиот труд) | `O10_ST` — a guideline to follow; nobody submits it, so it is not an `activity_document_type` |
+| О11-ГК | Пријава за годишна конференција | `O11_GK` — the student's form, uploaded with the `ActivitySubmission` (V62) |
+| О12 | Список на студенти пријавени за годишна конференција | `O12` — made by the раководител from the submissions, not uploaded: printed from `/activities/events/{id}/o12` |
+
+The code term is all Latin letters, with `_` for the hyphen. The sources mix a Latin O, a Cyrillic
+О and even a zero („09-ПДС“) for the same form, so **search for the rest of the code**
+(`9-ПДС`), and write a Cyrillic О in Macedonian text on the screen, as the bundles do.
 
 ---
 

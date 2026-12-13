@@ -9,6 +9,7 @@ import mk.ukim.finki.phd.model.enrollment.DoctoralStudent;
 import mk.ukim.finki.phd.model.enrollment.StudentHold;
 import mk.ukim.finki.phd.model.enumerations.ActorRole;
 import mk.ukim.finki.phd.model.enumerations.HoldGround;
+import mk.ukim.finki.phd.model.enumerations.StudentAttention;
 import mk.ukim.finki.phd.model.enumerations.StudentEndReason;
 import mk.ukim.finki.phd.service.common.CurrentUser;
 import mk.ukim.finki.phd.service.progress.StudentStatusService;
@@ -83,7 +84,8 @@ class StudentStatusControllerTest {
 
     private void givenDetail(String academicStatus, String endedReason, boolean stopped, boolean passed,
                              List<StudentHold> holds) {
-        Overview o = new Overview(student(academicStatus, endedReason), LocalDate.of(2030, 10, 1), stopped, passed, 6);
+        Overview o = new Overview(student(academicStatus, endedReason), LocalDate.of(2030, 10, 1), stopped, passed, 6,
+                List.of(StudentAttention.values()));
         given(statuses.detail(org.mockito.ArgumentMatchers.eq(7L), any(), any())).willReturn(new Detail(o, holds, List.of(), List.of()));
     }
 
@@ -115,7 +117,8 @@ class StudentStatusControllerTest {
     @Test
     void lists_every_student_with_status_and_deadline() throws Exception {
         given(statuses.students(any(), any())).willReturn(List.of(
-                new Overview(student("ON_HOLD", null), LocalDate.of(2030, 10, 1), true, false, 0)));
+                new Overview(student("ON_HOLD", null), LocalDate.of(2030, 10, 1), true, false, 0,
+                        List.of(StudentAttention.HOLD_NOT_REACTIVATED))));
 
         mvc.perform(get("/students")).andExpect(status().isOk())
                 .andExpect(content().string(containsString("M-2024-001")))
@@ -123,7 +126,18 @@ class StudentStatusControllerTest {
                 .andExpect(content().string(containsString("Мирување")))
                 .andExpect(content().string(containsString("01.10.2030")))
                 .andExpect(content().string(containsString("рокот не тече")))
+                .andExpect(content().string(containsString("Потребна е проверка")))
+                .andExpect(content().string(containsString("Студирањето не е активирано по мирувањето")))
                 .andExpect(content().string(containsString("/students/7")));
+    }
+
+    /** RC.15: every condition is named on the file, with its article. */
+    @Test
+    void the_file_says_what_needs_a_check_and_under_which_article() throws Exception {
+        givenDetail("ENROLLED_DOCTORAL", null, false, false, List.of());
+
+        assertThat(detailHtml()).contains("Потребна е проверка", "чл. 76(2)", "чл. 76(3)", "чл. 78(4)", "чл. 79(1)")
+                .doesNotContain("??studentAttention");
     }
 
     @Test
@@ -174,11 +188,12 @@ class StudentStatusControllerTest {
     @Test
     void each_action_is_recorded_as_the_logged_in_account_in_its_role() throws Exception {
         mvc.perform(post("/students/7/hold").with(csrf()).param("ground", "ILLNESS")
-                        .param("decisionRef", "02-55/3").param("startedOn", "2026-03-01"))
+                        .param("decisionRef", "02-55/3").param("startedOn", "2026-03-01")
+                        .param("expectedEndOn", "2026-08-31"))
                 .andExpect(redirectedUrl("/students/7"))
                 .andExpect(flash().attribute("noticeKey", "students.notice.onHold"));
         then(statuses).should().putOnHold(7L, HoldGround.ILLNESS, "02-55/3", LocalDate.of(2026, 3, 1),
-                ActorRole.SP_COUNCIL, "sovet");
+                LocalDate.of(2026, 8, 31), ActorRole.SP_COUNCIL, "sovet");
 
         mvc.perform(post("/students/7/resume").with(csrf()).param("on", "2026-09-01"))
                 .andExpect(flash().attribute("noticeKey", "students.notice.resumed"));
@@ -204,7 +219,7 @@ class StudentStatusControllerTest {
                 "students.error.decisionRequired", "students.error.futureDate", "students.error.resumeDate",
                 "students.error.reasonRequired", "students.error.ended", "students.error.deadlineNotPassed",
                 "students.error.notOnHold", "students.error.noteRequired", "students.error.deadlinePassed",
-                "students.error.extensionLimit")) {
+                "students.error.extensionLimit", "students.error.expectedEnd")) {
             willThrow(new IllegalStateException(key)).given(statuses).extendDeadline(any(), anyInt(), any(), any(), any());
             mvc.perform(post("/students/7/extend").with(csrf()).param("months", "1").param("decisionRef", "x"))
                     .andExpect(flash().attribute("errorKey", key));

@@ -32,6 +32,16 @@
     </table>
     <p class="hint" th:text="#{students.deadlineNote}">6 years from the start of teaching, plus extensions and time on hold.</p>
 
+    <section class="panel" th:unless="${o.attention.isEmpty()}">
+        <h2 th:text="#{students.attention.heading}">Needs a check</h2>
+        <ul>
+            <li th:each="a : ${o.attention}">
+                <strong th:text="#{'studentAttention.' + ${a}}">Deadline</strong>:
+                <span th:text="#{'studentAttention.' + ${a} + '.hint'}">what to do</span>
+            </li>
+        </ul>
+    </section>
+
     <!-- ---- what can be recorded now ------------------------------------------- -->
     <section th:if="${s.academicStatus == 'ENROLLED_DOCTORAL'}">
         <details class="publication">
@@ -59,6 +69,8 @@
             <input id="holdDecision" name="decisionRef" maxlength="255" required>
             <label for="startedOn" th:text="#{students.hold.from}">From</label>
             <input id="startedOn" name="startedOn" type="date" th:value="${today}" th:max="${today}" required>
+            <label for="expectedEndOn" th:text="#{students.hold.expected}">Granted until</label>
+            <input id="expectedEndOn" name="expectedEndOn" type="date">
             <button class="btn" type="submit" th:text="#{students.hold.submit}">Put on hold</button>
         </form>
 
@@ -119,6 +131,7 @@
             <thead><tr>
                 <th th:text="#{students.hold.from}">From</th>
                 <th th:text="#{students.hold.to}">To</th>
+                <th th:text="#{students.hold.expectedShort}">Granted until</th>
                 <th th:text="#{students.hold.ground}">Ground</th>
                 <th th:text="#{students.decision}">Decision</th>
             </tr></thead>
@@ -126,6 +139,7 @@
             <tr th:each="h : ${detail.holds}">
                 <td th:text="${#temporals.format(h.startedOn, 'dd.MM.yyyy')}">01.02.2027</td>
                 <td th:text="${h.endedOn} ? ${#temporals.format(h.endedOn, 'dd.MM.yyyy')} : #{students.hold.running}">—</td>
+                <td th:text="${h.expectedEndOn} ? ${#temporals.format(h.expectedEndOn, 'dd.MM.yyyy')} : '—'">—</td>
                 <td th:text="#{'holdGround.' + ${h.ground}}">Illness</td>
                 <td th:text="${h.decisionRef}">02-123/4</td>
             </tr>

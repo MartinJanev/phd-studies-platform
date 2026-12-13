@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="mk">
+<head th:replace="~{fragments :: head}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container">
+    <h1 th:text="#{activities.noAccount.heading}">Mentors without an account</h1>
+    <p class="lead" th:text="#{activities.noAccount.intro}">They get no notifications and no e-mail.</p>
+
+    <p th:if="${mentors.isEmpty()}" class="ok" th:text="#{activities.noAccount.empty}">Every mentor has an account.</p>
+
+    <table th:unless="${mentors.isEmpty()}">
+        <thead>
+        <tr>
+            <th th:text="#{activities.noAccount.mentor}">Mentor</th>
+            <th th:text="#{activities.mail.address}">E-mail</th>
+            <th th:text="#{activities.noAccount.account}">Account</th>
+            <th th:text="#{activities.noAccount.students}">Students</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="m : ${mentors}">
+            <td th:text="${m.name}">проф. д-р Петар Петров</td>
+            <td th:text="${m.email}">petar@example.mk</td>
+            <td class="missing" th:text="${m.deactivated} ? #{activities.noAccount.deactivated} : #{activities.noAccount.none}">none</td>
+            <td><div th:each="s : ${m.students}" th:text="${s}">Ана Стојанова (INF)</div></td>
+        </tr>
+        </tbody>
+    </table>
+    <p class="hint" th:unless="${mentors.isEmpty()}" th:text="#{activities.noAccount.hint}">Ask the administrator.</p>
+</main>
+</body>
+</html>

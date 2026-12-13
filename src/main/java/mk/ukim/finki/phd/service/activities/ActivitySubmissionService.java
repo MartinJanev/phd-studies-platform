@@ -48,6 +48,23 @@ public interface ActivitySubmissionService {
 
     record Row(ActivitySubmission submission, List<ActivitySubmissionDocument> documents, List<String> nextStatuses) {}
 
+    // ---- A42.2f: О12, for the школа за докторски студии (diagram A.1) --------------
+
+    /**
+     * „Список на студенти пријавени за годишна конференција“, once the event is past its
+     * deadline (CLOSED or later). Conferences only: diagram A.1 has no such form for a seminar.
+     */
+    O12 o12(Long eventId, ActorRole role, String actorUser);
+
+    /**
+     * @param students  the accepted applications, in agenda order
+     * @param unchecked applications still waiting for the organiser, and so not on the list
+     */
+    record O12(ActivityEvent event, List<RegisteredStudent> students, long unchecked) {}
+
+    /** @param mentor null when the досие names none */
+    record RegisteredStudent(String name, String matriculationNumber, String mentor, String title) {}
+
     // ---- A42.2d: the student's own screen ------------------------------------------
     // The student acts as CANDIDATE on their own submissions, which is the one role this
     // service names itself (the exception the project rules allow).

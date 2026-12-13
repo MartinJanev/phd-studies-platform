@@ -55,7 +55,7 @@ public class DoctoralStudent {
     @Column(nullable = false, length = 32)
     private String academicStatus = "ENROLLED_DOCTORAL";
 
-    /** V71. Null on pre-existing records until staff confirm the semester. */
+    /** I to VI. Starts at I; staff record every later one (V71). Null only where the status ended before V76. */
     private Short currentSemester = 1;
 
     @Generated(event = {EventType.INSERT, EventType.UPDATE})
