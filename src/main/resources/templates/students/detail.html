@@ -14,6 +14,8 @@
         <tbody>
         <tr><th th:text="#{students.matriculation}">Matriculation no.</th><td th:text="${s.matriculationNumber}">M-1</td></tr>
         <tr><th th:text="#{students.programme}">Programme</th><td th:text="${s.application.callStudyProgram.studyProgram.name}">Informatics</td></tr>
+        <tr><th th:text="#{students.semester}"></th>
+            <td th:text="${s.currentSemester == null} ? #{students.semester.unknown} : #{students.semester.value(${s.currentSemester},${s.currentStudyYear})}"></td></tr>
         <tr><th th:text="#{students.status}">Status</th>
             <td>
                 <strong th:text="#{'studentStatus.' + ${s.academicStatus}}">Studying</strong>
@@ -32,6 +34,20 @@
 
     <!-- ---- what can be recorded now ------------------------------------------- -->
     <section th:if="${s.academicStatus == 'ENROLLED_DOCTORAL'}">
+        <details class="publication">
+            <summary th:text="#{students.semester.record}"></summary>
+            <form method="post" th:action="@{/students/{id}/semester(id=${s.id})}">
+                <label for="semester" th:text="#{students.semester}"></label>
+                <select id="semester" name="semester" required>
+                    <option value="" th:text="#{students.semester.choose}"></option>
+                    <option th:each="n : ${#numbers.sequence(1,6)}" th:value="${n}" th:text="${n}"
+                            th:disabled="${s.currentSemester == n}"></option>
+                </select>
+                <label for="semesterNote" th:text="#{students.semester.reason}"></label>
+                <input id="semesterNote" name="note" required maxlength="500">
+                <button class="btn" type="submit" th:text="#{students.semester.record}"></button>
+            </form>
+        </details>
         <h2 th:text="#{students.hold.heading}">Grant a hold</h2>
         <p class="hint" th:text="#{students.hold.hint}">Art. 77</p>
         <form method="post" th:action="@{/students/{id}/hold(id=${s.id})}">

@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="mk" th:lang="${#locale.language}">
+<head th:replace="~{fragments :: head}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container">
+    <h1 th:text="#{nav.agenda}"></h1>
+    <p th:if="${agendas.isEmpty()}" th:text="#{home.agenda.empty}"></p>
+    <div th:fragment="agendaList">
+        <article class="agenda" th:each="row : ${agendas}" th:with="e=${row.key}" th:id="|conference-${e.id}|">
+            <div class="agenda-meta">
+                <time th:datetime="${e.date}" th:text="${#temporals.format(e.date, 'dd.MM.yyyy · HH:mm')}"></time>
+                <span th:text="${e.venue}"></span>
+                <span class="tag" th:if="${e.held}" th:text="#{activityEventStatus.HELD}"></span>
+            </div>
+            <h3><span th:text="|${e.code} · ${e.year} · |"></span><span th:replace="~{fragments :: localized(${e.programme}, ${e.programmeEn})}"></span></h3>
+            <p class="hint" th:if="${row.value.isEmpty()}" th:text="#{home.agenda.noTalks}"></p>
+            <ol th:unless="${row.value.isEmpty()}">
+                <li th:each="talk : ${row.value}">
+                    <strong th:text="${talk.speaker}"></strong> — <span th:text="${talk.title}"></span>
+                </li>
+            </ol>
+        </article>
+    </div>
+</main>
+</body>
+</html>

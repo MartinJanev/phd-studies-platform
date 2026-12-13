@@ -83,8 +83,17 @@ SELECT expect_accept('activity_event_guard_tg: CLOSED -> SCHEDULED with date and
            school_representative_id = 5902 WHERE id = 5911$$);
 SELECT expect_reject('activity_event_guard_tg: PUBLISHED needs the venue (Art. 42(4))',
   $$UPDATE activity_event SET status = 'PUBLISHED' WHERE id = 5911$$);
+-- V70, Art. 42(4): never publish late, including by rescheduling a published event.
+SELECT expect_reject('activity_event_notice_tg: one second short of the configured notice',
+  $$UPDATE activity_event SET status='PUBLISHED', venue='A', held_on=now()+interval '168 hours' - interval '1 second' WHERE id=5911$$);
 SELECT expect_accept('activity_event_guard_tg: SCHEDULED -> PUBLISHED with a venue',
   $$UPDATE activity_event SET status = 'PUBLISHED', venue = 'ФИНКИ, амфитеатар' WHERE id = 5911$$);
+SELECT expect_accept('activity_event_notice_tg: the exact boundary is allowed',
+  $$UPDATE activity_event SET held_on=now()+interval '168 hours' WHERE id=5911$$);
+SELECT expect_reject('activity_event_notice_tg: cannot bring a published date too close',
+  $$UPDATE activity_event SET held_on=now()+interval '6 days' WHERE id=5911$$);
+SELECT expect_reject('activity_event_notice_tg: cannot erase the published date',
+  $$UPDATE activity_event SET held_on=NULL WHERE id=5911$$);
 SELECT expect_accept('activity_event_guard_tg: PUBLISHED -> HELD',
   $$UPDATE activity_event SET status = 'HELD' WHERE id = 5911$$);
 SELECT expect_accept('activity_event_guard_tg: HELD -> ARCHIVED',

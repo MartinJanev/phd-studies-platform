@@ -20,8 +20,8 @@ import java.util.List;
  * writes the history. This service turns the articles' conditions into messages first.
  *
  * <p>Nothing here happens by itself. Art. 76(2) and 79(1) describe conditions that arise on
- * their own, but detecting them needs the current semester, which is not modelled — so a
- * person records each change. Failures are thrown with a message key.
+ * their own. The recorded semester is not a calendar of re-enrolments, so a person
+ * records each change. Failures are thrown with a message key.
  */
 public interface StudentStatusService {
 
@@ -56,6 +56,9 @@ public interface StudentStatusService {
      * {@code AccessDeniedException} for an actor bound to other programmes.
      */
     Detail detail(Long studentId, ActorRole role, String actorUser);
+
+    /** Record a confirmed semester or correct it with a reason. */
+    void recordSemester(Long studentId, short semester, String note, ActorRole role, String actorUser);
 
     /** Art. 77: grant мирување. Needs a ground of 77(2) and the совет's decision (77(3)). */
     void putOnHold(Long studentId, HoldGround ground, String decisionRef, LocalDate startedOn,
