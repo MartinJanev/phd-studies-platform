@@ -46,11 +46,14 @@ public class SubjectEnrolmentServiceImpl implements SubjectEnrolmentService {
     private final CourseTeacherRepository courseTeachers;
     private final StudentCourseEnrolmentRepository enrolments;
     private final AppUserRepository users;
+    private final mk.ukim.finki.phd.repository.enrollment.SubjectChangeRequestRepository changeRequests;
 
     public SubjectEnrolmentServiceImpl(ApplicationRepository applications, CourseRepository courses,
                                        CourseTeacherRepository courseTeachers,
                                        StudentCourseEnrolmentRepository enrolments,
-                                       AppUserRepository users) {
+                                       AppUserRepository users,
+                                       mk.ukim.finki.phd.repository.enrollment.SubjectChangeRequestRepository changeRequests) {
+        this.changeRequests = changeRequests;
         this.applications = applications;
         this.courses = courses;
         this.courseTeachers = courseTeachers;
@@ -90,7 +93,8 @@ public class SubjectEnrolmentServiceImpl implements SubjectEnrolmentService {
                 application.getStatus(),
                 semesters,
                 available,
-                evaluation);
+                evaluation,
+                changeRequests.releasedCourseIds(applicationId));
     }
 
     @Override
@@ -201,9 +205,11 @@ public class SubjectEnrolmentServiceImpl implements SubjectEnrolmentService {
         StudentCourseEnrolment enrolment = enrolments.findById(enrolmentId)
                 .orElseThrow(() -> new IllegalArgumentException("no enrolment " + enrolmentId));
         Application application = requireOwnCandidate(enrolment.getApplication().getId(), mentorUsername);
-        // Art. 37(3)-(4), V44: after enrollment a signed choice changes only through a молба
-        // the совет decides, and every change to a signed subject starts with this withdrawal.
-        if (enrolment.isSigned() && "ENROLLED".equals(application.getStatus())) {
+        // Art. 37(3)-(4), V44, V63: after enrollment a signed choice changes only through a
+        // молба the совет approved, and only for the subjects it drops, once each. Every
+        // change to a signed subject starts with this withdrawal.
+        if (enrolment.isSigned() && "ENROLLED".equals(application.getStatus())
+                && !changeRequests.releasedCourseIds(application.getId()).contains(enrolment.getCourse().getId())) {
             throw new IllegalStateException("subject.error.enrolled-frozen");
         }
 

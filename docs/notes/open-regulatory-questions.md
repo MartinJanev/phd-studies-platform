@@ -521,6 +521,23 @@ columns required in `enforce_mentor_eligibility()` once the служба has fil
 
 ---
 
+## 21. Who files the молба for changing subjects, and what of the fee?
+
+**Status: open. Encoded reading (V63): the student or their mentor files it; the fee is an
+optional free-text reference.**
+
+Art. 37(3): *„Промена на избраните предмети е можна со поднесување молба за промена на
+предметот, со плаќање надомест утврден со акт на Универзитетот.“* It does not say who files
+the молба. Art. 37(1) has the student choose the subjects *„во договор со менторот“*, so
+both may file it. The fee's amount is set by a University act outside this system, so V63
+keeps only a reference (a receipt number), and does not require it.
+
+**What breaks if wrong:** if only the student may file, drop `'MENTOR'` from
+`subject_change_request_requester_ck` and the mentor's form. If the совет must see the fee
+paid before deciding, make `fee_reference` required when the молба is approved.
+
+---
+
 ## 15. The doctoral student's status: what RC.15 had to assume
 
 **Status: open. Encoded: V35, built on a reading of Art. 76–79 and 86 on 2026-12-07.**

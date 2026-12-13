@@ -6,6 +6,7 @@ import mk.ukim.finki.phd.subjects.SelectionRules;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.List;
+import java.util.Set;
 
 /**
  * The mentor picks a candidate's subjects for a semester and signs them — the
@@ -55,7 +56,9 @@ public interface SubjectEnrolmentService {
                             String status,
                             List<Semester> semesters,
                             List<CourseGroup> available,
-                            SelectionRules.Evaluation rules) {
+                            SelectionRules.Evaluation rules,
+                            // RC.13b (V63): signed subjects an approved молба lets the mentor withdraw
+                            Set<Long> releasedCourseIds) {
 
         public boolean anySigned() {
             return semesters.stream().flatMap(s -> s.subjects().stream()).anyMatch(EnrolledSubject::signed);

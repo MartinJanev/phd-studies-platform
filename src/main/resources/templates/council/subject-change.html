@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="mk">
+<head th:replace="~{fragments :: head}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container" th:with="a=${request.application}">
+    <p><a th:href="@{/council/subject-changes}" th:text="#{subjectChange.council.back}">All requests</a></p>
+    <h1 th:text="#{subjectChange.heading}">Request to change subjects</h1>
+    <p class="lead" th:text="|${a.candidate.firstName} ${a.candidate.lastName} · ${a.applicationCode} · ${a.callStudyProgram.studyProgram.name}|">Марко</p>
+
+    <p class="notice" th:if="${noticeKey}" th:text="#{${noticeKey}}"></p>
+    <p class="error"  th:if="${errorKey}" th:text="#{${errorKey}}"></p>
+
+    <table>
+        <tbody>
+        <tr><th th:text="#{subjectChange.filedBy}">Filed by</th>
+            <td th:text="|${request.requestedBy} (#{'role.' + ${request.requestedByRole}})|">mentor</td></tr>
+        <tr><th th:text="#{subjectChange.filedOn}">Filed on</th>
+            <td th:text="${#temporals.format(request.submittedAt, 'dd.MM.yyyy HH:mm')}">01.02.2027</td></tr>
+        <tr><th th:text="#{subjectChange.rationale}">Reason</th><td th:text="${request.rationale}">reason</td></tr>
+        <tr><th th:text="#{subjectChange.fee}">Fee</th><td th:text="${request.feeReference} ?: '—'">—</td></tr>
+        </tbody>
+    </table>
+    <ul>
+        <li th:each="i : ${request.items}">
+            <span th:text="#{'subjectChange.action.' + ${i.action}}">Drop</span>:
+            <span th:text="|${i.course.code ?: ''} ${i.course.name}|">course</span>
+            <em th:if="${i.carriedOutAt}" th:text="#{subjectChange.carriedOut}">done</em>
+        </li>
+    </ul>
+
+    <th:block th:if="${request.decision != null}">
+        <h2 th:text="#{'subjectChange.decision.' + ${request.decision}}">Approved</h2>
+        <p th:text="${request.decisionRationale}">reasons</p>
+        <p class="hint" th:text="|${request.decidedBy} · ${#temporals.format(request.decidedAt, 'dd.MM.yyyy HH:mm')}|">sovet</p>
+    </th:block>
+
+    <form th:if="${request.decision == null}" method="post" th:action="@{/council/subject-changes/{id}/decide(id=${request.id})}">
+        <label for="rationale" th:text="#{subjectChange.council.rationale}">Reasons</label>
+        <textarea id="rationale" name="rationale" rows="3" required></textarea>
+        <button class="btn" type="submit" name="approve" value="true" th:text="#{subjectChange.council.approve}">Approve</button>
+        <button class="btn danger" type="submit" name="approve" value="false" th:text="#{subjectChange.council.reject}">Reject</button>
+    </form>
+</main>
+</body>
+</html>

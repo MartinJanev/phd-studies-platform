@@ -18,6 +18,11 @@
     <p class="notice" th:if="${noticeKey}" th:text="#{${noticeKey}}"></p>
     <p class="error"  th:if="${errorKey}"  th:text="#{${errorKey}}"></p>
 
+    <p th:if="${selection.status == 'ENROLLED'}">
+        <a th:href="@{/mentor/candidates/{id}/subject-changes(id=${selection.applicationId})}"
+           th:text="#{subjectChange.link}">Request to change subjects</a>
+    </p>
+
     <!-- ── Rule status (elaborate, p.18) ───────────────────────────────── -->
     <section class="rules">
         <h2 th:text="#{subject.rules.heading}">Selection rules</h2>
@@ -82,8 +87,8 @@
                                 th:disabled="${!selection.rules.canSign()}"
                                 th:text="#{subject.sign}">Sign</button>
                     </form>
-                    <!-- After enrollment a signed choice changes only on a молба (Art. 37(3)-(4), V44). -->
-                    <form th:if="${s.signed and selection.status != 'ENROLLED'}" method="post"
+                    <!-- After enrollment a signed choice changes only on an approved молба (Art. 37(3)-(4), V44, V63). -->
+                    <form th:if="${s.signed and (selection.status != 'ENROLLED' or selection.releasedCourseIds.contains(s.courseId))}" method="post"
                           th:action="@{/mentor/candidates/{id}/subjects/{e}/unsign(id=${selection.applicationId},e=${s.enrolmentId})}"
                           class="inline-form">
                         <button class="btn small danger" type="submit"

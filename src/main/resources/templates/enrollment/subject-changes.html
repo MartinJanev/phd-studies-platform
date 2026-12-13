@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="mk">
+<head th:replace="~{fragments :: head}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container">
+    <p th:if="${backUrl}"><a th:href="@{${backUrl}}" th:text="#{subject.back-to-subjects}">Back to the subjects</a></p>
+    <h1 th:text="#{subjectChange.heading}">Request to change subjects</h1>
+    <p class="hint" th:text="#{subjectChange.hint}">Art. 37(3)-(4).</p>
+
+    <p class="notice" th:if="${noticeKey}" th:text="#{${noticeKey}}"></p>
+    <p class="error"  th:if="${errorKey}" th:text="#{${errorKey}}"></p>
+
+    <p th:if="${form == null}" th:text="#{subjectChange.notEnrolled}">Only an enrolled student files one.</p>
+
+    <th:block th:if="${form != null}">
+        <p class="lead" th:text="|${form.application().candidate.firstName} ${form.application().candidate.lastName} · ${form.application().applicationCode}|">Марко Николов · КНИ-2026-002</p>
+
+        <form method="post" th:action="@{${postUrl}}">
+            <fieldset>
+                <legend th:text="#{subjectChange.drop}">Drop</legend>
+                <p th:if="${form.signed().isEmpty()}" class="hint" th:text="#{subjectChange.noSigned}">No signed subjects.</p>
+                <label th:each="e : ${form.signed()}">
+                    <input type="checkbox" name="drop" th:value="${e.course.id}">
+                    <span th:text="|${e.course.code ?: ''} ${e.course.name}|">КНИ-С1 Визуелизација</span>
+                </label>
+            </fieldset>
+            <label for="add" th:text="#{subjectChange.add}">Add</label>
+            <select id="add" name="add" multiple size="6">
+                <option th:each="c : ${form.addable()}" th:value="${c.id}" th:text="|${c.code ?: ''} ${c.name}|">course</option>
+            </select>
+            <label for="rationale" th:text="#{subjectChange.rationale}">Reason</label>
+            <textarea id="rationale" name="rationale" rows="3" required></textarea>
+            <label for="feeReference" th:text="#{subjectChange.fee}">Fee receipt</label>
+            <input id="feeReference" name="feeReference" maxlength="255">
+            <button class="btn" type="submit" th:text="#{subjectChange.file}">File the request</button>
+        </form>
+
+        <h2 th:text="#{subjectChange.filed}">Filed requests</h2>
+        <p th:if="${form.requests().isEmpty()}" th:text="#{subjectChange.none}">None yet.</p>
+        <section th:each="r : ${form.requests()}">
+            <h3 th:text="|${#temporals.format(r.submittedAt, 'dd.MM.yyyy')} · #{${r.decision == null ? 'subjectChange.pending' : 'subjectChange.decision.' + r.decision}}|">01.02.2027 · Pending</h3>
+            <ul>
+                <li th:each="i : ${r.items}">
+                    <span th:text="#{'subjectChange.action.' + ${i.action}}">Drop</span>:
+                    <span th:text="${i.course.name}">course</span>
+                    <em th:if="${i.carriedOutAt}" th:text="#{subjectChange.carriedOut}">done</em>
+                </li>
+            </ul>
+            <p th:text="${r.rationale}">reason</p>
+            <p th:if="${r.decisionRationale}" class="hint" th:text="${r.decisionRationale}">council's reasons</p>
+        </section>
+    </th:block>
+</main>
+</body>
+</html>
