@@ -178,7 +178,15 @@ citation and no constraint tests yet.
 | **V43** | a mentor's consent is frozen once it has had legal effect: INITIAL from admission, FINAL from enrollment (RC.10, Art. 31) |
 | **V44** | after enrollment a subject's signature cannot be withdrawn: changes need a молба and the совет (RC.13, Art. 37(3)-(4)) |
 | **V63** | the молба itself (RC.13b): the student or mentor files it, the совет decides, and an approved one releases each subject it drops, once |
-| **V72** | the совет's review of a selection with subjects from another programme (T6.8, elaborate p.18): the outcome, the electives it covered, and a view of the cases still open. V70 and V71 are on `seminars-and-annual-conferences` |
+| **V72** | the совет's review of a selection with subjects from another programme (T6.8, elaborate p.18): the outcome, the electives it covered, and a view of the cases still open |
+| **V55, V56** | `notification_outbox`, the e-mails waiting to be sent, and `in_app_notice` (A42.8) |
+| **V58** | `activity_definition`: the five Art. 42 obligations of each programme, as rows |
+| **V59** | `activity_event`: a seminar round or annual conference, and its lifecycle |
+| **V60, V61** | `activity_submission`, its lifecycle, and what it must contain when submitted (Art. 42(2), 42(4)) |
+| **V62** | a submission's documents, versioned and never changed |
+| **V66** | one live submission per student and obligation, also when two are submitted at once |
+| **V70** | a conference is published at least 7 days before it is held, also when its date moves (Art. 42(4)) |
+| **V71** | a doctoral student's current semester and its history |
 | **V45** | the матичен број is assigned on enrollment, never typed by the student (RC.11, Art. 89(1)) |
 | **V46** | the рок for deciding приговори, between filing and the конечна листа; overdue appeals are flagged, not refused (RC.9, Art. 30) |
 | **V47** | the mentor list: no additions after the рок за пријавување, no withdrawal under a pending candidate, confirmed by the Стручен совет before publication (RC.12, Art. 8, 46) |

@@ -12,6 +12,8 @@
     <p th:if="${mine == null}" th:text="#{activities.my.notEnrolled}">Only an enrolled doctoral student has these.</p>
 
     <th:block th:if="${mine != null}">
+        <p th:with="s=${mine.student()}" th:if="${mine.student() != null}"
+           th:text="${s.currentSemester == null} ? #{students.semester.unknown} : #{students.semester.value(${s.currentSemester},${s.currentStudyYear})}"></p>
         <p class="lead" th:text="#{activities.my.earned(${mine.ectsEarned()})}">ECTS earned: 4 of 18</p>
         <table>
             <thead>
@@ -41,7 +43,7 @@
                           th:if="${o.current() == null or o.current().status == 'WITHDRAWN' or o.current().status == 'NOT_PASSED'}"
                           method="post" th:action="@{/my/activities/events/{id}/start(id=${e.id})}">
                         <span class="hint" th:text="#{activities.my.openUntil(${#temporals.format(e.submissionDeadline, 'dd.MM.yyyy HH:mm')})}">open until</span>
-                        <input name="title" th:aria-label="#{activities.my.title}" th:placeholder="#{activities.my.title}" maxlength="500" required>
+                        <input type="text" name="title" th:aria-label="#{activities.my.title}" th:placeholder="#{activities.my.title}" maxlength="500" required>
                         <button class="btn" type="submit" th:text="#{activities.my.apply}">Apply</button>
                     </form>
                 </td>

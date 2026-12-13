@@ -26,6 +26,8 @@
 
     <p th:unless="${e.status == 'DRAFT'}">
         <a class="btn" th:href="@{/activities/events/{id}/intake(id=${e.id})}" th:text="#{activities.intake.heading}">Applications</a>
+        <a class="btn" th:if="${d.kind == 'CONFERENCE' and e.status != 'OPEN'}"
+           th:href="@{/activities/events/{id}/o12(id=${e.id})}" th:text="#{activities.o12.link}">О12</a>
     </p>
 
     <section th:if="${e.status == 'DRAFT'}">
@@ -58,6 +60,12 @@
                 </select>
             </th:block>
             <th:block th:if="${to.name() == 'PUBLISHED' or (to.name() == 'SCHEDULED' and d.kind == 'CONFERENCE')}">
+                <p class="hint" th:if="${d.kind == 'CONFERENCE'}"
+                   th:text="#{activities.publicationNotice(${d.noticeDaysMin})}"></p>
+                <th:block th:if="${to.name() == 'PUBLISHED' and d.kind == 'CONFERENCE'}">
+                    <label for="reschedule" th:text="#{activities.reschedule}"></label>
+                    <input id="reschedule" name="heldOn" type="datetime-local">
+                </th:block>
                 <label th:for="'venue' + ${to}" th:text="#{activities.venue}">Venue</label>
                 <input th:id="'venue' + ${to}" name="venue" th:value="${e.venue}" maxlength="255"
                        th:required="${to.name() == 'PUBLISHED'}">

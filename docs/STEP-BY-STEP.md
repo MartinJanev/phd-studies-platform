@@ -136,7 +136,7 @@ Every one uses the password **`lozinka`**:
 |---|---|---|
 | `ana` | Кандидат | Apply, add prior education, upload documents, submit |
 | `sluzba` | Административна служба | Check document completeness, send on or reject |
-| `koordinator` | Координатор | Create and publish конкурси (publishing needs the Стручен совет's confirmed mentor lists and an English version of every text, V47/V50); review annual doctoral reports |
+| `koordinator` | Координатор | Create and publish конкурси (publishing needs the Стручен совет's confirmed mentor lists and an English version of every text, V47/V50); review annual doctoral reports; run the Art. 42 seminars and conferences (`/activities`) |
 | `sovet` | Совет на студиската програма | Eligibility, ranking, прелиминарни листи, приговори, review of subjects from another programme |
 | `strucen` | Стручен совет за докторски студии | Confirm each programme's mentor list before a конкурс is published; confirm and publish the конечна листа |
 | `dekan` | Декан | Sign the договор за студирање as the dean (Art. 32(2)) |
@@ -175,6 +175,40 @@ src/main/java/mk/ukim/finki/phd/web/admission/candidate/CandidateApplicationCont
 src/main/java/mk/ukim/finki/phd/service/admission/impl/CandidateApplicationServiceImpl.java
 src/main/resources/templates/candidate/application-detail.html
 ```
+
+### Click through seminars and conferences (slice 8)
+
+Art. 42 gives every doctoral student two seminars and three annual conferences. This walks one
+conference from application to the day it is held, then starts a seminar. It needs fresh demo
+data, and two browsers (or one private window) save you logging in and out.
+
+**The conference, КОНФ-1.** It starts open, and Марко (`student`) has already applied.
+
+1. As `koordinator`: **Конференции → Управување со настани**, open КОНФ-1, then **Пријави**. Марко's
+   application has no documents, so return it with a reason.
+2. As `student`: the home page shows the open deadline. Open the application, read the reason, upload
+   an О11-ГК (any PDF) and submit again.
+3. As `koordinator`: on the event's page choose **Затвори пријавувањето**. **Список О12** appears. Open
+   it: it is empty and warns that one application is not checked yet.
+4. Go to **Пријави** and accept it. It joins the agenda. О12 now lists Марко, and **Печати** prints only
+   the form. The faculty sends it to the школа за докторски студии outside the system.
+5. The школа answers with a date and a representative. **Закажи** with a date **three days** from now,
+   then try **Објави**. It is refused: Art. 42(4) wants the agenda out at least 7 days before.
+6. Publish again with a new date, **nine days** from now. This time it goes through.
+7. Log out and open `/conferences`. The agenda is public: date, venue, speaker and title.
+8. As `koordinator`: **Одржан** marks the conference as held.
+
+**The seminar, СЕМ-1.** It starts as a draft.
+
+1. As `koordinator`: open СЕМ-1 and choose **Отвори за пријавување** with a future deadline. The event's
+   page now lists the e-mails to the programme's students and their mentors.
+2. As `student`: under **Конференции**, open your seminars and conferences and apply for СЕМ-1. Enter 5
+   pages and submit. It is refused: the paper must be **over** 5 pages (Art. 42(2)). Enter 6 and submit.
+3. As `koordinator`: accept it under **Пријави**.
+
+**That is as far as it goes today.** Commissions, the review and the result (passed or not, with the
+ECTS) are A42.3–A42.6 in [`TASKS.md`](TASKS.md), so nothing reaches „положено“ yet. What to know before
+changing any of this is in `TASKS.md` under "Before you change a built slice".
 
 ### E-mail (optional)
 

@@ -254,6 +254,23 @@ class StudentStatusServiceTest {
                 .hasMessageContaining("doctoral_student_hold_student_fk");
     }
 
+    @Test
+    void semesters_require_an_active_student_a_reason_and_the_assigned_programme() {
+        ActorRole role = ActorRole.COORDINATOR;
+        service.recordSemester(ANA, (short) 4, "Term registration", role, "koordinator");
+        assertThat(overview(ANA).student().getCurrentStudyYear()).isEqualTo((short) 2);
+        assertThatThrownBy(() -> service.recordSemester(ANA, (short) 5, " ", role, "koordinator"))
+                .hasMessage("students.error.noteRequired");
+        service.interrupt(ANA, "Interruption", COUNCIL, "sovet");
+        assertThatThrownBy(() -> service.recordSemester(ANA, (short) 5, "Registration", role, "koordinator"))
+                .hasMessage("students.error.wrongStatus");
+        service.resume(ANA, null, null, COUNCIL, "sovet");
+        assertThat(overview(ANA).student().getCurrentSemester()).isEqualTo((short) 4);
+        jdbc.update("DELETE FROM app_user_study_program WHERE study_program_id = 1");
+        assertThatThrownBy(() -> service.recordSemester(ANA, (short) 5, "Registration", role, "koordinator"))
+                .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+    }
+
     // ---- Art. 79: прекин -------------------------------------------------------
 
     @Test

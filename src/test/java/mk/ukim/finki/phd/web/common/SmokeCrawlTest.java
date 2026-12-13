@@ -6,12 +6,14 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
+import org.springframework.transaction.annotation.Transactional;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
@@ -64,6 +66,7 @@ class SmokeCrawlTest {
     private static final int MAX_PAGES = 400;
 
     @Autowired MockMvc mvc;
+    @Autowired JdbcTemplate jdbc;
 
     @Test
     void the_public_konkurs_reads_in_english_too() throws Exception {
@@ -77,6 +80,123 @@ class SmokeCrawlTest {
                 .contains("Faculty of Computer Science and Engineering")
                 .doesNotContain("Просечен успех од претходно завршеното образование");
         assertThat(mk).contains("Просечен успех од претходно завршеното образование");
+    }
+
+    @Test
+    void home_notices_are_private_and_the_public_agenda_never_includes_an_open_submission() throws Exception {
+        assertThat(home("student")).contains("КОНФ-1", "Семестар 2", "/my/activities/", "Поднесена");
+        assertThat(home("mentor")).contains("КОНФ-1", "Марко Николов", "Семестар 2")
+                .doesNotContain("/my/activities/");
+        for (String other : List.of("mentor2", "ana")) {
+            assertThat(home(other)).doesNotContain("КОНФ-1", "Марко Николов");
+        }
+        assertThat(home("admin")).contains("/admin/coordinators", "/admin/calls", "/switch-role");
+        for (String page : List.of("/", "/conferences")) {
+            var response = mvc.perform(get(page)).andReturn().getResponse();
+            assertThat(response.getStatus()).isEqualTo(200);
+            assertThat(response.getContentAsString(StandardCharsets.UTF_8))
+                    .contains("/conferences").doesNotContain("Марко Николов", "КОНФ-1", "/admin/", "??");
+        }
+    }
+
+    private String home(String username) throws Exception {
+        MockHttpSession session = (MockHttpSession) mvc.perform(formLogin().user(username).password("lozinka"))
+                .andReturn().getRequest().getSession();
+        return mvc.perform(get("/").session(session)).andReturn().getResponse().getContentAsString(StandardCharsets.UTF_8);
+    }
+
+    private String publicPage(String path) throws Exception {
+        var response = mvc.perform(get(path).param("lang", "en")).andReturn().getResponse();
+        assertThat(response.getStatus()).isEqualTo(200);
+        String html = response.getContentAsString(StandardCharsets.UTF_8);
+        assertThat(html).doesNotContain("??");
+        return html;
+    }
+
+    @Test
+    @Transactional
+    void only_published_results_appear_and_only_as_rank_and_code() throws Exception {
+        jdbc.update("UPDATE call SET status='ACTIVE' WHERE status='PUBLISHED'");
+        jdbc.update("UPDATE call SET status='CLOSED' WHERE status='ACTIVE'");
+        String code = jdbc.queryForObject("SELECT application_code FROM application WHERE status='ENROLLED'", String.class);
+        for (String type : List.of("PRELIMINARY_ADMITTED", "FINAL")) {
+            Long id = jdbc.queryForObject("""
+                    INSERT INTO admission_list(call_study_program_id, list_type)
+                    SELECT call_study_program_id, ? FROM application WHERE status='ENROLLED' RETURNING id
+                    """, Long.class, type);
+            jdbc.update("""
+                    INSERT INTO admission_list_entry(admission_list_id, application_id, rank, note)
+                    SELECT ?, id, 1, 'Private decision' FROM application WHERE status='ENROLLED'
+                    """, id);
+            if (type.equals("PRELIMINARY_ADMITTED")) {
+                assertThat(publicPage("/")).doesNotContain(code);
+            }
+            jdbc.update("UPDATE admission_list SET published=true, published_at=now(), published_by='sovet' WHERE id=?", id);
+        }
+        assertThat(publicPage("/")).contains("Preliminary list of admitted candidates", "Final list of admitted candidates",
+                        code, "<td>1</td>")
+                .doesNotContain("Марко", "Николов", "Private decision", "marko@example.mk");
+    }
+
+    @Test
+    @Transactional
+    void published_agenda_is_public_and_spotlighted_in_the_last_ten_days() throws Exception {
+        jdbc.execute("SET LOCAL app.actor_role='COORDINATOR'");
+        jdbc.execute("SET LOCAL app.actor_user='koordinator'");
+        jdbc.update("UPDATE activity_submission SET status='ACCEPTED', agenda_position=1 WHERE status='SUBMITTED'");
+        jdbc.update("UPDATE activity_event SET status='CLOSED' WHERE status='OPEN'");
+        jdbc.update("""
+                UPDATE activity_event SET status='SCHEDULED', held_on=now()+interval '12 days',
+                       venue='Hall A', school_representative_id=(SELECT id FROM app_user WHERE username='strucen')
+                 WHERE status='CLOSED'
+                """);
+        assertThat(publicPage("/conferences")).doesNotContain("Hall A", "Марко");
+        jdbc.update("UPDATE activity_event SET status='PUBLISHED' WHERE status='SCHEDULED'");
+        assertThat(publicPage("/conferences")).contains("Hall A", "Марко Николов", "Преглед на литературата")
+                .doesNotContain("marko@example.mk", "КНИ-", "/my/activities/");
+        assertThat(publicPage("/")).doesNotContain("Hall A");
+        assertThat(home("student")).contains("/conferences#conference-");
+        assertThat(home("mentor")).contains("/conferences#conference-");
+        assertThat(home("mentor2")).doesNotContain("/conferences#conference-");
+        jdbc.update("UPDATE activity_event SET held_on=now()+interval '8 days' WHERE status='PUBLISHED'");
+        assertThat(publicPage("/")).contains("Hall A", "Марко Николов", "Преглед на литературата");
+        jdbc.update("UPDATE activity_event SET status='HELD' WHERE status='PUBLISHED'");
+        assertThat(publicPage("/")).doesNotContain("Hall A");
+        assertThat(publicPage("/conferences")).contains("Hall A");
+        jdbc.update("UPDATE activity_event SET status='ARCHIVED' WHERE status='HELD'");
+        assertThat(publicPage("/conferences")).doesNotContain("Hall A", "Марко");
+    }
+
+    @Test
+    @Transactional
+    void seminar_deadline_is_public_but_the_personal_reminder_follows_the_recorded_semester() throws Exception {
+        jdbc.execute("SET LOCAL app.actor_role='COORDINATOR'");
+        jdbc.execute("SET LOCAL app.actor_user='koordinator'");
+        jdbc.execute("SET LOCAL app.transition_note='Next semester'");
+        jdbc.update("UPDATE activity_event SET status='OPEN', submission_deadline=now()+interval '2 days' WHERE status='DRAFT'");
+        assertThat(publicPage("/")).contains("Registration open for doctoral seminar СЕМ-1").doesNotContain("Марко");
+        assertThat(home("student")).containsOnlyOnce("СЕМ-1");
+        jdbc.update("UPDATE doctoral_student SET current_semester=3");
+        assertThat(home("student")).contains("Семестар 3 · година 2", "СЕМ-1 ·", " · СЕМ-1 ·");
+        assertThat(home("mentor")).contains(" · СЕМ-1 ·");
+        jdbc.update("UPDATE activity_event SET submission_deadline=now()-interval '1 minute' WHERE status='OPEN'");
+        assertThat(home("mentor")).doesNotContain("СЕМ-1", "КОНФ-1");
+        assertThat(publicPage("/")).doesNotContain("СЕМ-1");
+
+        // A seminar may be announced less than seven days in advance.
+        jdbc.update("""
+                UPDATE activity_event SET status='CLOSED'
+                 WHERE definition_id IN (SELECT id FROM activity_definition WHERE kind='SEMINAR')
+                """);
+        jdbc.update("""
+                UPDATE activity_event SET status='SCHEDULED', held_on=now()+interval '2 days',
+                       venue='Seminar room', school_representative_id=(SELECT id FROM app_user WHERE username='strucen')
+                 WHERE status='CLOSED'
+                """);
+        assertThat(publicPage("/")).doesNotContain("Seminar room");
+        jdbc.update("UPDATE activity_event SET status='PUBLISHED' WHERE status='SCHEDULED'");
+        assertThat(publicPage("/")).contains("Doctoral seminar СЕМ-1 announced", "Seminar room");
+        assertThat(publicPage("/conferences")).doesNotContain("Seminar room");
     }
 
     @ParameterizedTest

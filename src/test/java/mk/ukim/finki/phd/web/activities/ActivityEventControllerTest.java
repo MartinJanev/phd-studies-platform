@@ -126,6 +126,20 @@ class ActivityEventControllerTest {
         assertThat(page.split("/activities/mentors-without-account", -1)).as("in the menu and beside the mails").hasSize(3);
     }
 
+    /** A42.2f: О12 is made after the deadline, and only for a conference (diagram A.1). */
+    @Test
+    void a_closed_conference_links_its_o12_and_an_open_one_does_not() throws Exception {
+        eventIn("CLOSED");
+        mvc.perform(get("/activities/events/9")).andExpect(content().string(containsString("/activities/events/9/o12")));
+        eventIn("OPEN");
+        mvc.perform(get("/activities/events/9")).andExpect(content().string(not(containsString("/o12"))));
+        ActivityEvent seminar = konf1("CLOSED");
+        seminar.getDefinition().setKind("SEMINAR");
+        given(service.detail(eq(9L), any(), any())).willReturn(new Detail(seminar, List.of(), List.of()));
+        mvc.perform(get("/activities/events/9")).andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("/o12"))));
+    }
+
     @Test
     void a_draft_has_no_mail_section() throws Exception {
         eventIn("DRAFT");

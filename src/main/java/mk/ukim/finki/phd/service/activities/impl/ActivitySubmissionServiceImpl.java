@@ -9,12 +9,15 @@ import mk.ukim.finki.phd.repository.activities.ActivityDefinitionRepository;
 import mk.ukim.finki.phd.repository.activities.ActivitySubmissionStatusChangeRepository;
 import mk.ukim.finki.phd.repository.enrollment.DoctoralStudentRepository;
 import mk.ukim.finki.phd.model.common.AppUser;
+import mk.ukim.finki.phd.model.common.Mentor;
+import mk.ukim.finki.phd.model.enumerations.ActivityEventStatus;
 import mk.ukim.finki.phd.model.enumerations.ActivitySubmissionStatus;
 import mk.ukim.finki.phd.model.enumerations.ActorRole;
 import mk.ukim.finki.phd.repository.activities.ActivityEventRepository;
 import mk.ukim.finki.phd.repository.activities.ActivitySubmissionDocumentRepository;
 import mk.ukim.finki.phd.repository.activities.ActivitySubmissionRepository;
 import mk.ukim.finki.phd.repository.common.AppUserRepository;
+import mk.ukim.finki.phd.repository.common.MentorRepository;
 import mk.ukim.finki.phd.service.activities.ActivityNotifications;
 import mk.ukim.finki.phd.service.activities.ActivitySubmissionService;
 import mk.ukim.finki.phd.service.activities.ActivitySubmissionTransitionService;
@@ -31,10 +34,12 @@ import org.springframework.web.multipart.MultipartFile;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Comparator;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.List;
 import java.util.Objects;
+import java.util.stream.Collectors;
 
 @Service
 public class ActivitySubmissionServiceImpl implements ActivitySubmissionService {
@@ -50,6 +55,7 @@ public class ActivitySubmissionServiceImpl implements ActivitySubmissionService 
     private final ActivitySubmissionStatusChangeRepository history;
     private final DoctoralStudentRepository students;
     private final NotificationService notifications;
+    private final MentorRepository mentors;
 
     public ActivitySubmissionServiceImpl(ActivitySubmissionRepository submissions,
                                          ActivitySubmissionDocumentRepository documents, AppUserRepository users,
@@ -57,7 +63,9 @@ public class ActivitySubmissionServiceImpl implements ActivitySubmissionService 
                                          ActivityEventRepository events, ActivitySubmissionTransitionService transitions,
                                          ActivityDefinitionRepository definitions,
                                          ActivitySubmissionStatusChangeRepository history,
-                                         DoctoralStudentRepository students, NotificationService notifications) {
+                                         DoctoralStudentRepository students, NotificationService notifications,
+                                         MentorRepository mentors) {
+        this.mentors = mentors;
         this.notifications = notifications;
         this.definitions = definitions;
         this.history = history;
@@ -176,6 +184,45 @@ public class ActivitySubmissionServiceImpl implements ActivitySubmissionService 
         s.setAgendaPosition(other.getAgendaPosition());
         other.setAgendaPosition(mine);   // activity_submission_agenda_uq is deferred to commit
         submissions.saveAll(List.of(s, other));
+    }
+
+    // ---- A42.2f ------------------------------------------------------------------
+
+    /** Applications are still arriving, so there is no list to send yet. */
+    private static final Set<String> BEFORE_O12 = Set.of(ActivityEventStatus.DRAFT.name(), ActivityEventStatus.OPEN.name());
+
+    /** Accepted, or accepted and since presented: a reprint after the conference lists the same students. */
+    private static final Set<String> REGISTERED = Set.of(ActivitySubmissionStatus.ACCEPTED.name(),
+            ActivitySubmissionStatus.PASSED.name(), ActivitySubmissionStatus.NOT_PASSED.name());
+
+    @Override
+    @Transactional(readOnly = true)
+    public O12 o12(Long eventId, ActorRole role, String actorUser) {
+        ActivityEvent event = events.findForDisplay(eventId)
+                .orElseThrow(() -> new IllegalArgumentException("activities.error.noEvent"));
+        programmeAccess.scopeOf(role, actorUser).require(event.getDefinition().getStudyProgram().getId());
+        if (!"CONFERENCE".equals(event.getDefinition().getKind())) {
+            throw new IllegalArgumentException("О12 exists for a conference only");
+        }
+        if (BEFORE_O12.contains(event.getStatus())) {
+            throw new IllegalStateException("О12 is made after the deadline, once the event is CLOSED");
+        }
+        List<ActivitySubmission> received = submissions.findForIntake(eventId);
+        List<ActivitySubmission> registered = received.stream().filter(s -> REGISTERED.contains(s.getStatus())).toList();
+        Map<Long, String> mentorNames = mentors.findAllById(registered.stream()
+                        .map(s -> s.getStudent().getApplication().getProposedMentorId())
+                        .filter(Objects::nonNull).distinct().toList()).stream()
+                .collect(Collectors.toMap(Mentor::getId, Mentor::displayName));
+        return new O12(event,
+                registered.stream().map(s -> {
+                    var application = s.getStudent().getApplication();
+                    var candidate = application.getCandidate();
+                    Long mentorId = application.getProposedMentorId();
+                    return new RegisteredStudent(candidate.getFirstName() + " " + candidate.getLastName(),
+                            s.getStudent().getMatriculationNumber(),
+                            mentorId == null ? null : mentorNames.get(mentorId), s.getTitle());
+                }).toList(),
+                received.stream().filter(s -> ActivitySubmissionStatus.SUBMITTED.name().equals(s.getStatus())).count());
     }
 
     // ---- A42.2d ------------------------------------------------------------------

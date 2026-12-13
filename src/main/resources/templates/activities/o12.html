@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="mk" th:lang="${#locale.language}">
+<head th:replace="~{fragments :: head}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<!-- A42.2f, diagram A.1: О12, „Список на студенти пријавени за годишна конференција“. The
+     sources name the form but do not contain its template; the columns are ours. -->
+<main class="container print-page" th:with="e=${list.event()}, d=${list.event().definition}">
+    <p class="backlink no-print"><a th:href="@{/activities/events/{id}(id=${e.id})}" th:text="#{activities.intake.back}">Back to the event</a></p>
+    <p class="error no-print" th:if="${list.unchecked() > 0}">
+        <span th:text="#{activities.o12.unchecked(${list.unchecked()})}">1 application is not checked yet.</span>
+        <a th:href="@{/activities/events/{id}/intake(id=${e.id})}" th:text="#{activities.intake.heading}">Applications</a>
+    </p>
+    <p class="no-print">
+        <button class="btn" type="button" onclick="window.print()" th:text="#{activities.o12.print}">Print</button>
+    </p>
+
+    <p class="form-code" th:text="#{activities.o12.code}">Образец О12</p>
+    <p th:text="#{calls.organizerUnitDefault}">ФИНКИ, УКИМ</p>
+    <p><span th:text="#{activities.programme}">Programme</span>:
+        <strong th:insert="~{fragments :: localized(${d.studyProgram.name}, ${d.studyProgram.nameEn})}"></strong></p>
+    <h1 th:text="#{activities.o12.heading}">List of students registered for the annual conference</h1>
+    <p th:text="|${d.code} · ${e.academicYear}|">КОНФ-1 · 2026/2027</p>
+
+    <p th:if="${list.students().isEmpty()}" th:text="#{activities.o12.empty}">No accepted applications.</p>
+    <table th:unless="${list.students().isEmpty()}">
+        <thead>
+        <tr>
+            <th th:text="#{activities.o12.number}">No.</th>
+            <th th:text="#{activities.o12.student}">Student</th>
+            <th th:text="#{students.matriculation}">Matriculation no.</th>
+            <th th:text="#{activities.noAccount.mentor}">Mentor</th>
+            <th th:text="#{activities.my.title}">Title</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="r, it : ${list.students()}">
+            <td th:text="${it.count}">1</td>
+            <td th:text="${r.name()}">Марко Николов</td>
+            <td th:text="${r.matriculationNumber()}">M-1</td>
+            <td th:text="${r.mentor()} ?: '—'">Проф. д-р</td>
+            <td th:text="${r.title()}">Title</td>
+        </tr>
+        </tbody>
+    </table>
+
+    <div class="signature">
+        <p><span th:text="#{activities.o12.date}">Date</span>: ____________________</p>
+        <p><span th:text="#{activities.o12.signature}">Head of the study programme</span>: ______________________________</p>
+    </div>
+</main>
+</body>
+</html>

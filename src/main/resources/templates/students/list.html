@@ -15,6 +15,7 @@
             <th th:text="#{students.matriculation}">Matriculation no.</th>
             <th th:text="#{students.student}">Student</th>
             <th th:text="#{students.programme}">Programme</th>
+            <th th:text="#{students.semester}"></th>
             <th th:text="#{students.status}">Status</th>
             <th th:text="#{students.deadline}">Deadline</th>
             <th></th>
@@ -25,6 +26,7 @@
             <td th:text="${o.student.matriculationNumber}">M-1</td>
             <td th:text="|${o.student.application.candidate.firstName} ${o.student.application.candidate.lastName}|">Ана</td>
             <td th:text="${o.student.application.callStudyProgram.studyProgram.code}">INF</td>
+            <td th:text="${o.student.currentSemester} ?: '—'"></td>
             <td th:text="#{'studentStatus.' + ${o.student.academicStatus}}">Studying</td>
             <td th:replace="~{students/detail :: deadline(${o})}">01.10.2032</td>
             <td><a th:href="@{/students/{id}(id=${o.student.id})}" th:text="#{students.open}">Open</a></td>

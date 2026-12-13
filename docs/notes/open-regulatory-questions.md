@@ -403,20 +403,21 @@ on it.
 
 ## 13. Which semester is the student in?
 
-**Status: open. Encoded reading: not tracked. Order is enforced only by the prerequisite
-chain.**
+**Open decisions.** Confirm who records re-enrolment and whether the semester should
+block a submission. Art. 42 places seminars in III and V and conferences in II, IV and VI.
 
-Art. 42 places each activity in a semester (seminars III and V; conferences II, IV and VI),
-but nothing in the schema knows a doctoral student's current semester: `doctoral_student`
-(V6) has `enrolled_at` and nothing else.
+**Current behaviour (V71).** New files start in I. Existing files have no recorded semester
+until staff confirm one. Staff with status-management access to the programme can record
+or correct an active student's semester with a reason. Each change records the actor and
+time. The year follows from the semester. Holds, interruptions and extensions never advance
+the semester automatically.
 
-**Encoded:** the second conference requires a reviewed paper from the first seminar, and
-the third conference one from the second seminar (Art. 42(4): *„презентација на
-рецензираниот труд од семинарот во претходниот семестар“*). Nothing stops a first-year
-student from applying to a third-year seminar.
-
-**What breaks if wrong:** if semesters must be enforced, `doctoral_student` needs a study
-year/semester, and someone must own advancing it. That is a module of its own.
+**Reminders and eligibility.** Home reminders include open, unfinished obligations up to the
+recorded semester, keeping retakes visible. With an unknown semester, they follow the
+programme and prerequisite chain. A submission already made stays visible for its event.
+Submission itself still uses the existing prerequisite checks. Decide whether to require an
+exact semester match or allow later terms, including how to handle repeats and older files,
+before adding a rejection rule.
 
 ## 14. Who writes the yearly report, and who receives it?
 
@@ -666,7 +667,7 @@ reading: the table below.**
 | Annual academic calendar, by the Стручен совет | **Outside.** Nothing holds it; an event is not checked against it |
 | Schedule of the conferences and seminars, by the Совет | **Recorded.** The координатор or the Совет creates the events one by one |
 | Appointing the commissions | **Run by the system** once A42.3 is built; until then, outside |
-| O12 sent to the школа | **Outside.** A42.2f prints the list; the faculty sends it |
+| O12 sent to the школа | **Outside.** The system prints the list (`/activities/events/{id}/o12`); the faculty sends it. Our sources name the form but do not contain its template, so the columns (number, student, матичен број, mentor, title) and the signature of the раководител are ours, **to be checked against the real О12** |
 | The школа returns a date and a претставник | **Recorded.** The координатор enters both when scheduling the event (V59) |
 | Publication of date, venue and agenda | **Run by the system** as a step of the event; the public page is A42.1f, the 7-day notice (Art. 42(4)) A42.1c |
 
@@ -700,7 +701,7 @@ What had to be assumed:
    the rest to the Закон за високото образование. A student who simply asks to leave is not
    named. **Encoded:** recorded as `BY_LAW`, which requires a note saying what happened.
 3. **When the 6 years start.** Art. 76(1) says „од денот на почетокот на семестарот во кој
-   се запишал“. The semester is not modelled (#13, A42.0d). **Encoded:** the конкурс's
+   се запишал“. The semester start date is not recorded (#13, A42.0d). **Encoded:** the конкурс's
    `teaching_starts_on`.
 4. **Who records a change.** Art. 77(3) and 76(3) give the decisions to the совет на
    студиската програма; nothing says who enters them. **Encoded:** `/students/**` is open to
