@@ -41,6 +41,17 @@ class OpenCallControllerTest {
     @MockBean CurrentUser currentUser;
 
     @Test
+    void shows_the_explicit_appeal_decision_deadline_only_once() throws Exception {
+        Call call = call(1L, "Конкурс");
+        call.setAppealDecisionDeadline(Instant.parse("2030-06-02T12:00:00Z"));
+        given(calls.openProgrammes()).willReturn(List.of(programme(5L, call, "Информатика")));
+
+        String html = mvc.perform(get("/open-calls")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString();
+        assertThat(html).containsOnlyOnce("02.06.2030");
+    }
+
+    @Test
     void an_anonymous_visitor_can_read_the_open_call_with_its_deadlines_and_programmes() throws Exception {
         Call call = call(1L, "Конкурс за докторски студии");
         given(calls.openProgrammes()).willReturn(List.of(programme(5L, call, "Информатика")));

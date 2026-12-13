@@ -34,7 +34,7 @@ public class SecurityConfig {
         http
             .authorizeHttpRequests(auth -> auth
                 .requestMatchers("/", "/login", "/register", "/error", "/css/**", "/js/**", "/images/**").permitAll()
-                .requestMatchers("/study-programs").permitAll()
+                .requestMatchers("/study-programs", "/conferences").permitAll()
                 // Art. 20(1): the Конкурс is published publicly. Reading it needs no account;
                 // applying does. Must precede /calls/** — that one is the coordinator's.
                 .requestMatchers("/open-calls").permitAll()

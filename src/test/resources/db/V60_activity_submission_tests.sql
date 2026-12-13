@@ -67,6 +67,26 @@ INSERT INTO app_user (id, username, password_hash, full_name, email, role, activ
     (6003, 'koord60', 'x', 'Координатор', 'k60@e.mk', 'COORDINATOR', TRUE);
 INSERT INTO app_user_study_program (app_user_id, study_program_id, assigned_by) VALUES (6003, 601, 'test');
 
+-- V71: use these same enrolled students to check the semester record.
+SET app.actor_role = 'COORDINATOR';
+SET app.actor_user = 'koord60';
+SET app.transition_note = '';
+SELECT expect_reject('student_semester_guard_tg: a change needs a reason',
+  $$UPDATE doctoral_student SET current_semester=2 WHERE id=601$$);
+SET app.transition_note = 'Registration';
+SELECT expect_accept('student_semester_guard_tg: record semester III',
+  $$UPDATE doctoral_student SET current_semester=3 WHERE id=601$$);
+SELECT expect_true('student_semester_change_student_fk: audit and year',
+  (SELECT count(*)=1 FROM student_semester_change h JOIN doctoral_student s ON s.id=h.student_id
+    WHERE h.student_id=601 AND h.from_semester=1 AND h.to_semester=3 AND s.current_study_year=2
+    AND h.actor_user='koord60' AND h.note='Registration'));
+SELECT expect_reject('student_semester_range_ck: beyond semester VI',
+  $$UPDATE doctoral_student SET current_semester=7 WHERE id=601$$);
+SET app.actor_user = 'stud60';
+SELECT expect_reject('student_semester_guard_tg: wrong actor',
+  $$UPDATE doctoral_student SET current_semester=4 WHERE id=601$$);
+SET app.transition_note = '';
+
 CREATE TEMP VIEW d AS SELECT code, id FROM activity_definition WHERE study_program_id = 601;
 
 -- Events: open КОНФ-1, СЕМ-1, КОНФ-2 and a second КОНФ-1, plus one of the other programme.

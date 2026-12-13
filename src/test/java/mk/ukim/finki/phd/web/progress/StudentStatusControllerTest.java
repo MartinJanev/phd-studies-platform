@@ -94,6 +94,14 @@ class StudentStatusControllerTest {
 
     /** TX.22: the service scopes by person, so every call — reads included — names the actor. */
     @Test
+    void semester_uses_the_logged_in_actor() throws Exception {
+        mvc.perform(post("/students/7/semester").with(csrf()).param("semester", "3").param("note", "Registration"))
+                .andExpect(redirectedUrl("/students/7"))
+                .andExpect(flash().attribute("noticeKey", "students.semester.saved"));
+        then(statuses).should().recordSemester(7L, (short) 3, "Registration", ActorRole.SP_COUNCIL, "sovet");
+    }
+
+    @Test
     void a_student_of_another_programme_is_forbidden_not_shown() throws Exception {
         given(statuses.detail(org.mockito.ArgumentMatchers.eq(7L), any(), any()))
                 .willThrow(new org.springframework.security.access.AccessDeniedException("other programme"));
@@ -229,6 +237,8 @@ class StudentStatusControllerTest {
     @WithMockUser(username = "ana", roles = "CANDIDATE")
     void a_candidate_cannot_reach_the_staff_screens() throws Exception {
         mvc.perform(get("/students")).andExpect(status().isForbidden());
+        mvc.perform(post("/students/7/semester").with(csrf()).param("semester", "3").param("note", "x"))
+                .andExpect(status().isForbidden());
         mvc.perform(post("/students/7/end").with(csrf()).param("reason", "BY_LAW")).andExpect(status().isForbidden());
         then(statuses).shouldHaveNoInteractions();
     }

@@ -21,6 +21,8 @@ class HomeControllerTest {
     @Autowired
     MockMvc mvc;
 
+    @MockBean mk.ukim.finki.phd.repository.common.HomeRepository home;
+
     // The global @ControllerAdvice needs it; a web-only slice has no repositories.
     @MockBean
     mk.ukim.finki.phd.service.common.CurrentUser currentUser;

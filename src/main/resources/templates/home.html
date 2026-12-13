@@ -1,12 +1,84 @@
 <!DOCTYPE html>
-<html xmlns:th="http://www.thymeleaf.org" lang="mk">
+<html xmlns:th="http://www.thymeleaf.org" lang="mk" th:lang="${#locale.language}">
 <head th:replace="~{fragments :: head}"></head>
 <body>
 <nav th:replace="~{fragments :: nav}"></nav>
-<main class="container">
-    <h1 th:text="#{home.heading}">Doctoral studies system</h1>
-    <p class="lead" th:text="#{home.intro}">Managing the admission procedure.</p>
-    <a class="btn" th:href="@{/study-programs}" th:text="#{home.viewStudyPrograms}">View study programmes</a>
+<main class="portal">
+    <header class="portal-title">
+        <h1 th:text="#{home.heading}"></h1>
+        <a th:href="@{/study-programs}" th:text="#{home.viewStudyPrograms}"></a>
+    </header>
+
+    <section class="panel personal" th:unless="${notices.isEmpty()}">
+        <h2 th:text="${actingRoleNow == 'MENTOR'} ? #{home.mentees} : #{home.obligations}"></h2>
+        <article th:each="row : ${notices}" th:with="student=${row.key}">
+            <h3>
+                <span th:if="${actingRoleNow == 'MENTOR'}" th:text="|${student.name} · |"></span>
+                <span th:text="${student.programme}"></span>
+                <span class="tag" th:text="${student.semester == null} ? #{students.semester.unknown} : #{students.semester.value(${student.semester},${student.year})}"></span>
+                <span th:if="${student.status != 'ENROLLED_DOCTORAL'}" th:text="#{'studentStatus.' + ${student.status}}"></span>
+            </h3>
+            <p class="hint" th:if="${row.value.isEmpty()}" th:text="#{home.noneDue}"></p>
+            <div class="due" th:each="n : ${row.value}">
+                <div>
+                    <strong th:text="#{'activityKind.' + ${n.kind}}"></strong>
+                    <span th:text="| · ${n.code} · ${n.year}|"></span>
+                    <div th:if="${n.published}" th:text="${#temporals.format(n.date,'dd.MM.yyyy · HH:mm')}"></div>
+                    <div th:unless="${n.published}" th:text="#{activities.my.openUntil(${#temporals.format(n.date,'dd.MM.yyyy HH:mm')})}"></div>
+                </div>
+                <span th:if="${n.status != null}" th:text="#{'activitySubmissionStatus.' + ${n.status}}"></span>
+                <a th:if="${n.published}" class="btn small" th:href="@{/conferences} + '#conference-' + ${n.eventId}"
+                   th:text="#{home.agenda.view}"></a>
+                <a th:if="${!n.published and actingRoleNow == 'CANDIDATE'}" class="btn small"
+                   th:href="${n.submissionId == null} ? @{/my/activities} : @{/my/activities/{id}(id=${n.submissionId})}"
+                   th:text="${n.submissionId == null} ? #{activities.my.apply} : #{activities.open}"></a>
+            </div>
+        </article>
+    </section>
+
+    <section class="panel" th:unless="${agendas.isEmpty()}">
+        <h2 th:text="#{home.upcoming}"></h2>
+        <div th:replace="~{activities/conferences :: agendaList}"></div>
+        <a th:href="@{/conferences}" th:text="#{nav.agenda}"></a>
+    </section>
+
+    <div class="bulletin">
+        <section class="panel" id="results">
+            <h2 th:text="#{home.results}"></h2>
+            <p class="hint" th:if="${results.isEmpty()}" th:text="#{home.results.empty}"></p>
+            <details class="publication" th:each="row : ${results}" th:with="r=${row.key}">
+                <summary>
+                    <span class="meta" th:text="|${#temporals.format(r.published,'dd.MM.yyyy')} · ${r.year}|"></span>
+                    <strong th:text="#{'home.list.' + ${r.type}}"></strong>
+                    <span th:replace="~{fragments :: localized(${r.programme}, ${r.programmeEn})}"></span>
+                </summary>
+                <p th:if="${row.value.isEmpty()}" th:text="#{home.list.empty}"></p>
+                <table th:unless="${row.value.isEmpty()}">
+                    <thead><tr><th th:text="#{board.rank}"></th><th th:text="#{my.applications.code}"></th></tr></thead>
+                    <tbody><tr th:each="entry : ${row.value}">
+                        <td th:text="${entry.rank} ?: '—'"></td><td th:text="${entry.code}"></td>
+                    </tr></tbody>
+                </table>
+            </details>
+            <a class="panel-link" th:href="@{/open-calls}" th:text="#{nav.openCalls}"></a>
+        </section>
+
+        <section class="panel" id="seminars">
+            <h2 th:text="#{home.seminars}"></h2>
+            <p class="hint" th:if="${seminars.isEmpty()}" th:text="#{home.seminars.empty}"></p>
+            <article class="publication" th:each="s : ${seminars}">
+                <span class="meta" th:text="${s.year}"></span>
+                <h3 th:text="${s.open} ? #{home.seminars.open(${s.code})} : #{home.seminars.scheduled(${s.code})}"></h3>
+                <span th:replace="~{fragments :: localized(${s.programme}, ${s.programmeEn})}"></span>
+                <div>
+                    <span th:text="${s.open} ? #{activities.deadline} : #{activities.heldOn}"></span>
+                    <time th:datetime="${s.date}" th:text="${#temporals.format(s.date,'dd.MM.yyyy · HH:mm')}"></time>
+                </div>
+                <div th:if="${s.venue != null}" th:text="${s.venue}"></div>
+            </article>
+            <a class="panel-link" th:href="@{/conferences}" th:text="#{nav.agenda}"></a>
+        </section>
+    </div>
 </main>
 </body>
 </html>
