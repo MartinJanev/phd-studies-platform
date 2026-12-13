@@ -155,6 +155,36 @@ class AdmissionListServiceTest {
         assertThat(view.admittedEntries()).extracting(e -> e.getRank()).containsExactly(1, 2, 3);
     }
 
+    /**
+     * RC.14, Art. 20(3): a candidate whose mentor has no free place is not admitted on that
+     * mentor. They go to the rejected list with NO_MENTOR_CAPACITY and the next on the ranking
+     * takes the place; the build no longer rolls back as a whole.
+     */
+    @Test
+    void a_full_mentor_rejects_that_candidate_and_the_line_moves_on() {
+        jdbc.execute("""
+            UPDATE call_study_program_mentor SET slots = 1 WHERE mentor_id = 1;
+            INSERT INTO professor (id, first_name, last_name, email) VALUES (2,'Слободан','Калајџиски','s@finki.mk');
+            INSERT INTO mentor (id, professor_id, active) VALUES (2,2,TRUE);
+            INSERT INTO call_study_program_mentor (call_study_program_id, mentor_id, slots) VALUES (1,2,10);
+            UPDATE application SET proposed_mentor_id = 2 WHERE id IN (2, 4);
+            UPDATE mentor_consent SET mentor_id = 2 WHERE application_id IN (2, 4);
+            """);
+
+        service.buildPreliminaryLists(CSP, ranks(1, 3, 2, 4), ActorRole.SP_COUNCIL, "sovet");
+
+        assertThat(status(1)).isEqualTo("PRELIMINARY_ACCEPTED");
+        assertThat(status(3)).isEqualTo("PRELIMINARY_REJECTED");
+        assertThat(status(2)).isEqualTo("PRELIMINARY_ACCEPTED");
+        assertThat(status(4)).isEqualTo("PRELIMINARY_ACCEPTED");
+        assertThat(jdbc.queryForObject("""
+                SELECT reason_code FROM application_status_change WHERE application_id = 3 AND to_status = 'PRELIMINARY_REJECTED'
+                """, String.class)).isEqualTo("NO_MENTOR_CAPACITY");
+        var view = service.preliminary(CSP, ActorRole.SP_COUNCIL, "sovet");
+        assertThat(view.admittedEntries()).extracting(e -> e.getApplication().getApplicationCode())
+                .containsExactly("INF-0001", "INF-0002", "INF-0004");
+    }
+
     @Test
     void the_posebna_lista_holds_both_the_unranked_and_the_ineligible() {
         service.buildPreliminaryLists(CSP, ranks(1, 2, 3, 4), ActorRole.SP_COUNCIL, "sovet");

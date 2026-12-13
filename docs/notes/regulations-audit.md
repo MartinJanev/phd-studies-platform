@@ -166,6 +166,8 @@ Each finding gives the article, what the code does, where, and the fix. The task
 - **Fix:** after `ENROLLED`, withdrawing a signature is possible only through a recorded change request approved by `SP_COUNCIL`. The fee is outside the system; record it as a field if wanted.
 
 ### RC.14 One full mentor blocks the whole прелиминарна листа
+> **Encoded 2026-12-13, pending the professor (#22):** `buildPreliminaryLists` rejects that candidate with `NO_MENTOR_CAPACITY` and moves the line; the check is V64's `mentor_places_taken`, the same count the guard applies.
+
 - **Правилник:** Art. 20(3): enrolment follows *„бројот на слободни места на акредитираните ментори“*. The `NO_MENTOR_CAPACITY` reason already exists (V2).
 - **Code:** `AdmissionListServiceImpl.buildPreliminaryLists` (`:132`) admits strictly by rank. If a high-ranked candidate's mentor is full, V3 refuses the transition and **the whole build rolls back**. The Совет cannot form the lists at all until someone changes the ranking by hand.
 - **Fix (confirm the reading):** when V3 refuses on mentor capacity, place that candidate on the rejected list with `NO_MENTOR_CAPACITY` and move the line to the next one. Alternatively, show the conflict before the build so the Совет can decide.
