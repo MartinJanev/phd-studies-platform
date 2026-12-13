@@ -209,6 +209,8 @@ Each finding gives the article, what the code does, where, and the fix. The task
 - **Code:** only `call.name_en` exists. Selection criteria, conditions, fees and other elements are Macedonian only, and `/open-calls` has no English version of them.
 
 ### RC.20 Mentor capacity across programmes
+> **Encoded 2026-12-13 (V64), pending the professor (#22):** a mentor's places are counted across every programme of the конкурс by `mentor_places_taken`.
+
 - A mentor accredited on both programmes of one конкурс gets two independent slot counters (V3 counts per `call_study_program`). Art. 20(3) speaks of the mentor's free places, not a per-programme quota.
 - Decide whether a mentor's places are per person per конкурс. If so, count across all of that конкурс's programmes.
 
