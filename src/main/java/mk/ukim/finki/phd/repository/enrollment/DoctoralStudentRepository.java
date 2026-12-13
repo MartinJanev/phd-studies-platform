@@ -90,4 +90,21 @@ public interface DoctoralStudentRepository extends JpaRepository<DoctoralStudent
            WHERE d.id = :id
            """)
     Optional<DoctoralStudent> findByIdForDisplay(Long id);
+
+    /** When a student last had a semester recorded or returned to studying, whichever is later. */
+    interface LastActivity {
+        Long getStudentId();
+        java.time.Instant getChangedAt();
+    }
+
+    @Query(value = """
+           SELECT x.student_id AS "studentId", max(x.changed_at) AS "changedAt"
+             FROM (SELECT student_id, changed_at FROM student_semester_change
+                   UNION ALL
+                   SELECT doctoral_student_id, changed_at FROM doctoral_student_status_change
+                    WHERE to_status = 'ENROLLED_DOCTORAL') x
+            WHERE x.student_id IN (:studentIds)
+            GROUP BY x.student_id
+           """, nativeQuery = true)
+    List<LastActivity> lastActivity(java.util.Collection<Long> studentIds);
 }

@@ -179,6 +179,8 @@ Each finding gives the article, what the code does, where, and the fix. The task
 ## P2: areas the Правилник regulates that are not modelled
 
 ### RC.15 The doctoral student's status lifecycle
+> **Built (V35, V75), with open assumptions (question #15).** The four statuses, мирување, extensions and the рок are V35's. V75 frees the mentor's place when a status ends (86(2)) and the staff screens point at files that need a check (76(2)–(3), 78(3)–(4), 79(1)). Art. 77(5)–(6) and 79(2) go with RC.16.
+
 - **Art. 76:** 6 years from enrolment to finish everything and defend. After that the status is lost. The Совет may extend by up to 2 years, on request, before the deadline.
 - **Art. 77–78 мирување:** on request with documents, by Совет decision. The Art. 76 clock **stops**. The student must reactivate within 15 days. After 2 semesters the mentor may take a new student.
 - **Art. 79 прекин:** no semester enrolled, or no obligation fulfilled, for more than 3 semesters.

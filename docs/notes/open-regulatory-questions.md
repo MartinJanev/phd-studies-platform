@@ -713,7 +713,9 @@ What had to be assumed:
    не запише семестар, а ги исполнил условите за тоа, или ако не извршил ниту една од
    обврските подолго од 3 (три) семестри“. Read one way, missing a single semester is
    already a прекин; read the other, both need three. `regulations-audit.md` takes the
-   second. **Encoded: neither** — a person records the прекин, with a note.
+   second. **Encoded: neither** — a person records the прекин, with a note. The screen points
+   at a student with no new semester for more than three semesters (18 months), when both
+   readings agree. It looks at semesters only: earned credits are not recorded (RC.17).
 2. **Voluntary withdrawal.** Art. 76–79 name two endings (76(2), 78(4)); Art. 86(1) sends
    the rest to the Закон за високото образование. A student who simply asks to leave is not
    named. **Encoded:** recorded as `BY_LAW`, which requires a note saying what happened.
@@ -725,12 +727,19 @@ What had to be assumed:
    `SP_COUNCIL`, `COORDINATOR` and `SYSTEM_ADMIN`, and the decision's number is required for
    a мирување and an extension.
 5. **Nothing is automatic.** 76(2) and 79(1) describe conditions that arise by themselves.
-   **Encoded:** the screen shows that the рок has run out; a person ends the status.
-6. **The mentor's place (77(5), 79(2), 86(2)).** Mentor capacity is counted per конкурс
-   (V3), so there is no cross-year place to free. **Encoded: nothing** — RC.16.
+   **Encoded:** the screen points at the student; a person ends the status. An ending cannot
+   be undone and 3 is an assumption, so a wrong date must not end anybody's studies.
+6. **The mentor's place (77(5), 79(2), 86(2)).** **Encoded (V75):** an ended status takes no
+   place (86(2)). Places are counted per конкурс (V64), so it is freed in the конкурс the
+   student enrolled through; a later one states its own number. The programme's places
+   (Art. 20(5)) are not freed, because 86(2) names only the mentor's. A new student in the
+   place of one on hold or interrupted (77(5), 79(2)) is RC.16.
 7. **A returning student's матичен број.** 76(4)–(6) describe re-applying and recognising
    credits, not the number. **Encoded:** a new application gets a new досие, as any other.
 8. **A successful defence** is not an ending here; the defence is not built.
+9. **When the 15 days of 78(3) start.** The article says „по истекување на настапување на
+   причините за мирување“. **Encoded (V75):** from the date the мирување was granted until,
+   which is optional. Without one, the screen says nothing.
 
 **What breaks if we guess wrong.** 1 and 5 only decide who presses the button. 3 moves
 every student's рок by the gap between the start of teaching and the start of their

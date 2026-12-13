@@ -9,6 +9,7 @@ import mk.ukim.finki.phd.model.enrollment.StudentDeadlineExtension;
 import mk.ukim.finki.phd.model.enrollment.StudentHold;
 import mk.ukim.finki.phd.model.enumerations.ActorRole;
 import mk.ukim.finki.phd.model.enumerations.HoldGround;
+import mk.ukim.finki.phd.model.enumerations.StudentAttention;
 import mk.ukim.finki.phd.model.enumerations.StudentEndReason;
 import mk.ukim.finki.phd.model.enumerations.StudentStatus;
 import mk.ukim.finki.phd.repository.common.AppUserRepository;
@@ -25,9 +26,11 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.time.Clock;
+import java.time.Instant;
 import java.time.LocalDate;
 import java.time.ZoneId;
 import java.time.temporal.ChronoUnit;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -40,6 +43,14 @@ public class StudentStatusServiceImpl implements StudentStatusService {
     private static final int YEARS_TO_COMPLETE = 6;
     /** Art. 76(3). */
     private static final int MAX_EXTENSION_MONTHS = 24;
+    /** Art. 78(3). */
+    private static final int DAYS_TO_REACTIVATE = 15;
+    /** Art. 79(1): „подолго од 3 (три) семестри“, at six months a semester. */
+    private static final int MONTHS_WITHOUT_SEMESTER = 3 * 6;
+    /** There is no semester after VI to record (V71). */
+    private static final short LAST_SEMESTER = 6;
+    /** Not from the Правилник: how early the screen says the рок is near. */
+    private static final int DEADLINE_NEAR_MONTHS = 6;
 
     private final DoctoralStudentRepository students;
     private final StudentHoldRepository holds;
@@ -95,7 +106,8 @@ public class StudentStatusServiceImpl implements StudentStatusService {
         List<StudentHold> studentHolds = holds.findByStudentIdOrderByStartedOnAscIdAsc(studentId);
         List<StudentDeadlineExtension> studentExtensions =
                 extensions.findByStudentIdOrderByGrantedAtAscIdAsc(studentId);
-        return new Detail(overview(student, studentHolds, studentExtensions), studentHolds, studentExtensions,
+        return new Detail(overview(student, studentHolds, studentExtensions,
+                lastActivity(List.of(studentId)).get(studentId)), studentHolds, studentExtensions,
                 history.findByStudentIdOrderByChangedAtAscIdAsc(studentId));
     }
 
@@ -105,10 +117,17 @@ public class StudentStatusServiceImpl implements StudentStatusService {
                 .collect(Collectors.groupingBy(h -> h.getStudent().getId()));
         Map<Long, List<StudentDeadlineExtension>> extensionsByStudent = extensions.findByStudentIdIn(ids).stream()
                 .collect(Collectors.groupingBy(e -> e.getStudent().getId()));
+        Map<Long, Instant> activity = lastActivity(ids);
         return list.stream()
                 .map(s -> overview(s, holdsByStudent.getOrDefault(s.getId(), List.of()),
-                        extensionsByStudent.getOrDefault(s.getId(), List.of())))
+                        extensionsByStudent.getOrDefault(s.getId(), List.of()), activity.get(s.getId())))
                 .toList();
+    }
+
+    private Map<Long, Instant> lastActivity(List<Long> ids) {
+        return ids.isEmpty() ? Map.of() : students.lastActivity(ids).stream()
+                .collect(Collectors.toMap(DoctoralStudentRepository.LastActivity::getStudentId,
+                        DoctoralStudentRepository.LastActivity::getChangedAt));
     }
 
     /**
@@ -117,7 +136,7 @@ public class StudentStatusServiceImpl implements StudentStatusService {
      * what is used. Assumption — open-regulatory-questions.md #15.
      */
     private Overview overview(DoctoralStudent student, List<StudentHold> studentHolds,
-                              List<StudentDeadlineExtension> studentExtensions) {
+                              List<StudentDeadlineExtension> studentExtensions, Instant lastActivity) {
         LocalDate today = today();
         LocalDate start = student.getApplication().getCallStudyProgram().getCall().getTeachingStartsOn();
         if (start == null) {
@@ -125,18 +144,49 @@ public class StudentStatusServiceImpl implements StudentStatusService {
         }
         int extensionMonths = studentExtensions.stream().mapToInt(StudentDeadlineExtension::getMonths).sum();
         boolean clockStopped = false;
+        LocalDate holdExpectedEnd = null;
         long daysOnHold = 0;
         for (StudentHold hold : studentHolds) {
             LocalDate end = hold.getEndedOn();
             if (end == null) {
                 clockStopped = true;
+                holdExpectedEnd = hold.getExpectedEndOn();
                 end = today;
             }
             daysOnHold += Math.max(0, ChronoUnit.DAYS.between(hold.getStartedOn(), end));
         }
         LocalDate deadline = start.plusYears(YEARS_TO_COMPLETE).plusMonths(extensionMonths).plusDays(daysOnHold);
-        return new Overview(student, deadline, clockStopped, !clockStopped && today.isAfter(deadline),
-                extensionMonths);
+        boolean deadlinePassed = !clockStopped && today.isAfter(deadline);
+        LocalDate active = lastActivity == null ? start
+                : lastActivity.atZone(ZoneId.systemDefault()).toLocalDate();
+
+        List<StudentAttention> attention = new ArrayList<>();
+        if (!StudentStatus.ENDED.name().equals(student.getAcademicStatus())) {
+            if (deadlinePassed) {
+                attention.add(StudentAttention.DEADLINE_EXPIRED);
+            } else if (!clockStopped && today.isAfter(deadline.minusMonths(DEADLINE_NEAR_MONTHS))) {
+                attention.add(StudentAttention.DEADLINE_NEAR);
+            }
+            if (holdExpectedEnd != null && today.isAfter(holdExpectedEnd.plusDays(DAYS_TO_REACTIVATE))) {
+                attention.add(StudentAttention.HOLD_NOT_REACTIVATED);
+            }
+            if (studiesWithoutNewSemester(student, active, today)) {
+                attention.add(StudentAttention.NO_NEW_SEMESTER);
+            }
+        }
+        return new Overview(student, deadline, clockStopped, deadlinePassed, extensionMonths, List.copyOf(attention));
+    }
+
+    /**
+     * Art. 79(1) can be read two ways (open-regulatory-questions.md #15): one missed semester, or
+     * more than three. After more than three without a new one, both readings call it a прекин, so
+     * that is when this speaks. A file with no recorded semester says nothing either way.
+     */
+    private static boolean studiesWithoutNewSemester(DoctoralStudent student, LocalDate active, LocalDate today) {
+        return StudentStatus.ENROLLED_DOCTORAL.name().equals(student.getAcademicStatus())
+                && student.getCurrentSemester() != null
+                && student.getCurrentSemester() < LAST_SEMESTER
+                && today.isAfter(active.plusMonths(MONTHS_WITHOUT_SEMESTER));
     }
 
     // ---- changing ---------------------------------------------------------------
@@ -144,7 +194,7 @@ public class StudentStatusServiceImpl implements StudentStatusService {
     @Override
     @Transactional
     public void putOnHold(Long studentId, HoldGround ground, String decisionRef, LocalDate startedOn,
-                          ActorRole role, String actorUser) {
+                          LocalDate expectedEndOn, ActorRole role, String actorUser) {
         DoctoralStudent student = require(studentId, role, actorUser);
         requireStatus(student, StudentStatus.ENROLLED_DOCTORAL);
         if (ground == null || startedOn == null) {
@@ -156,11 +206,15 @@ public class StudentStatusServiceImpl implements StudentStatusService {
         if (startedOn.isAfter(today())) {
             throw new IllegalArgumentException("students.error.futureDate");
         }
+        if (expectedEndOn != null && expectedEndOn.isBefore(startedOn)) {
+            throw new IllegalArgumentException("students.error.expectedEnd");
+        }
         StudentHold hold = new StudentHold();
         hold.setStudent(student);
         hold.setGround(ground.name());
         hold.setDecisionRef(decisionRef.strip());
         hold.setStartedOn(startedOn);
+        hold.setExpectedEndOn(expectedEndOn);
         // The period first, the status after: V35 opens a hold only for a student who is
         // studying, and lets the status reach ON_HOLD only once an open hold exists.
         holds.saveAndFlush(hold);
@@ -205,7 +259,7 @@ public class StudentStatusServiceImpl implements StudentStatusService {
             case DEADLINE_EXPIRED -> {
                 // Art. 76(2). On hold the clock is stopped (77(4)), so it cannot have run out.
                 Overview now = overview(student, holds.findByStudentIdOrderByStartedOnAscIdAsc(studentId),
-                        extensions.findByStudentIdOrderByGrantedAtAscIdAsc(studentId));
+                        extensions.findByStudentIdOrderByGrantedAtAscIdAsc(studentId), null);
                 if (!now.deadlinePassed()) {
                     throw new IllegalStateException("students.error.deadlineNotPassed");
                 }
@@ -241,7 +295,7 @@ public class StudentStatusServiceImpl implements StudentStatusService {
             throw new IllegalArgumentException("students.error.decisionRequired");
         }
         Overview now = overview(student, holds.findByStudentIdOrderByStartedOnAscIdAsc(studentId),
-                extensions.findByStudentIdOrderByGrantedAtAscIdAsc(studentId));
+                extensions.findByStudentIdOrderByGrantedAtAscIdAsc(studentId), null);
         // Art. 76(3): „пред истекот на рокот за студирање“.
         if (now.deadlinePassed()) {
             throw new IllegalStateException("students.error.deadlinePassed");

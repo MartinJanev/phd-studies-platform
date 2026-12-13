@@ -9,6 +9,21 @@
 
     <p th:if="${students.isEmpty()}" th:text="#{students.empty}">No students yet.</p>
 
+    <!-- Art. 76(2)-(3), 78(3)-(4), 79(1): conditions that arise by themselves; a person decides -->
+    <th:block th:with="flagged=${students.?[!attention.isEmpty()]}">
+    <section class="panel" th:unless="${flagged.isEmpty()}">
+        <h2 th:text="#{students.attention.heading}">Needs a check</h2>
+        <p class="hint" th:text="#{students.attention.intro}">Nothing changes by itself.</p>
+        <ul>
+            <li th:each="o : ${flagged}">
+                <a th:href="@{/students/{id}(id=${o.student.id})}"
+                   th:text="|${o.student.application.candidate.firstName} ${o.student.application.candidate.lastName} (${o.student.matriculationNumber})|">Ана (M-1)</a>
+                <span class="tag" th:each="a : ${o.attention}" th:text="#{'studentAttention.' + ${a}}">deadline</span>
+            </li>
+        </ul>
+    </section>
+    </th:block>
+
     <table th:unless="${students.isEmpty()}">
         <thead>
         <tr>
