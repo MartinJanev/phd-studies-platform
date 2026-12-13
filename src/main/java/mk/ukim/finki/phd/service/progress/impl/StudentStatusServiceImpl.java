@@ -180,11 +180,10 @@ public class StudentStatusServiceImpl implements StudentStatusService {
     /**
      * Art. 79(1) can be read two ways (open-regulatory-questions.md #15): one missed semester, or
      * more than three. After more than three without a new one, both readings call it a прекин, so
-     * that is when this speaks. A file with no recorded semester says nothing either way.
+     * that is when this speaks.
      */
     private static boolean studiesWithoutNewSemester(DoctoralStudent student, LocalDate active, LocalDate today) {
         return StudentStatus.ENROLLED_DOCTORAL.name().equals(student.getAcademicStatus())
-                && student.getCurrentSemester() != null
                 && student.getCurrentSemester() < LAST_SEMESTER
                 && today.isAfter(active.plusMonths(MONTHS_WITHOUT_SEMESTER));
     }

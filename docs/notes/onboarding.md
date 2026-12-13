@@ -189,6 +189,7 @@ citation and no constraint tests yet.
 | **V66** | one live submission per student and obligation, also when two are submitted at once |
 | **V70** | a conference is published at least 7 days before it is held, also when its date moves (Art. 42(4)) |
 | **V71** | a doctoral student's current semester and its history |
+| **V76** | every student has a semester: calculated once, from the start of teaching, for those enrolled before V71 (A42.0d) |
 | **V45** | the матичен број is assigned on enrollment, never typed by the student (RC.11, Art. 89(1)) |
 | **V46** | the рок for deciding приговори, between filing and the конечна листа; overdue appeals are flagged, not refused (RC.9, Art. 30) |
 | **V47** | the mentor list: no additions after the рок за пријавување, no withdrawal under a pending candidate, confirmed by the Стручен совет before publication (RC.12, Art. 8, 46) |

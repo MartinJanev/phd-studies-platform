@@ -5,12 +5,14 @@ import mk.ukim.finki.phd.model.enumerations.HoldGround;
 import mk.ukim.finki.phd.model.enumerations.StudentAttention;
 import mk.ukim.finki.phd.model.enumerations.StudentEndReason;
 import mk.ukim.finki.phd.service.common.AdminService;
+import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.jdbc.datasource.DriverManagerDataSource;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.springframework.transaction.support.TransactionTemplate;
@@ -272,6 +274,81 @@ class StudentStatusServiceTest {
                 .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
     }
 
+    /** A42.0d: whoever enrols starts in semester I, and the semester cannot be taken away. */
+    @Test
+    void every_student_starts_in_semester_one_and_always_has_one() {
+        assertThat(service.students(COUNCIL, "sovet")).hasSize(2).allSatisfy(o -> {
+            assertThat(o.student().getCurrentSemester()).isEqualTo((short) 1);
+            assertThat(o.student().getCurrentStudyYear()).isEqualTo((short) 1);
+        });
+        new TransactionTemplate(txManager).executeWithoutResult(tx -> {
+            jdbc.execute("SET LOCAL session_replication_role = replica");   // past V71's guard, to the CHECK
+            assertThatThrownBy(() -> jdbc.update("UPDATE doctoral_student SET current_semester = NULL WHERE id = 1"))
+                    .hasMessageContaining("student_semester_known_ck");
+            tx.setRollbackOnly();
+        });
+    }
+
+    /** V76: the students V71 left without a semester get the one they are in by now. */
+    @Test
+    void upgrading_calculates_the_semester_of_every_student_without_one() {
+        jdbc.execute("CREATE DATABASE semester_upgrade");
+        String url = POSTGRES.getJdbcUrl().replace("/" + POSTGRES.getDatabaseName(), "/semester_upgrade");
+        var legacy = new JdbcTemplate(new DriverManagerDataSource(url, POSTGRES.getUsername(), POSTGRES.getPassword()));
+        var flyway = Flyway.configure().dataSource(legacy.getDataSource()).locations("classpath:db/migration");
+        flyway.target("75").load().migrate();
+        // Конкурс n started teaching n months ago; application n is on it.
+        legacy.execute("""
+            SET LOCAL session_replication_role = replica;
+            INSERT INTO call (id, academic_year, name, name_en, status, teaching_starts_on, submission_deadline,
+                              preliminary_list_date, appeal_deadline, final_list_date, enrollment_deadline)
+            SELECT m, (1000 + m) || '/' || (1001 + m), 'C', 'C', 'DRAFT', (CURRENT_DATE - make_interval(months => m))::date,
+                   DATE '2015-04-30', DATE '2015-05-15', DATE '2015-05-25', DATE '2015-06-10', DATE '2015-09-15'
+              FROM unnest(ARRAY[0, 5, 6, 26, 80]) m;
+            INSERT INTO study_program (id, code, name, name_en, duration_years, total_ects)
+            VALUES (901, 'UP', 'П', 'P', 3, 180);
+            INSERT INTO call_study_program (id, call_id, study_program_id, available_slots, tuition_amount,
+                                            ects_min, ects_min_integrated, gpa_min, english_level_min)
+            SELECT id, id, 901, 5, 60000, 300, 360, 8.00, 'B2' FROM call WHERE academic_year LIKE '10%';
+            INSERT INTO application (id, candidate_id, call_study_program_id, application_code, status, submitted_at)
+            SELECT n, n, csp, 'UP-' || n, 'ENROLLED', now()
+              FROM unnest(ARRAY[0, 5, 6, 26, 80, 26, 26, 26, 26]) WITH ORDINALITY AS a(csp, n);
+            INSERT INTO doctoral_student (id, application_id, matriculation_number, current_semester,
+                                          academic_status, ended_reason)
+            SELECT n, n, 'M-' || n, CASE WHEN n = 8 THEN 4 END,
+                   CASE n WHEN 6 THEN 'ON_HOLD' WHEN 9 THEN 'ENDED' ELSE 'ENROLLED_DOCTORAL' END,
+                   CASE n WHEN 9 THEN 'BY_LAW' END
+              FROM generate_series(1, 9) n;
+            -- 6 has been on hold for the last 12 months; 7 was interrupted for 12 and came back.
+            INSERT INTO doctoral_student_hold (doctoral_student_id, ground, decision_ref, started_on)
+            VALUES (6, 'ILLNESS', '02-1', (CURRENT_DATE - interval '12 months')::date);
+            INSERT INTO doctoral_student_status_change
+                (doctoral_student_id, from_status, to_status, actor_role, actor_user, changed_at)
+            VALUES (7, 'ENROLLED_DOCTORAL', 'INTERRUPTED', 'SP_COUNCIL', 'sovet', now() - interval '14 months'),
+                   (7, 'INTERRUPTED', 'ENROLLED_DOCTORAL', 'SP_COUNCIL', 'sovet', now() - interval '2 months');
+            """);
+
+        flyway.target("76").load().migrate();
+
+        assertThat(legacy.queryForList("""
+                SELECT id || ':' || COALESCE(current_semester::text, '-') || '/' || COALESCE(current_study_year::text, '-')
+                  FROM doctoral_student ORDER BY id
+                """, String.class)).containsExactly(
+                "1:1/1", "2:1/1",   // just started; five months in
+                "3:2/1",            // six months in
+                "4:5/3",            // 26 months in: the third year, semester V
+                "5:6/3",            // there is none after VI
+                "6:3/2", "7:3/2",   // 26 months, of which 12 on hold or interrupted
+                "8:4/2",            // recorded by staff: kept
+                "9:-/-");           // the status ended
+        assertThat(legacy.queryForList("SELECT student_id FROM student_semester_change "
+                + "WHERE actor_role = 'SYSTEM' AND note LIKE 'Пресметано%' ORDER BY student_id", Long.class))
+                .as("marked as calculated, and only those").containsExactly(1L, 2L, 3L, 4L, 5L, 6L, 7L);
+        // V71's guard is on again: a change still needs an actor and a reason.
+        assertThatThrownBy(() -> legacy.update("UPDATE doctoral_student SET current_semester = 2 WHERE id = 1"))
+                .hasStackTraceContaining("student_semester_guard_tg");
+    }
+
     // ---- Art. 79: прекин -------------------------------------------------------
 
     @Test
@@ -352,7 +429,7 @@ class StudentStatusServiceTest {
         service.recordSemester(ANA, (short) 2, "Registration", ActorRole.COORDINATOR, "koordinator");
         assertThat(attention(ANA)).isEmpty();
 
-        // Nothing to enrol in after VI, and an unrecorded semester says nothing.
+        // Nothing to enrol in after VI.
         service.recordSemester(ANA, (short) 6, "Registration", ActorRole.COORDINATOR, "koordinator");
         jdbc.update("UPDATE student_semester_change SET changed_at = now() - interval '19 months'");
         assertThat(attention(ANA)).isEmpty();

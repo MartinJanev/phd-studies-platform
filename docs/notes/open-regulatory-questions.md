@@ -406,15 +406,18 @@ on it.
 **Open decisions.** Confirm who records re-enrolment and whether the semester should
 block a submission. Art. 42 places seminars in III and V and conferences in II, IV and VI.
 
-**Current behaviour (V71).** New files start in I. Existing files have no recorded semester
-until staff confirm one. Staff with status-management access to the programme can record
+**Current behaviour (V71, V76).** Every enrolled student has a semester. A new student starts
+in I. Students enrolled before V71 had none; V76 calculated it once (decided by the project
+owner, 2026-12-13): one semester for every six full months since the start of teaching, less
+time in мирување or прекин, at most VI. That is an estimate, marked as calculated in the
+history, and staff correct it where a semester was not enrolled. Only a status that ended
+before V76 may have none. Staff with status-management access to the programme can record
 or correct an active student's semester with a reason. Each change records the actor and
 time. The year follows from the semester. Holds, interruptions and extensions never advance
 the semester automatically.
 
 **Reminders and eligibility.** Home reminders include open, unfinished obligations up to the
-recorded semester, keeping retakes visible. With an unknown semester, they follow the
-programme and prerequisite chain. A submission already made stays visible for its event.
+recorded semester, keeping retakes visible. A submission already made stays visible for its event.
 Submission itself still uses the existing prerequisite checks. Decide whether to require an
 exact semester match or allow later terms, including how to handle repeats and older files,
 before adding a rejection rule.

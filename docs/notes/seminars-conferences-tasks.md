@@ -24,7 +24,7 @@ See [question 13](open-regulatory-questions.md#13-which-semester-is-the-student-
 for the manual semester record, how reminders use it and the open decisions on eligibility.
 Before enforcing a new submission rule, confirm the re-enrolment process with the student
 office and council, then check the rule against a repeat, a return from leave and an
-existing student whose semester has yet to be recorded.
+older student whose semester was calculated and not confirmed (V76).
 
 ## Decisions to confirm before or while building
 
