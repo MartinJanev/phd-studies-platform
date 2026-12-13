@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="mk">
+<head th:replace="~{fragments :: head}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container" th:with="e=${detail.event()}, d=${detail.event().definition}">
+    <p class="backlink"><a th:href="@{/activities}" th:text="#{activities.back}">All events</a></p>
+    <h1 th:text="|${d.code} · ${d.studyProgram.code} · ${e.academicYear}|">КОНФ-1 · KNI · 2026/2027</h1>
+
+    <p class="notice" th:if="${noticeKey}" th:text="#{${noticeKey}}"></p>
+    <p class="error"  th:if="${errorKey}" th:text="#{${errorKey}}"></p>
+
+    <table>
+        <tbody>
+        <tr><th th:text="#{activities.status}">Status</th><td><strong th:text="#{'activityEventStatus.' + ${e.status}}">Open</strong></td></tr>
+        <tr><th th:text="#{activities.kind}">Kind</th><td th:text="#{'activityKind.' + ${d.kind}}">Conference</td></tr>
+        <tr><th th:text="#{activities.deadline}">Deadline</th>
+            <td th:text="${e.submissionDeadline} ? ${#temporals.format(e.submissionDeadline, 'dd.MM.yyyy HH:mm')} : '—'">—</td></tr>
+        <tr><th th:text="#{activities.heldOn}">Held on</th>
+            <td th:text="${e.heldOn} ? ${#temporals.format(e.heldOn, 'dd.MM.yyyy HH:mm')} : '—'">—</td></tr>
+        <tr><th th:text="#{activities.venue}">Venue</th><td th:text="${e.venue} ?: '—'">—</td></tr>
+        <tr><th th:text="#{activities.representative}">School representative</th>
+            <td th:text="${e.schoolRepresentative} ? ${e.schoolRepresentative.fullName} : '—'">—</td></tr>
+        </tbody>
+    </table>
+
+    <section th:if="${e.status == 'DRAFT'}">
+        <h2 th:text="#{activities.edit}">Edit</h2>
+        <form method="post" th:action="@{/activities/events/{id}/edit(id=${e.id})}">
+            <label for="academicYear" th:text="#{activities.year}">Year</label>
+            <input id="academicYear" name="academicYear" th:value="${e.academicYear}" pattern="[0-9]{4}/[0-9]{4}" required>
+            <button class="btn" type="submit" th:text="#{activities.save}">Save</button>
+        </form>
+    </section>
+
+    <section th:unless="${detail.nextStatuses().isEmpty()}">
+        <h2 th:text="#{activities.next}">Next step</h2>
+        <form th:each="to : ${detail.nextStatuses()}" method="post"
+              th:action="@{/activities/events/{id}/step(id=${e.id})}">
+            <h3 th:text="#{'activities.step.' + ${to}}">Open for applications</h3>
+            <input type="hidden" name="to" th:value="${to}">
+            <th:block th:if="${to.name() == 'OPEN'}">
+                <label th:for="'deadline' + ${to}" th:text="#{activities.deadline}">Deadline</label>
+                <input th:id="'deadline' + ${to}" name="submissionDeadline" type="datetime-local" required>
+            </th:block>
+            <th:block th:if="${to.name() == 'SCHEDULED' or (to.name() == 'HELD' and e.heldOn == null)}">
+                <label th:for="'heldOn' + ${to}" th:text="#{activities.heldOn}">Held on</label>
+                <input th:id="'heldOn' + ${to}" name="heldOn" type="datetime-local" required>
+            </th:block>
+            <th:block th:if="${to.name() == 'SCHEDULED'}">
+                <label th:for="'rep' + ${to}" th:text="#{activities.representative}">School representative</label>
+                <select th:id="'rep' + ${to}" name="schoolRepresentativeId" required>
+                    <option th:each="u : ${representatives}" th:value="${u.id}" th:text="${u.fullName}">Стручен совет</option>
+                </select>
+            </th:block>
+            <th:block th:if="${to.name() == 'PUBLISHED' or (to.name() == 'SCHEDULED' and d.kind == 'CONFERENCE')}">
+                <label th:for="'venue' + ${to}" th:text="#{activities.venue}">Venue</label>
+                <input th:id="'venue' + ${to}" name="venue" th:value="${e.venue}" maxlength="255"
+                       th:required="${to.name() == 'PUBLISHED'}">
+            </th:block>
+            <label th:for="'note' + ${to}" th:text="#{activities.note}">Note</label>
+            <input th:id="'note' + ${to}" name="note">
+            <button class="btn" type="submit" th:text="#{'activities.step.' + ${to}}">Open</button>
+        </form>
+    </section>
+
+    <h2 th:text="#{activities.history}">History</h2>
+    <p th:if="${detail.history().isEmpty()}" th:text="#{activities.noHistory}">Not stepped yet.</p>
+    <table th:unless="${detail.history().isEmpty()}">
+        <tbody>
+        <tr th:each="h : ${detail.history()}">
+            <td th:text="${#temporals.format(h.changedAt, 'dd.MM.yyyy HH:mm')}">01.01.2027 10:00</td>
+            <td th:text="|#{'activityEventStatus.' + ${h.fromStatus}} → #{'activityEventStatus.' + ${h.toStatus}}|">Draft → Open</td>
+            <td th:text="${h.actorUser}">koordinator</td>
+            <td th:text="${h.note}"></td>
+        </tr>
+        </tbody>
+    </table>
+</main>
+</body>
+</html>

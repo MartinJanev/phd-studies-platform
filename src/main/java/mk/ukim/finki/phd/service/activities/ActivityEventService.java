@@ -1,0 +1,39 @@
+package mk.ukim.finki.phd.service.activities;
+
+import mk.ukim.finki.phd.model.activities.ActivityDefinition;
+import mk.ukim.finki.phd.model.activities.ActivityEvent;
+import mk.ukim.finki.phd.model.activities.ActivityEventStatusChange;
+import mk.ukim.finki.phd.model.common.AppUser;
+import mk.ukim.finki.phd.model.enumerations.ActivityEventStatus;
+import mk.ukim.finki.phd.model.enumerations.ActorRole;
+
+import java.time.Instant;
+import java.util.List;
+
+/**
+ * The organiser's side of Art. 42 events (A42.1d): create, edit while DRAFT, and step the
+ * lifecycle of diagram A.1. Every call names the actor; a role bound to programmes (V36)
+ * sees and acts on its own programmes only, and is refused (AccessDeniedException) elsewhere.
+ */
+public interface ActivityEventService {
+
+    List<ActivityDefinition> definitions(ActorRole role, String actorUser);
+
+    List<ActivityEvent> events(ActorRole role, String actorUser);
+
+    Detail detail(Long eventId, ActorRole role, String actorUser);
+
+    /** Who may be the школа's претставник: the Стручен совет's accounts (open question #12). */
+    List<AppUser> schoolRepresentatives();
+
+    Long create(Long definitionId, String academicYear, ActorRole role, String actorUser);
+
+    void editDraft(Long eventId, String academicYear, ActorRole role, String actorUser);
+
+    /** Record what the step needs (null = leave as is) and take it, in one UPDATE. */
+    void step(Long eventId, ActivityEventStatus toStatus, StepInput input, ActorRole role, String actorUser);
+
+    record Detail(ActivityEvent event, List<ActivityEventStatus> nextStatuses, List<ActivityEventStatusChange> history) {}
+
+    record StepInput(Instant submissionDeadline, Instant heldOn, String venue, Long schoolRepresentativeId, String note) {}
+}

@@ -47,6 +47,7 @@
         <a sec:authorize="hasRole('SP_COUNCIL')" th:href="@{/council/mentor-reports}" th:text="#{nav.councilMentorReports}">Mentors' reports</a>
         <a th:if="${actingRoleNow == 'COORDINATOR'}" th:href="@{/reports}" th:text="#{nav.coordinatorReports}">Annual reports</a>
         <a sec:authorize="hasAnyRole('COORDINATOR','SP_COUNCIL','SYSTEM_ADMIN')" th:href="@{/students}" th:text="#{nav.students}">Students</a>
+        <a sec:authorize="hasAnyRole('COORDINATOR','SP_COUNCIL')" th:href="@{/activities}" th:text="#{nav.activities}">Seminars and conferences</a>
         <a sec:authorize="hasAnyRole('CANDIDATE','COORDINATOR','DEAN','ADMIN_OFFICE','SYSTEM_ADMIN')" th:href="@{/enrollment}" th:text="#{nav.enrollment}">Enrollment</a>
         <a sec:authorize="hasRole('SYSTEM_ADMIN')" th:href="@{/admin/applications}" th:text="#{nav.admin}">Admin</a>
         <a sec:authorize="hasAnyRole('DOCTORAL_BOARD','SYSTEM_ADMIN')" th:href="@{/board/programmes}" th:text="#{nav.board}">Board</a>

@@ -6,6 +6,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.util.List;
+import java.util.Optional;
 
 public interface ActivityEventRepository extends JpaRepository<ActivityEvent, Long> {
 
@@ -21,6 +22,12 @@ public interface ActivityEventRepository extends JpaRepository<ActivityEvent, Lo
             order by d.semester
             """)
     List<ActivityEvent> findOpenForProgramme(@Param("programId") Long programId);
+
+    @Query("""
+            select e from ActivityEvent e join fetch e.definition d join fetch d.studyProgram
+            left join fetch e.schoolRepresentative where e.id = :id
+            """)
+    Optional<ActivityEvent> findForDisplay(@Param("id") Long id);
 
     /** The statuses {@code role} may move this event to next: the edge rows, read as the guard reads them. */
     @Query(value = """

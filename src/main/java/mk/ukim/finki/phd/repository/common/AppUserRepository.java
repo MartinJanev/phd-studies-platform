@@ -11,6 +11,8 @@ public interface AppUserRepository extends JpaRepository<AppUser, Long> {
 
     Optional<AppUser> findByUsernameIgnoreCase(String username);
 
+    List<AppUser> findByRoleAndActiveTrueOrderByFullName(String role);
+
     /**
      * The accounts that can be given a study programme: those whose role is programme-scoped
      * (V36). Native, because {@code actor_role} is a lookup table with no entity.

@@ -70,6 +70,9 @@ public class SecurityConfig {
                 // signatory role (V42: only DEAN signs as the dean).
                 .requestMatchers("/enrollment/**")
                     .hasAnyRole("CANDIDATE", "COORDINATOR", "DEAN", "ADMIN_OFFICE", "SYSTEM_ADMIN")
+                // Art. 42(4): the совет organises the conferences; diagram A.1 gives the steps to the
+                // раководител (the координатор, open question #4). Both, scoped to their programmes (V59).
+                .requestMatchers("/activities/**").hasAnyRole("COORDINATOR", "SP_COUNCIL")
                 .requestMatchers("/board/**").hasAnyRole("DOCTORAL_BOARD", "SYSTEM_ADMIN")
                 // Administration/demo tooling
                 .requestMatchers("/admin/**", "/switch-role").hasRole("SYSTEM_ADMIN")
