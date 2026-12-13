@@ -505,7 +505,7 @@ proposed.
 
 ## 20. Is a mentor with no recorded решение or звање accredited?
 
-**Status: open. Encoded reading (V55): yes. Nine of the 46 in Табела 8.1 of the elaborate
+**Status: open. Encoded reading (V57): yes. Nine of the 46 in Табела 8.1 of the elaborate
 have no decision number, and they are seeded as accredited mentors with
 `accreditation_decision_no` NULL. A professor whose звање is not recorded (`academic_rank`
 NULL) may also be put on a конкурс's list.**
@@ -515,7 +515,7 @@ Art. 45(2) requires accreditation *„од страна на Одборот за
 Китановски as accredited mentors but gives no решение for them. Табела 7.1 gives no звање for
 the teachers who are not in Табела 8.1.
 
-**What breaks if wrong:** if a mentor without a recorded решение is not accredited, V55 lets
+**What breaks if wrong:** if a mentor without a recorded решение is not accredited, V57 lets
 nine people supervise who may not. The fix is to make `academic_rank` and the decision
 columns required in `enforce_mentor_eligibility()` once the служба has filled them in.
 

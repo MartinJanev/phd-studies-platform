@@ -195,7 +195,7 @@ Each finding gives the article, what the code does, where, and the fix. The task
 - **Code:** `student_course_enrolment` records *chosen* subjects only: no grade, no "passed", no re-enrolment. A42.6a will add activity ECTS, but courses, research (Art. 40), mobility (Art. 41) and publications (Art. 43) have nowhere to live. Every later gate depends on this.
 
 ### RC.18 Who may be a mentor, and who may be раководител
-> **Art. 45 fixed 2026-12-11.** `V55__mentor_eligibility.sql` records the звање (`professor.academic_rank`, `retired`) and the Одбор's решение (`mentor.accreditation_decision_*`), seeds Табела 8.1, and `call_study_program_mentor_eligibility_tg` keeps a доцент or a retired вонреден професор off a конкурс's list. Art. 13(3) is still open (#4).
+> **Art. 45 fixed 2026-12-11.** `V57__mentor_eligibility.sql` records the звање (`professor.academic_rank`, `retired`) and the Одбор's решение (`mentor.accreditation_decision_*`), seeds Табела 8.1, and `call_study_program_mentor_eligibility_tg` keeps a доцент or a retired вонреден професор off a конкурс's list. Art. 13(3) is still open (#4).
 
 - **Art. 45:** a mentor is a редовен or вонреден професор (or one with suspended employment, or a retired редовен професор), **accredited by the Одбор за акредитација**.
 - **Art. 13(3):** the раководител must be one of the programme's accredited mentors.

@@ -85,7 +85,7 @@ class MentorAccreditationTest {
               (1,'Билјана','Тојтовска','biljana@finki.ukim.mk','проф. д-р'),
               (2,'Горан','Велинов','goran@finki.ukim.mk','проф. д-р'),
               (3,'Пензиониран','Ментор','retired@finki.ukim.mk','проф. д-р');
-            -- Art. 45(1): a доцент may not be a mentor (V55).
+            -- Art. 45(1): a доцент may not be a mentor (V57).
             INSERT INTO professor (id, first_name, last_name, email, title, academic_rank) VALUES
               (4,'Доцент','Доцентски','docent@finki.ukim.mk','д-р','ASSISTANT');
 

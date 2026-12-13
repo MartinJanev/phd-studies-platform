@@ -86,7 +86,7 @@ public class MentorServiceImpl implements MentorService {
         if (!Boolean.TRUE.equals(mentor.getActive())) {
             throw new IllegalArgumentException("mentor " + mentorId + " is not active");
         }
-        // Art. 45(1), V55: also refused by call_study_program_mentor_eligibility_tg.
+        // Art. 45(1), V57: also refused by call_study_program_mentor_eligibility_tg.
         if (!mentor.getProfessor().mayMentor()) {
             throw new IllegalArgumentException("mentor.error.notEligible");
         }

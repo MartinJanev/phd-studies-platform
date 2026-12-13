@@ -39,7 +39,7 @@ VALUES (91, 91, 91, 10, 60000, 300, 360, 8.00, 'B2');
 INSERT INTO candidate (id, first_name, last_name, email, date_of_birth, citizenship,
                        identity_document_type, identity_document_number)
 VALUES (91, 'Ана', 'С', 'ana91@e.mk', DATE '1998-04-12', 'MK', 'NATIONAL_ID', '91');
--- V55 seeds the elaborate's mentors (ids 1-46); this script uses its own.
+-- V57 seeds the elaborate's mentors (ids 1-46); this script uses its own.
 DELETE FROM mentor;
 INSERT INTO professor (id, first_name, last_name, email) VALUES
   (91,'А','А','a91@e.mk'), (92,'Б','Б','b91@e.mk'), (93,'В','В','c91@e.mk'), (94,'Г','Г','d91@e.mk');

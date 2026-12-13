@@ -1,4 +1,4 @@
--- Tests for V55__mentor_eligibility.sql (RC.18). Run by SqlScriptTest on a fresh, fully
+-- Tests for V57__mentor_eligibility.sql (RC.18). Run by SqlScriptTest on a fresh, fully
 -- migrated database.
 --
 -- Art. 45(1): a mentor is a редовен or вонреден професор, or a редовен професор во пензија.
