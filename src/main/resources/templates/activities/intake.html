@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="mk">
+<head th:replace="~{fragments :: head}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container" th:with="e=${intake.event()}, d=${intake.event().definition}">
+    <p class="backlink"><a th:href="@{/activities/events/{id}(id=${e.id})}" th:text="#{activities.intake.back}">Back to the event</a></p>
+    <h1 th:text="|#{activities.intake.heading} · ${d.code} · ${e.academicYear}|">Applications · КОНФ-1 · 2026/2027</h1>
+    <p class="hint" th:text="#{activities.intake.hint}">Diagram A.1.</p>
+
+    <p class="notice" th:if="${noticeKey}" th:text="#{${noticeKey}}"></p>
+    <p class="error"  th:if="${errorKey}" th:text="#{${errorKey}}"></p>
+
+    <p th:if="${intake.rows().isEmpty()}" th:text="#{activities.intake.empty}">No applications yet.</p>
+
+    <section th:each="r : ${intake.rows()}" th:with="s=${r.submission()}">
+        <h2>
+            <span th:if="${s.agendaPosition}" th:text="|${s.agendaPosition}. |">1. </span>
+            <span th:text="|${s.student.application.candidate.firstName} ${s.student.application.candidate.lastName}|">Марко Николов</span>
+            — <span th:text="${s.title}">Title</span>
+        </h2>
+        <p>
+            <strong th:text="#{'activitySubmissionStatus.' + ${s.status}}">Submitted</strong>
+            <span th:if="${s.pageCount}" th:text="| · #{activities.pages}: ${s.pageCount}|"> · pages: 8</span>
+        </p>
+
+        <ul th:unless="${r.documents().isEmpty()}">
+            <li th:each="doc : ${r.documents()}">
+                <a th:href="@{/activities/documents/{id}(id=${doc.id})}"
+                   th:text="|#{'activityDocument.' + ${doc.documentType}} (v${doc.version}): ${doc.fileName}|">O11-ГК (v1)</a>
+            </li>
+        </ul>
+        <p th:if="${r.documents().isEmpty()}" class="hint" th:text="#{activities.intake.noDocuments}">No documents.</p>
+
+        <form th:if="${r.nextStatuses().contains('ACCEPTED')}" method="post" class="inline"
+              th:action="@{/activities/events/{e}/submissions/{s}/accept(e=${e.id}, s=${s.id})}">
+            <button class="btn" type="submit" th:text="#{activities.intake.accept}">Accept</button>
+        </form>
+        <form th:if="${r.nextStatuses().contains('RETURNED')}" method="post"
+              th:action="@{/activities/events/{e}/submissions/{s}/return(e=${e.id}, s=${s.id})}">
+            <label th:for="'reason' + ${s.id}" th:text="#{activities.intake.reason}">Reason</label>
+            <input th:id="'reason' + ${s.id}" name="reason" required>
+            <button class="btn" type="submit" th:text="#{activities.intake.return}">Return</button>
+        </form>
+        <th:block th:if="${s.agendaPosition}">
+            <form method="post" class="inline" th:action="@{/activities/events/{e}/submissions/{s}/move(e=${e.id}, s=${s.id})}">
+                <input type="hidden" name="up" value="true">
+                <button class="btn" type="submit" th:text="#{activities.intake.up}">Up</button>
+            </form>
+            <form method="post" class="inline" th:action="@{/activities/events/{e}/submissions/{s}/move(e=${e.id}, s=${s.id})}">
+                <input type="hidden" name="up" value="false">
+                <button class="btn" type="submit" th:text="#{activities.intake.down}">Down</button>
+            </form>
+        </th:block>
+    </section>
+</main>
+</body>
+</html>

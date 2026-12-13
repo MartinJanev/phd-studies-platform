@@ -1,5 +1,7 @@
 package mk.ukim.finki.phd.service.activities;
 
+import mk.ukim.finki.phd.model.activities.ActivityEvent;
+import mk.ukim.finki.phd.model.activities.ActivitySubmission;
 import mk.ukim.finki.phd.model.activities.ActivitySubmissionDocument;
 import mk.ukim.finki.phd.model.enumerations.ActorRole;
 import org.springframework.web.multipart.MultipartFile;
@@ -22,4 +24,22 @@ public interface ActivitySubmissionService {
     Download download(Long documentId, ActorRole role, String actorUser);
 
     record Download(String fileName, String contentType, InputStream content) {}
+
+    // ---- A42.2e: the organiser's intake (diagram A.1) ---------------------------
+
+    /** The event's submissions past DRAFT, in agenda order, with their documents. */
+    Intake intake(Long eventId, ActorRole role, String actorUser);
+
+    /** Diagram A.1 „проблем?“: back to the student, with the reason they will read. */
+    void returnToStudent(Long submissionId, String reason, ActorRole role, String actorUser);
+
+    /** Accepted; a conference submission joins the end of the agenda (Art. 42(4)). */
+    void accept(Long submissionId, ActorRole role, String actorUser);
+
+    /** Swap with the neighbour above ({@code up}) or below on the agenda. */
+    void moveOnAgenda(Long submissionId, boolean up, ActorRole role, String actorUser);
+
+    record Intake(ActivityEvent event, List<Row> rows) {}
+
+    record Row(ActivitySubmission submission, List<ActivitySubmissionDocument> documents, List<String> nextStatuses) {}
 }

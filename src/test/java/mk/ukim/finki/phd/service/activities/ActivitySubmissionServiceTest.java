@@ -146,4 +146,50 @@ class ActivitySubmissionServiceTest {
         assertThatThrownBy(() -> service.upload(submission, "O11_GK", exe, ActorRole.CANDIDATE, "student"))
                 .hasStackTraceContaining("activity_document_format_fk");
     }
+
+    // ---- A42.2e: intake --------------------------------------------------------------
+
+    private void submitAs(long id, String user) {
+        new TransactionTemplate(txManager).executeWithoutResult(tx -> {
+            jdbc.execute("SET LOCAL app.actor_role = 'CANDIDATE'");
+            jdbc.execute("SET LOCAL app.actor_user = '" + user + "'");
+            jdbc.update("UPDATE activity_submission SET status = 'SUBMITTED' WHERE id = ?", id);
+        });
+    }
+
+    private String status(long id) {
+        return jdbc.queryForObject("SELECT status FROM activity_submission WHERE id = ?", String.class, id);
+    }
+
+    @Test
+    void the_organiser_returns_with_a_reason_the_student_can_read() {
+        submitAs(submission, "student");
+        assertThatThrownBy(() -> service.returnToStudent(submission, " ", ActorRole.COORDINATOR, "koordinator"))
+                .hasMessage("activities.error.reasonRequired");
+
+        service.returnToStudent(submission, "Недостасува потпис.", ActorRole.COORDINATOR, "koordinator");
+
+        assertThat(status(submission)).isEqualTo("RETURNED");
+        assertThat(jdbc.queryForObject("""
+                SELECT note FROM activity_submission_status_change WHERE submission_id = ? AND to_status = 'RETURNED'
+                """, String.class, submission)).isEqualTo("Недостасува потпис.");
+    }
+
+    @Test
+    void accepted_conference_talks_form_the_agenda_and_can_be_reordered() {
+        long bojans = jdbc.queryForObject("""
+            INSERT INTO activity_submission (doctoral_student_id, event_id, title) VALUES (?, ?, 'Бојан')
+            RETURNING id""", Long.class, BOJAN, konf1);
+        submitAs(submission, "student");
+        submitAs(bojans, "bojan");
+
+        service.accept(submission, ActorRole.COORDINATOR, "koordinator");
+        service.accept(bojans, ActorRole.COORDINATOR, "koordinator");
+        assertThat(service.intake(konf1, ActorRole.COORDINATOR, "koordinator").rows())
+                .extracting(r -> r.submission().getId()).containsExactly(submission, bojans);
+
+        service.moveOnAgenda(bojans, true, ActorRole.COORDINATOR, "koordinator");
+        assertThat(service.intake(konf1, ActorRole.COORDINATOR, "koordinator").rows())
+                .extracting(r -> r.submission().getId()).containsExactly(bojans, submission);
+    }
 }

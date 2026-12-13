@@ -24,6 +24,10 @@
         </tbody>
     </table>
 
+    <p th:unless="${e.status == 'DRAFT'}">
+        <a class="btn" th:href="@{/activities/events/{id}/intake(id=${e.id})}" th:text="#{activities.intake.heading}">Applications</a>
+    </p>
+
     <section th:if="${e.status == 'DRAFT'}">
         <h2 th:text="#{activities.edit}">Edit</h2>
         <form method="post" th:action="@{/activities/events/{id}/edit(id=${e.id})}">
