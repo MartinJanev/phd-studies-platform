@@ -53,6 +53,13 @@ public class StudentStatusController {
         return "students/detail";
     }
 
+    @PostMapping("/{id}/semester")
+    public String semester(@PathVariable Long id, @RequestParam short semester, @RequestParam String note,
+                           RedirectAttributes redirect) {
+        return act(id, redirect, "students.semester.saved", () -> statuses.recordSemester(id, semester, note,
+                currentUser.role().orElseThrow(), currentUser.requireUsername()));
+    }
+
     @PostMapping("/{id}/hold")
     public String hold(@PathVariable Long id, @RequestParam HoldGround ground, @RequestParam String decisionRef,
                        @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startedOn,

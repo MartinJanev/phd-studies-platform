@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="mk">
+<head th:replace="~{fragments :: head}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container">
+    <h1 th:text="#{activities.my.heading}">My seminars and conferences</h1>
+
+    <p class="notice" th:if="${noticeKey}" th:text="#{${noticeKey}}"></p>
+    <p class="error"  th:if="${errorKey}" th:text="#{${errorKey}}"></p>
+
+    <p th:if="${mine == null}" th:text="#{activities.my.notEnrolled}">Only an enrolled doctoral student has these.</p>
+
+    <th:block th:if="${mine != null}">
+        <p th:with="s=${mine.student()}" th:if="${mine.student() != null}"
+           th:text="${s.currentSemester == null} ? #{students.semester.unknown} : #{students.semester.value(${s.currentSemester},${s.currentStudyYear})}"></p>
+        <p class="lead" th:text="#{activities.my.earned(${mine.ectsEarned()})}">ECTS earned: 4 of 18</p>
+        <table>
+            <thead>
+            <tr>
+                <th th:text="#{activities.activity}">Activity</th>
+                <th th:text="#{activities.semester}">Semester</th>
+                <th th:text="#{activities.ects}">ECTS</th>
+                <th th:text="#{activities.status}">Status</th>
+                <th></th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="o : ${mine.obligations()}">
+                <td>
+                    <span th:text="${o.definition().code}">КОНФ-1</span> —
+                    <span th:text="#{'activityKind.' + ${o.definition().kind}}">Conference</span>
+                </td>
+                <td th:text="${o.definition().semester}">2</td>
+                <td th:text="${o.definition().ects}">4</td>
+                <td>
+                    <a th:if="${o.current() != null}" th:href="@{/my/activities/{id}(id=${o.current().id})}"
+                       th:text="#{'activitySubmissionStatus.' + ${o.current().status}}">Submitted</a>
+                    <span th:if="${o.current() == null}" th:text="#{activities.my.notStarted}">Not started</span>
+                </td>
+                <td>
+                    <form th:each="e : ${o.openEvents()}"
+                          th:if="${o.current() == null or o.current().status == 'WITHDRAWN' or o.current().status == 'NOT_PASSED'}"
+                          method="post" th:action="@{/my/activities/events/{id}/start(id=${e.id})}">
+                        <span class="hint" th:text="#{activities.my.openUntil(${#temporals.format(e.submissionDeadline, 'dd.MM.yyyy HH:mm')})}">open until</span>
+                        <input type="text" name="title" th:aria-label="#{activities.my.title}" th:placeholder="#{activities.my.title}" maxlength="500" required>
+                        <button class="btn" type="submit" th:text="#{activities.my.apply}">Apply</button>
+                    </form>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </th:block>
+</main>
+</body>
+</html>

@@ -402,20 +402,21 @@ on it.
 
 ## 13. Which semester is the student in?
 
-**Status: open. Encoded reading: not tracked. Order is enforced only by the prerequisite
-chain.**
+**Open decisions.** Confirm who records re-enrolment and whether the semester should
+block a submission. Art. 42 places seminars in III and V and conferences in II, IV and VI.
 
-Art. 42 places each activity in a semester (seminars III and V; conferences II, IV and VI),
-but nothing in the schema knows a doctoral student's current semester: `doctoral_student`
-(V6) has `enrolled_at` and nothing else.
+**Current behaviour (V71).** New files start in I. Existing files have no recorded semester
+until staff confirm one. Staff with status-management access to the programme can record
+or correct an active student's semester with a reason. Each change records the actor and
+time. The year follows from the semester. Holds, interruptions and extensions never advance
+the semester automatically.
 
-**Encoded:** the second conference requires a reviewed paper from the first seminar, and
-the third conference one from the second seminar (Art. 42(4): *„презентација на
-рецензираниот труд од семинарот во претходниот семестар“*). Nothing stops a first-year
-student from applying to a third-year seminar.
-
-**What breaks if wrong:** if semesters must be enforced, `doctoral_student` needs a study
-year/semester, and someone must own advancing it. That is a module of its own.
+**Reminders and eligibility.** Home reminders include open, unfinished obligations up to the
+recorded semester, keeping retakes visible. With an unknown semester, they follow the
+programme and prerequisite chain. A submission already made stays visible for its event.
+Submission itself still uses the existing prerequisite checks. Decide whether to require an
+exact semester match or allow later terms, including how to handle repeats and older files,
+before adding a rejection rule.
 
 ## 14. Who writes the yearly report, and who receives it?
 
@@ -503,6 +504,61 @@ condition in `clear_mentor_list_confirmation()`. Then the screens must tell cand
 a mentor is "pending confirmation", and decide whether such a mentor can already be
 proposed.
 
+## 20. Is a mentor with no recorded решение or звање accredited?
+
+**Status: open. Encoded reading (V57): yes. Nine of the 46 in Табела 8.1 of the elaborate
+have no decision number, and they are seeded as accredited mentors with
+`accreditation_decision_no` NULL. A professor whose звање is not recorded (`academic_rank`
+NULL) may also be put on a конкурс's list.**
+
+Art. 45(2) requires accreditation *„од страна на Одборот за акредитација“*. Табела 8.1 lists
+Арменски, Спасов, Ајановски, Триводалиев, Мирчева, Илиевска, П. Рибарски, Михајлоска and
+Китановски as accredited mentors but gives no решение for them. Табела 7.1 gives no звање for
+the teachers who are not in Табела 8.1.
+
+**What breaks if wrong:** if a mentor without a recorded решение is not accredited, V57 lets
+nine people supervise who may not. The fix is to make `academic_rank` and the decision
+columns required in `enforce_mentor_eligibility()` once the служба has filled them in.
+
+---
+
+## 21. Who files the молба for changing subjects, and what of the fee?
+
+**Status: open. Encoded reading (V63): the student or their mentor files it; the fee is an
+optional free-text reference.**
+
+Art. 37(3): *„Промена на избраните предмети е можна со поднесување молба за промена на
+предметот, со плаќање надомест утврден со акт на Универзитетот.“* It does not say who files
+the молба. Art. 37(1) has the student choose the subjects *„во договор со менторот“*, so
+both may file it. The fee's amount is set by a University act outside this system, so V63
+keeps only a reference (a receipt number), and does not require it.
+
+**What breaks if wrong:** if only the student may file, drop `'MENTOR'` from
+`subject_change_request_requester_ck` and the mentor's form. If the совет must see the fee
+paid before deciding, make `fee_reference` required when the молба is approved.
+
+---
+
+## 22. A mentor's places: per person per конкурс, and what happens when they run out?
+
+**Status: open. V64 and V65 implement one quota per mentor per конкурс (RC.20). A candidate
+whose mentor is full goes to the rejected прелиминарна листа with `NO_MENTOR_CAPACITY`, and
+the line moves to the next candidate (RC.14).**
+
+Art. 20(3): *„Запишувањето … се врши според бројот на слободни места на акредитираните
+ментори“.* An accredited mentor's occupied places count across every programme of the конкурс.
+V65 requires the same quota for every accreditation of the mentor in that конкурс. If old
+programme quotas disagree, the migration uses the lowest quota. A candidate who already holds
+a place keeps it when moving to final acceptance or enrollment.
+
+When a high-ranked candidate's mentor is full, the build used to roll back and the совет could
+not form the lists. Art. 20(3) makes the mentor's free places a condition of enrolment, so the
+candidate is not admitted on that mentor, and the place goes to the next on the ranking.
+
+**What breaks if wrong:** programme quotas would require changing both the occupancy count
+and the shared-quota constraint. If the совет should choose another mentor for the candidate,
+the list-building workflow needs to present the conflict for a decision.
+
 ---
 
 ## 15. The doctoral student's status: what RC.15 had to assume
@@ -526,7 +582,7 @@ What had to be assumed:
    the rest to the Закон за високото образование. A student who simply asks to leave is not
    named. **Encoded:** recorded as `BY_LAW`, which requires a note saying what happened.
 3. **When the 6 years start.** Art. 76(1) says „од денот на почетокот на семестарот во кој
-   се запишал“. The semester is not modelled (#13, A42.0d). **Encoded:** the конкурс's
+   се запишал“. The semester start date is not recorded (#13, A42.0d). **Encoded:** the конкурс's
    `teaching_starts_on`.
 4. **Who records a change.** Art. 77(3) and 76(3) give the decisions to the совет на
    студиската програма; nothing says who enters them. **Encoded:** `/students/**` is open to

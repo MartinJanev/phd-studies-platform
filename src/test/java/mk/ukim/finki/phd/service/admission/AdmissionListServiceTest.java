@@ -11,14 +11,21 @@ import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.support.TransactionTemplate;
 import org.testcontainers.containers.PostgreSQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
+import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 
 import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatCode;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
@@ -43,6 +50,7 @@ class AdmissionListServiceTest {
 
     @Autowired AdmissionListService service;
     @Autowired JdbcTemplate jdbc;
+    @Autowired PlatformTransactionManager transactionManager;
 
     private static final Long CSP = 1L;
 
@@ -153,6 +161,94 @@ class AdmissionListServiceTest {
         assertThat(view.admittedEntries()).extracting(e -> e.getApplication().getApplicationCode())
                 .containsExactly("INF-0003", "INF-0001", "INF-0004");
         assertThat(view.admittedEntries()).extracting(e -> e.getRank()).containsExactly(1, 2, 3);
+    }
+
+    /**
+     * RC.14, Art. 20(3): a candidate whose mentor has no free place is not admitted on that
+     * mentor. They go to the rejected list with NO_MENTOR_CAPACITY and the next on the ranking
+     * takes the place; the build no longer rolls back as a whole.
+     */
+    @Test
+    void a_full_mentor_rejects_that_candidate_and_the_line_moves_on() {
+        jdbc.execute("""
+            UPDATE call_study_program_mentor SET slots = 1 WHERE mentor_id = 1;
+            INSERT INTO professor (id, first_name, last_name, email) VALUES (2,'Слободан','Калајџиски','s@finki.mk');
+            INSERT INTO mentor (id, professor_id, active) VALUES (2,2,TRUE);
+            INSERT INTO call_study_program_mentor (call_study_program_id, mentor_id, slots) VALUES (1,2,10);
+            UPDATE application SET proposed_mentor_id = 2 WHERE id IN (2, 4);
+            UPDATE mentor_consent SET mentor_id = 2 WHERE application_id IN (2, 4);
+            """);
+
+        service.buildPreliminaryLists(CSP, ranks(1, 3, 2, 4), ActorRole.SP_COUNCIL, "sovet");
+
+        assertThat(status(1)).isEqualTo("PRELIMINARY_ACCEPTED");
+        assertThat(status(3)).isEqualTo("PRELIMINARY_REJECTED");
+        assertThat(status(2)).isEqualTo("PRELIMINARY_ACCEPTED");
+        assertThat(status(4)).isEqualTo("PRELIMINARY_ACCEPTED");
+        assertThat(jdbc.queryForObject("""
+                SELECT reason_code FROM application_status_change WHERE application_id = 3 AND to_status = 'PRELIMINARY_REJECTED'
+                """, String.class)).isEqualTo("NO_MENTOR_CAPACITY");
+        var view = service.preliminary(CSP, ActorRole.SP_COUNCIL, "sovet");
+        assertThat(view.admittedEntries()).extracting(e -> e.getApplication().getApplicationCode())
+                .containsExactly("INF-0001", "INF-0002", "INF-0004");
+    }
+
+    @Test
+    @Tag(CALL_STILL_OPEN)
+    void concurrent_lists_in_one_call_share_the_last_mentor_place() throws Exception {
+        jdbc.execute("""
+            UPDATE call_study_program_mentor SET slots = 1 WHERE mentor_id = 1;
+            INSERT INTO study_program (id, code, name, name_en, duration_years, total_ects)
+            VALUES (2,'KNI','Компјутерски науки','Computer Science',3,180);
+            INSERT INTO call_study_program (id, call_id, study_program_id, available_slots, tuition_amount,
+                                            ects_min, ects_min_integrated, gpa_min, english_level_min)
+            VALUES (2,1,2,2,60000,300,360,8.00,'B2');
+            INSERT INTO professor (id, first_name, last_name, email) VALUES (2,'Слободан','Калајџиски','s@finki.mk');
+            INSERT INTO mentor (id, professor_id, active) VALUES (2,2,TRUE);
+            INSERT INTO call_study_program_mentor (call_study_program_id, mentor_id, slots)
+            VALUES (2,1,1),(2,2,2);
+            UPDATE application SET call_study_program_id = 2 WHERE id IN (3,4);
+            UPDATE application SET proposed_mentor_id = 2 WHERE id = 4;
+            UPDATE mentor_consent SET mentor_id = 2 WHERE application_id = 4;
+            """);
+        closeTheCall();
+
+        var transactions = new TransactionTemplate(transactionManager);
+        var thread = Executors.newSingleThreadExecutor();
+        try {
+            var secondBackend = new CompletableFuture<Integer>();
+            var secondBuild = transactions.execute(tx -> {
+                service.buildPreliminaryLists(CSP, ranks(1, 2), ActorRole.SP_COUNCIL, "sovet");
+                var build = thread.submit(() -> transactions.executeWithoutResult(second -> {
+                    secondBackend.complete(count("SELECT pg_backend_pid()"));
+                    service.buildPreliminaryLists(2L, ranks(3, 4), ActorRole.SP_COUNCIL, "sovet");
+                }));
+                // Keep the first admission uncommitted until PostgreSQL reports the second
+                // build is blocked by it. A check before this wait reads a stale free place.
+                assertThatCode(() -> {
+                    int pid = secondBackend.get(5, TimeUnit.SECONDS);
+                    long deadline = System.nanoTime() + Duration.ofSeconds(5).toNanos();
+                    while (count("SELECT cardinality(pg_blocking_pids(" + pid + "))") == 0) {
+                        assertThat(System.nanoTime()).isLessThan(deadline);
+                        Thread.sleep(10);
+                    }
+                }).doesNotThrowAnyException();
+                return build;
+            });
+            secondBuild.get(10, TimeUnit.SECONDS);
+        } finally {
+            thread.shutdownNow();
+        }
+
+        assertThat(status(1)).isEqualTo("PRELIMINARY_ACCEPTED");
+        assertThat(status(3)).isEqualTo("PRELIMINARY_REJECTED");
+        assertThat(status(4)).isEqualTo("PRELIMINARY_ACCEPTED");
+        var second = service.preliminary(2L, ActorRole.SP_COUNCIL, "sovet");
+        assertThat(second.admittedEntries()).extracting(e -> e.getRank()).containsExactly(2);
+        assertThat(second.rejectedEntries()).extracting(e -> e.getRank()).containsExactly(1);
+        assertThat(jdbc.queryForObject("""
+                SELECT reason_code FROM application_status_change WHERE application_id = 3 AND to_status = 'PRELIMINARY_REJECTED'
+                """, String.class)).isEqualTo("NO_MENTOR_CAPACITY");
     }
 
     @Test

@@ -32,6 +32,9 @@ public interface SubjectEnrolmentService {
     /** Remove an unsigned subject. A signed one must have its signature withdrawn first. */
     void removeCourse(Long applicationId, Long courseId, String mentorUsername);
 
+    /** Apply every approved drop and add together. Semesters follow the request's ADD items. */
+    void applyApprovedChange(Long applicationId, Long requestId, List<Short> semesters, String mentorUsername);
+
     /** Потпис on one subject. Refused while the selection breaks a rule. */
     void sign(Long enrolmentId, String mentorUsername);
 
@@ -55,7 +58,8 @@ public interface SubjectEnrolmentService {
                             String status,
                             List<Semester> semesters,
                             List<CourseGroup> available,
-                            SelectionRules.Evaluation rules) {
+                            SelectionRules.Evaluation rules,
+                            boolean frozen) {
 
         public boolean anySigned() {
             return semesters.stream().flatMap(s -> s.subjects().stream()).anyMatch(EnrolledSubject::signed);

@@ -246,7 +246,7 @@ These are already filed in `docs/notes/open-regulatory-questions.md`:
 - **#10** Is the индекс signature a real step? The author themself marks it (???).
 - **#11** What happens after a negative review or a failed presentation? Neither source defines it.
 - **#12** Is the „школа за докторски студии“ the Стручен совет (`DOCTORAL_BOARD`)?
-- **#13** Must the student's semester be enforced? **It is not stored anywhere today** (`doctoral_student` has only `enrolled_at`), so it is now planned as task A42.0d.
+- **#13** Must the student's semester be enforced? V71 records it for home reminders. A42.0d leaves the submission rule open.
 
 Not yet filed, and worth adding:
 

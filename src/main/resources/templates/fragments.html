@@ -11,52 +11,86 @@
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title th:text="#{app.title}">Doctoral Studies</title>
     <link rel="stylesheet" th:href="@{/css/app.css}">
+    <script th:src="@{/js/navigation.js}" defer></script>
+    <script th:src="@{/js/tables.js}" defer></script>
     <script th:src="@{/js/datepicker.js}" defer></script>
 </head>
 <body>
 <nav th:fragment="nav" class="nav">
     <a class="brand" th:href="@{/}" th:text="#{app.title}">Doctoral Studies</a>
-    <span class="links">
-        <a th:href="@{/}" th:text="#{nav.home}">Home</a>
-        <a th:href="@{/study-programs}" th:text="#{nav.studyPrograms}">Study programmes</a>
-        <a th:href="@{/open-calls}" th:text="#{nav.openCalls}">Open calls</a>
-        <a sec:authorize="hasRole('CANDIDATE')" th:href="@{/my/applications}" th:text="#{nav.myApplications}">My applications</a>
-        <a sec:authorize="hasRole('CANDIDATE')" th:href="@{/my/progress}" th:text="#{nav.annualReports}">Annual reports</a>
-        <a sec:authorize="hasAnyRole('ADMIN_OFFICE','COORDINATOR','SP_COUNCIL')" th:href="@{/review/queue}" th:text="#{nav.reviewQueue}">Review</a>
+    <div class="links">
+        <a class="home-link" th:href="@{/}" th:text="#{nav.home}">Home</a>
+        <details class="nav-group" name="navigation">
+            <summary th:text="#{nav.admission}"></summary>
+            <div class="nav-menu">
+                <a th:href="@{/study-programs}" th:text="#{nav.studyPrograms}">Study programmes</a>
+                <a th:href="@{/open-calls}" th:text="#{nav.openCalls}">Open calls</a>
+                <a sec:authorize="hasRole('CANDIDATE')" th:href="@{/my/applications}" th:text="#{nav.myApplications}">My applications</a>
+                <a sec:authorize="hasRole('MENTOR')" th:href="@{/mentor/candidates}" th:text="#{nav.mentorCandidates}">My candidates</a>
+                <a sec:authorize="hasAnyRole('COORDINATOR','SP_COUNCIL')" th:href="@{/calls}" th:text="#{nav.calls}">Calls</a>
+                <a sec:authorize="hasAnyRole('ADMIN_OFFICE','COORDINATOR','SP_COUNCIL')" th:href="@{/review/queue}" th:text="#{nav.reviewQueue}">Review</a>
+                <a sec:authorize="hasAnyRole('COORDINATOR','SP_COUNCIL')" th:href="@{/council/queue}" th:text="#{nav.council}">Academic review</a>
+                <a sec:authorize="hasRole('SP_COUNCIL')" th:href="@{/council/programmes}" th:text="#{nav.councilLists}">Preliminary lists</a>
+                <a sec:authorize="hasRole('SP_COUNCIL')" th:href="@{/appeals}" th:text="#{nav.appeals}">Appeals</a>
+                <a sec:authorize="hasAnyRole('DOCTORAL_BOARD','SYSTEM_ADMIN')" th:href="@{/board/programmes}" th:text="#{nav.board}">Board</a>
+            </div>
+        </details>
+        <details class="nav-group" name="navigation" sec:authorize="hasAnyRole('CANDIDATE','COORDINATOR','SP_COUNCIL','DEAN','MENTOR','ADMIN_OFFICE','SYSTEM_ADMIN')">
+            <summary th:text="#{nav.enrollment}"></summary>
+            <div class="nav-menu">
+                <a sec:authorize="hasAnyRole('CANDIDATE','COORDINATOR','DEAN','ADMIN_OFFICE','SYSTEM_ADMIN')" th:href="@{/enrollment}" th:text="#{nav.enrollment}">Enrollment</a>
+                <a sec:authorize="hasAnyRole('COORDINATOR','SP_COUNCIL','SYSTEM_ADMIN')" th:href="@{/students}" th:text="#{nav.students}">Students</a>
+                <a sec:authorize="hasRole('CANDIDATE')" th:href="@{/my/subject-changes}" th:text="#{nav.mySubjectChanges}">Change of subjects</a>
+                <a sec:authorize="hasRole('SP_COUNCIL')" th:href="@{/council/subject-changes}" th:text="#{nav.councilSubjectChanges}">Subject changes</a>
+                <a sec:authorize="hasRole('CANDIDATE')" th:href="@{/my/progress}" th:text="#{nav.annualReports}">Annual reports</a>
+                <a sec:authorize="hasRole('MENTOR')" th:href="@{/mentor/progress}" th:text="#{nav.mentorReports}">Progress reports</a>
+                <a sec:authorize="hasRole('MENTOR')" th:href="@{/mentor/yearly-reports}" th:text="#{nav.mentorYearlyReports}">Reports to the council</a>
+                <a sec:authorize="hasRole('SP_COUNCIL')" th:href="@{/council/mentor-reports}" th:text="#{nav.councilMentorReports}">Mentors' reports</a>
+                <a th:if="${actingRoleNow == 'COORDINATOR'}" th:href="@{/reports}" th:text="#{nav.coordinatorReports}">Annual reports</a>
+            </div>
+        </details>
+        <details class="nav-group" name="navigation">
+            <summary th:text="#{nav.conferences}"></summary>
+            <div class="nav-menu">
+                <a th:href="@{/conferences}" th:text="#{nav.agenda}"></a>
+                <a th:href="@{/#seminars}" th:text="#{home.seminars}"></a>
+                <a sec:authorize="hasRole('CANDIDATE')" th:href="@{/my/activities}" th:text="#{nav.myActivities}">Seminars and conferences</a>
+                <a sec:authorize="hasAnyRole('COORDINATOR','SP_COUNCIL')" th:href="@{/activities}" th:text="#{nav.activities}">Seminars and conferences</a>
+            </div>
+        </details>
+        <details class="nav-group admin-menu" name="navigation" sec:authorize="hasRole('SYSTEM_ADMIN')">
+            <summary><span class="hamburger" aria-hidden="true"></span><span th:text="#{nav.admin}"></span></summary>
+            <div class="nav-menu">
+                <strong th:text="#{nav.users}"></strong>
+                <a th:href="@{/admin/coordinators}" th:text="#{admin.nav.coordinators}"></a>
+                <a th:href="@{/students}" th:text="#{nav.students}"></a>
+                <strong th:text="#{nav.content}"></strong>
+                <a th:href="@{/admin/applications}" th:text="#{admin.nav.applications}"></a>
+                <a th:href="@{/admin/calls}" th:text="#{admin.nav.calls}"></a>
+                <a sec:authorize="hasAnyRole('COORDINATOR','SP_COUNCIL')" th:href="@{/activities}" th:text="#{nav.activities}"></a>
+                <strong th:text="#{nav.settings}"></strong>
+                <form method="post" th:action="@{/switch-role}" class="roleswitch">
+                    <label for="acting-role" th:text="#{nav.actingRole}"></label>
+                    <select id="acting-role" name="role" onchange="this.form.submit()">
+                        <option th:each="r : ${T(mk.ukim.finki.phd.model.enumerations.ActorRole).values()}"
+                                th:value="${r}" th:text="#{'role.' + ${r}}"
+                                th:selected="${actingRoleNow == r.name()}">role</option>
+                    </select>
+                </form>
+            </div>
+        </details>
         <span class="lang">
-            <a th:href="@{''(lang=mk)}">MK</a> ·
-            <a th:href="@{''(lang=en)}">EN</a>
+            <a th:href="@{''(lang=mk)}" lang="mk">MK</a> ·
+            <a th:href="@{''(lang=en)}" lang="en">EN</a>
         </span>
-        <span sec:authorize="isAnonymous()">
-            <a th:href="@{/login}" th:text="#{nav.login}">Sign in</a>
-        </span>
-        <form sec:authorize="hasRole('SYSTEM_ADMIN')" method="post" th:action="@{/switch-role}" class="inline roleswitch">
-            <select name="role" onchange="this.form.submit()">
-                <option th:each="r : ${T(mk.ukim.finki.phd.model.enumerations.ActorRole).values()}"
-                        th:value="${r}" th:text="#{'role.' + ${r}}"
-                        th:selected="${actingRoleNow == r.name()}">role</option>
-            </select>
-        </form>
-        <a sec:authorize="hasAnyRole('COORDINATOR','SP_COUNCIL')" th:href="@{/calls}" th:text="#{nav.calls}">Calls</a>
-        <a sec:authorize="hasRole('SP_COUNCIL')" th:href="@{/appeals}" th:text="#{nav.appeals}">Appeals</a>
-        <a sec:authorize="hasAnyRole('COORDINATOR','SP_COUNCIL')" th:href="@{/council/queue}" th:text="#{nav.council}">Academic review</a>
-        <a sec:authorize="hasRole('SP_COUNCIL')" th:href="@{/council/programmes}" th:text="#{nav.councilLists}">Preliminary lists</a>
-        <a sec:authorize="hasRole('MENTOR')" th:href="@{/mentor/candidates}" th:text="#{nav.mentorCandidates}">My candidates</a>
-        <a sec:authorize="hasRole('MENTOR')" th:href="@{/mentor/progress}" th:text="#{nav.mentorReports}">Progress reports</a>
-        <a sec:authorize="hasRole('MENTOR')" th:href="@{/mentor/yearly-reports}" th:text="#{nav.mentorYearlyReports}">Reports to the council</a>
-        <a sec:authorize="hasRole('SP_COUNCIL')" th:href="@{/council/mentor-reports}" th:text="#{nav.councilMentorReports}">Mentors' reports</a>
-        <a th:if="${actingRoleNow == 'COORDINATOR'}" th:href="@{/reports}" th:text="#{nav.coordinatorReports}">Annual reports</a>
-        <a sec:authorize="hasAnyRole('COORDINATOR','SP_COUNCIL','SYSTEM_ADMIN')" th:href="@{/students}" th:text="#{nav.students}">Students</a>
-        <a sec:authorize="hasAnyRole('CANDIDATE','COORDINATOR','DEAN','ADMIN_OFFICE','SYSTEM_ADMIN')" th:href="@{/enrollment}" th:text="#{nav.enrollment}">Enrollment</a>
-        <a sec:authorize="hasRole('SYSTEM_ADMIN')" th:href="@{/admin/applications}" th:text="#{nav.admin}">Admin</a>
-        <a sec:authorize="hasAnyRole('DOCTORAL_BOARD','SYSTEM_ADMIN')" th:href="@{/board/programmes}" th:text="#{nav.board}">Board</a>
+        <a sec:authorize="isAnonymous()" th:href="@{/login}" th:text="#{nav.login}">Sign in</a>
         <span sec:authorize="isAuthenticated()" class="whoami">
             <span sec:authentication="name">user</span>
             <form method="post" th:action="@{/logout}" class="inline logout-form">
                 <button type="submit" class="logout-button" th:text="#{nav.logout}">Sign out</button>
             </form>
         </span>
-    </span>
+    </div>
 </nav>
 
 <!--

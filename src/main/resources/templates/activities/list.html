@@ -1,0 +1,75 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="mk">
+<head th:replace="~{fragments :: head}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container">
+    <h1 th:text="#{activities.heading}">Seminars and conferences</h1>
+    <p class="lead" th:text="#{activities.intro}">Art. 42.</p>
+
+    <p class="notice" th:if="${noticeKey}" th:text="#{${noticeKey}}"></p>
+    <p class="error"  th:if="${errorKey}" th:text="#{${errorKey}}"></p>
+
+    <h2 th:text="#{activities.events}">Events</h2>
+    <p th:if="${events.isEmpty()}" th:text="#{activities.noEvents}">No events yet.</p>
+    <table th:unless="${events.isEmpty()}">
+        <thead>
+        <tr>
+            <th th:text="#{activities.programme}">Programme</th>
+            <th th:text="#{activities.activity}">Activity</th>
+            <th th:text="#{activities.year}">Year</th>
+            <th th:text="#{activities.status}">Status</th>
+            <th th:text="#{activities.deadline}">Deadline</th>
+            <th></th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="e : ${events}">
+            <td th:text="${e.definition.studyProgram.code}">KNI</td>
+            <td th:text="${e.definition.code}">КОНФ-1</td>
+            <td th:text="${e.academicYear}">2026/2027</td>
+            <td th:text="#{'activityEventStatus.' + ${e.status}}">Open</td>
+            <td th:text="${e.submissionDeadline} ? ${#temporals.format(e.submissionDeadline, 'dd.MM.yyyy HH:mm')} : '—'">01.03.2027</td>
+            <td><a th:href="@{/activities/events/{id}(id=${e.id})}" th:text="#{activities.open}">Open</a></td>
+        </tr>
+        </tbody>
+    </table>
+
+    <h2 th:text="#{activities.definitions}">Obligations per programme</h2>
+    <p class="hint" th:text="#{activities.definitions.hint}">Art. 42: 18 ECTS in all.</p>
+    <table>
+        <thead>
+        <tr>
+            <th th:text="#{activities.programme}">Programme</th>
+            <th th:text="#{activities.activity}">Activity</th>
+            <th th:text="#{activities.kind}">Kind</th>
+            <th th:text="#{activities.semester}">Semester</th>
+            <th th:text="#{activities.ects}">ECTS</th>
+            <th th:text="#{activities.minPages}">Pages over</th>
+            <th th:text="#{activities.prerequisite}">Needs</th>
+            <th></th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="d : ${definitions}">
+            <td th:text="${d.studyProgram.code}">KNI</td>
+            <td th:text="${d.code}">КОНФ-1</td>
+            <td th:text="#{'activityKind.' + ${d.kind}}">Conference</td>
+            <td th:text="${d.semester}">2</td>
+            <td th:text="${d.ects}">4</td>
+            <td th:text="${d.minPages} ?: '—'">5</td>
+            <td th:text="${d.prerequisite} ? ${d.prerequisite.code} : '—'">СЕМ-1</td>
+            <td>
+                <form method="post" th:action="@{/activities/events}" class="inline">
+                    <input type="hidden" name="definitionId" th:value="${d.id}">
+                    <input th:id="'year' + ${d.id}" th:aria-label="#{activities.year}" name="academicYear" size="9" pattern="[0-9]{4}/[0-9]{4}"
+                           placeholder="2026/2027" required>
+                    <button class="btn" type="submit" th:text="#{activities.create}">New event</button>
+                </form>
+            </td>
+        </tr>
+        </tbody>
+    </table>
+</main>
+</body>
+</html>

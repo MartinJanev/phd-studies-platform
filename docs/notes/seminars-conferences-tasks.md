@@ -17,27 +17,24 @@
 
 - **RC.1–RC.6 come first.** They fix things the platform does wrong today, and RC.1 changes the approval rows A42.3c would otherwise copy.
 - **Conferences before the seminar review loop.** КОНФ-1 (semester II) has no prerequisite and is the first activity a student meets. Once commissions exist, it runs end to end without the review loop. КОНФ-2/3 then wait on the seminars, which the prerequisite chain already enforces.
-- **The semester (A42.0d) comes late.** The prerequisite chain already keeps the activities in order, and the semester cannot be designed properly without the student status lifecycle (RC.15: мирување, прекин, extensions).
 
-## A42.0d: decide these before writing the migration
+## A42.0d after V71
 
-This is open question **#13**; update it in `open-regulatory-questions.md` with the decision.
-
-- **Stored or derived?** Derived from `enrolled_at` plus the academic calendar breaks as soon as a student pauses (Art. 77) or is given an extension (Art. 76(3)). Stored needs someone who advances it. Proposal: store it and keep the history.
-- **Who advances it, and on what basis?** The служба (`ADMIN_OFFICE`) at the start of each semester, the coordinator, or automatically on the yearly re-enrolment? The sources don't say. Don't invent a rule (such as "advance only after N ECTS"). Record the reason instead.
-- **Pauses and interruptions.** Art. 77–79 regulate мирување and прекин; design them with RC.15. Don't add statuses the Правилник does not name (the same caution as #5).
-- **How strict is the activity check?** Refuse a submission whose `activity_definition.semester` differs from the student's, or only require `current_semester >= definition.semester` (allowing a later retake, A42.5d)? Proposal: `>=`. It is cheaper to tighten later than to loosen.
-- **Existing students.** Who sets the starting value for students already enrolled? A one-off form for the служба, or a seed from `enrolled_at`?
+See [question 13](open-regulatory-questions.md#13-which-semester-is-the-student-in)
+for the manual semester record, how reminders use it and the open decisions on eligibility.
+Before enforcing a new submission rule, confirm the re-enrolment process with the student
+office and council, then check the rule against a repeat, a return from leave and an
+existing student whose semester has yet to be recorded.
 
 ## Decisions to confirm before or while building
 
 | Affects | Question |
 |---|---|
 | A42.3a | One conference commission per candidate (the mentor differs per student), or one per event with the mentor added per candidate? The sources describe the composition *per presenting student*, so per candidate is the safer default |
-| A42.2a | The proposed status names are a proposal. Confirm them before its migration lands |
+| A42.2a | **Settled 2026-12-13:** the proposed status names were confirmed as written and are in V60 |
 | A42.4e | Is the seminar записник the same document as the рецензија? (A42.0b) |
 | A42.3c | Which council approves the seminar commission: the Совет на студиската програма (Art. 42(2), encoded) or the Стручен совет (diagram A.3)? (#9) |
-| A42.1b | Does a seminar event need SCHEDULED / PUBLISHED at all, or only OPEN → CLOSED → ARCHIVED? |
+| A42.1b | Does a seminar event need SCHEDULED / PUBLISHED at all, or only OPEN → CLOSED → ARCHIVED? **Encoded in V59:** a seminar may take them or go CLOSED → HELD; dropping the longer path is one DELETE of edge rows |
 | A42.0d | Who advances the student's semester, how pauses and repeats are handled, and whether the activity check is "equal" or "at least" (#13) |
 
 ## E-mail notifications: proposal to discuss with the team

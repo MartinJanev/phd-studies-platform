@@ -15,6 +15,7 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 import org.hibernate.Hibernate;
+import org.hibernate.annotations.DynamicUpdate;
 import org.hibernate.annotations.Generated;
 import org.hibernate.generator.EventType;
 
@@ -28,6 +29,7 @@ import java.util.Objects;
  * конкурс are reached through the application — see the {@code doctoral_student_full} view.
  */
 @Entity
+@DynamicUpdate
 @Table(name = "doctoral_student")
 @Getter
 @Setter
@@ -52,6 +54,13 @@ public class DoctoralStudent {
 
     @Column(nullable = false, length = 32)
     private String academicStatus = "ENROLLED_DOCTORAL";
+
+    /** V71. Null on pre-existing records until staff confirm the semester. */
+    private Short currentSemester = 1;
+
+    @Generated(event = {EventType.INSERT, EventType.UPDATE})
+    @Column(insertable = false, updatable = false)
+    private Short currentStudyYear;
 
     /** A {@code StudentEndReason} name; set exactly when the status is {@code ENDED} (V35). */
     @Column(length = 32)

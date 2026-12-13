@@ -112,8 +112,8 @@ public class StudentStatusServiceImpl implements StudentStatusService {
     }
 
     /**
-     * Art. 76(1) counts „од денот на почетокот на семестарот во кој се запишал“. The semester
-     * is not modelled; the конкурс's start of teaching is the closest recorded date, and is
+     * Art. 76(1) counts „од денот на почетокот на семестарот во кој се запишал“. The semester start
+     * is not recorded; the конкурс's start of teaching is the closest recorded date, and is
      * what is used. Assumption — open-regulatory-questions.md #15.
      */
     private Overview overview(DoctoralStudent student, List<StudentHold> studentHolds,
@@ -251,6 +251,24 @@ public class StudentStatusServiceImpl implements StudentStatusService {
             throw new IllegalArgumentException("students.error.extensionLimit");
         }
         extensions.saveAndFlush(new StudentDeadlineExtension(student, months, decisionRef.strip(), actorUser));
+    }
+
+    @Override
+    @Transactional
+    public void recordSemester(Long studentId, short semester, String note, ActorRole role, String actorUser) {
+        DoctoralStudent student = require(studentId, role, actorUser);
+        requireStatus(student, StudentStatus.ENROLLED_DOCTORAL);
+        if (!StringUtils.hasText(note)) {
+            throw new IllegalArgumentException("students.error.noteRequired");
+        }
+        if (semester < 1 || semester > 6 || Short.valueOf(semester).equals(student.getCurrentSemester())) {
+            throw new IllegalArgumentException("students.semester.invalid");
+        }
+        setLocal("app.actor_role", role.name());
+        setLocal("app.actor_user", actorUser);
+        setLocal("app.transition_note", note.strip());
+        student.setCurrentSemester(semester);
+        students.saveAndFlush(student);
     }
 
     // ---- helpers ----------------------------------------------------------------
