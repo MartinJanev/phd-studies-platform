@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="mk">
+<head th:replace="~{fragments :: head}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container">
+    <h1 th:text="#{crossReview.heading}">Subjects from another programme</h1>
+    <p class="hint" th:text="#{crossReview.hint}">Elaborate, p.18.</p>
+
+    <h2 th:text="#{crossReview.awaiting}">Awaiting review</h2>
+    <p th:if="${awaiting.isEmpty()}" th:text="#{crossReview.none}">None.</p>
+    <table th:unless="${awaiting.isEmpty()}">
+        <thead>
+        <tr>
+            <th th:text="#{crossReview.col.code}">Code</th>
+            <th th:text="#{crossReview.col.candidate}">Candidate</th>
+            <th th:text="#{crossReview.col.programme}">Programme</th>
+            <th th:text="#{crossReview.col.fromOther}">From another programme</th>
+            <th th:text="#{crossReview.col.mentor}">Mentor's choice</th>
+            <th></th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="c : ${awaiting}">
+            <td th:text="${c.applicationCode}">КНИ-001</td>
+            <td th:text="|${c.firstName} ${c.lastName}|">Марко Николов</td>
+            <td th:text="${c.programmeCode}">KNI</td>
+            <td th:text="${c.fromOtherProgramme}">1</td>
+            <td th:text="${c.anySigned} ? #{crossReview.signed} : #{crossReview.unsigned}">signed</td>
+            <td><a th:href="@{/council/cross-programme/{id}(id=${c.applicationId})}" th:text="#{crossReview.open}">Review</a></td>
+        </tr>
+        </tbody>
+    </table>
+
+    <h2 th:text="#{crossReview.reviewed}">Reviewed</h2>
+    <p th:if="${reviewed.isEmpty()}" th:text="#{crossReview.none}">None.</p>
+    <table th:unless="${reviewed.isEmpty()}">
+        <thead>
+        <tr>
+            <th th:text="#{crossReview.col.date}">Date</th>
+            <th th:text="#{crossReview.col.code}">Code</th>
+            <th th:text="#{crossReview.col.candidate}">Candidate</th>
+            <th th:text="#{crossReview.col.programme}">Programme</th>
+            <th th:text="#{crossReview.col.outcome}">Outcome</th>
+            <th></th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="r : ${reviewed}" th:with="a=${r.application}">
+            <td th:text="${#temporals.format(r.reviewedAt, 'dd.MM.yyyy')}">01.02.2027</td>
+            <td th:text="${a.applicationCode}">КНИ-001</td>
+            <td th:text="|${a.candidate.firstName} ${a.candidate.lastName}|">Марко Николов</td>
+            <td th:text="${a.callStudyProgram.studyProgram.code}">KNI</td>
+            <td th:text="#{'crossReview.outcome.' + ${r.outcome}}">No overlap</td>
+            <td><a th:href="@{/council/cross-programme/{id}(id=${a.id})}" th:text="#{crossReview.view}">View</a></td>
+        </tr>
+        </tbody>
+    </table>
+</main>
+</body>
+</html>

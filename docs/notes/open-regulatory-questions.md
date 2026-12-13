@@ -560,6 +560,33 @@ the list-building workflow needs to present the conflict for a decision.
 
 ---
 
+## 23. Which council reviews subjects chosen from another programme?
+
+**Status: open. Encoded reading (V72): the совет на студиската програма (`SP_COUNCIL`). Its
+review holds until the candidate gets an elective it did not cover, and it blocks nothing.**
+
+The elaborate, p.18: *„Во случај на избор на предмети од друга студиска програма, Советот на
+докторски студии го разгледува изборот на кандидатот и презема мерки за да обезбеди соодветно
+непреклопување на наставните содржини на избраните предмети.“* This is the only place the
+elaborate names a „Совет на докторски студии“, and the Правилник has no body of that name: it
+has the совет на студиската програма (Art. 11) and the Стручен совет за докторски студии
+(Art. 8). The first decides on subjects already (Art. 37(4)), and knows their contents, so V72
+takes it to be that one.
+
+Two more things the sentence leaves out:
+
+1. **When.** It gives no рок and does not say the mentor must wait. Encoded: the mentor may
+   sign, and the candidate enroll, before the review.
+2. **What the measures may be.** Encoded: free text, shown to the mentor. The system does not
+   change or block a subject because of them.
+
+**What breaks if wrong:** if the Стручен совет is meant, the role changes in
+`enforce_cross_programme_review()`, in `SecurityConfig` and on the menu link; the records keep
+their shape. If signing must wait for the review, add a check of
+`selection_needing_council_review` to the signing trigger and to `SelectionRules.canSign()`.
+
+---
+
 ## 15. The doctoral student's status: what RC.15 had to assume
 
 **Status: open. Encoded: V35, built on a reading of Art. 76–79 and 86 on 2026-12-07.**

@@ -48,6 +48,8 @@ public class SecurityConfig {
                 .requestMatchers("/council/mentor-reports/**").hasRole("SP_COUNCIL")
                 // Art. 37(4) (RC.13b): the молба for changing subjects is decided by the совет.
                 .requestMatchers("/council/subject-changes/**").hasRole("SP_COUNCIL")
+                // Elaborate p.18, rule 4 (T6.8): so is the review of subjects from another programme.
+                .requestMatchers("/council/cross-programme/**").hasRole("SP_COUNCIL")
                 // Art. 11, 23(1), 27(2): concluding the academic check and forming the листи
                 // are acts of the совет (RC.1, V39). The координатор keeps the queue and
                 // "save" — preparing an assessment — below. Must precede /council/**.

@@ -9,9 +9,11 @@ import mk.ukim.finki.phd.model.common.Candidate;
 import mk.ukim.finki.phd.model.common.Mentor;
 import mk.ukim.finki.phd.model.admission.MentorConsent;
 import mk.ukim.finki.phd.model.common.StudyProgram;
+import mk.ukim.finki.phd.model.enrollment.CrossProgrammeReview;
 import mk.ukim.finki.phd.service.common.CurrentUser;
 import mk.ukim.finki.phd.service.admission.MentorService;
 import mk.ukim.finki.phd.service.enrollment.SubjectEnrolmentService;
+import mk.ukim.finki.phd.subjects.SelectionRules;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
@@ -57,6 +59,39 @@ class MentorControllerTest {
         assertThat(decided).contains("Христина Кандидат").doesNotContain("Ана Кандидат");
         // Art. 26(3) (RC.3): the mentor is not among those who may know the шифра.
         assertThat(html).doesNotContain("INF-0001").doesNotContain("INF-0002");
+    }
+
+    @Test
+    @WithMockUser(username = "mentor", roles = "MENTOR")
+    void the_councils_review_replaces_the_notice_that_one_is_due() throws Exception {
+        // Elaborate p.18, rule 4 (T6.8).
+        given(currentUser.requireUsername()).willReturn("mentor");
+        given(subjects.selectionFor(1L, "mentor")).willReturn(selection(null));
+        assertThat(subjectsPage()).contains("го разгледува советот на студиската програма").doesNotContain("??");
+
+        CrossProgrammeReview review = new CrossProgrammeReview();
+        review.setOutcome("MEASURES");
+        review.setNote("Без темата за длабоко учење.");
+        review.setReviewedAt(Instant.parse("2026-10-12T10:00:00Z"));
+        given(subjects.selectionFor(1L, "mentor")).willReturn(selection(review));
+
+        assertThat(subjectsPage()).contains("Советот на 12.10.2026 го разгледа изборот")
+                .contains("Без темата за длабоко учење.")
+                .doesNotContain("го разгледува советот на студиската програма").doesNotContain("??");
+    }
+
+    private String subjectsPage() throws Exception {
+        return mvc.perform(get("/mentor/candidates/1/subjects")).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString(java.nio.charset.StandardCharsets.UTF_8);
+    }
+
+    /** One subject from another programme, so rule 4 applies. */
+    private static SubjectEnrolmentService.SubjectSelection selection(CrossProgrammeReview review) {
+        var rules = SelectionRules.evaluate(
+                List.of(new SelectionRules.ChosenCourse(1L, "INF", java.util.Set.of(4L))),
+                new SelectionRules.Structure(java.util.Set.of(), 1, 5));
+        return new SubjectEnrolmentService.SubjectSelection(1L, "Ана Кандидат", "INF-0001", "2026/2027",
+                "FINAL_ACCEPTED", List.of(), List.of(), rules, false, review);
     }
 
     @Test

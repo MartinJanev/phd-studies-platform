@@ -117,7 +117,7 @@ what still bites:
 
 | ☐ | # | Task | Size | Blocked by | Files |
 |---|---|---|---|---|---|
-| ☐ | **T6.8** | **The Совет's review of cross-programme subject choices.** Rule 4 of the elaborate (p.18) is a review obligation, not a bar to signing; `selection_needing_council_review` (V25) surfaces the cases and nothing acts on them | M | — | `web/admission/council/`, `service/` |
+| ✅ | **T6.8** | **The Совет's review of cross-programme subject choices.** Rule 4 of the elaborate (p.18) is a review obligation, not a bar to signing; `selection_needing_council_review` (V25) surfaces the cases and nothing acted on them *Done (V72):* `SP_COUNCIL` sees the waiting selections at `/council/cross-programme`, opens one to compare the electives, and records „нема преклопување“ or the measures it takes. The database keeps which electives were reviewed; an elective added later opens the case again. The mentor sees the outcome on the subject screen. Nothing waits for the review. Which council is meant is open question #23 | M | — | `db/migration/`, `service/enrollment/`, `web/enrollment/council/` |
 
 ### Cross-cutting
 

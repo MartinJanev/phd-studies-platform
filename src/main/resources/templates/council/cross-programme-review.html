@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="mk">
+<head th:replace="~{fragments :: head}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container" th:with="a=${detail.application}">
+    <p><a th:href="@{/council/cross-programme}" th:text="#{crossReview.back}">All selections</a></p>
+    <h1 th:text="#{crossReview.heading}">Subjects from another programme</h1>
+    <p class="lead" th:text="|${a.candidate.firstName} ${a.candidate.lastName} · ${a.applicationCode} · ${a.callStudyProgram.studyProgram.name}|">Марко</p>
+
+    <p class="notice" th:if="${noticeKey}" th:text="#{${noticeKey}}"></p>
+    <p class="error"  th:if="${errorKey}" th:text="#{${errorKey}}"></p>
+
+    <p class="hint" th:text="#{crossReview.hint}">Elaborate, p.18.</p>
+
+    <h2 th:text="#{crossReview.electives}">Chosen electives</h2>
+    <p th:if="${detail.electives.isEmpty()}" th:text="#{crossReview.none}">None.</p>
+    <table th:unless="${detail.electives.isEmpty()}">
+        <thead>
+        <tr>
+            <th th:text="#{subject.col.name}">Subject</th>
+            <th th:text="#{crossReview.col.programme}">Programme</th>
+            <th th:text="#{crossReview.col.area}">Scientific area</th>
+            <th th:text="#{subject.col.professor}">Professor</th>
+            <th th:text="#{crossReview.col.semester}">Semester</th>
+            <th th:text="#{subject.col.ects}">Credits</th>
+            <th th:text="#{subject.col.signature}">Signature</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="e : ${detail.electives}">
+            <td th:text="${e.name}">ИНФ-С1 — Име</td>
+            <td><strong th:if="${e.fromOtherProgramme}" th:text="#{crossReview.programme.other}">Another programme</strong>
+                <span th:unless="${e.fromOtherProgramme}" th:text="#{crossReview.programme.own}">Own programme</span></td>
+            <td th:text="${e.scienceArea} ?: '—'">—</td>
+            <td th:text="${#strings.listJoin(e.teachers, ', ')}">д-р …</td>
+            <td th:text="${e.semester}">1</td>
+            <td th:text="${e.ects}">6.00</td>
+            <td th:text="${e.signed} ? #{crossReview.signed} : #{crossReview.unsigned}">signed</td>
+        </tr>
+        </tbody>
+    </table>
+
+    <form th:if="${detail.open}" method="post" th:action="@{/council/cross-programme/{id}(id=${a.id})}">
+        <h2 th:text="#{crossReview.form.heading}">The council's finding</h2>
+        <!-- What was on this screen. If the mentor changes the choice meanwhile, the review is refused. -->
+        <input type="hidden" name="courseId" th:each="e : ${detail.electives}" th:value="${e.courseId}"/>
+        <label for="note" th:text="#{crossReview.form.note}">Measures</label>
+        <textarea id="note" name="note" rows="3" th:text="${note}"></textarea>
+        <button class="btn" type="submit" name="outcome" value="NO_OVERLAP" th:text="#{crossReview.form.noOverlap}">No overlap</button>
+        <button class="btn" type="submit" name="outcome" value="MEASURES" th:text="#{crossReview.form.measures}">Record measures</button>
+    </form>
+    <p class="hint" th:unless="${detail.open}" th:text="#{crossReview.notOpen}">Nothing to review now.</p>
+
+    <th:block th:unless="${detail.reviews.isEmpty()}">
+        <h2 th:text="#{crossReview.reviewed}">Reviewed</h2>
+        <section th:each="r : ${detail.reviews}">
+            <h3 th:text="#{'crossReview.outcome.' + ${r.outcome}}">No overlap</h3>
+            <p th:if="${r.note}" th:text="${r.note}">measures</p>
+            <p><span th:text="#{crossReview.subjects}">Subjects reviewed</span>:
+                <span th:each="c, i : ${r.courses}" th:text="${c.displayName()} + (${i.last} ? '' : '; ')">КНИ-С1</span></p>
+            <p class="hint" th:text="|${r.reviewedBy} · ${#temporals.format(r.reviewedAt, 'dd.MM.yyyy HH:mm')}|">sovet</p>
+        </section>
+    </th:block>
+</main>
+</body>
+</html>

@@ -13,6 +13,7 @@ import mk.ukim.finki.phd.repository.common.AppUserRepository;
 import mk.ukim.finki.phd.repository.common.ApplicationRepository;
 import mk.ukim.finki.phd.repository.enrollment.CourseRepository;
 import mk.ukim.finki.phd.repository.enrollment.CourseTeacherRepository;
+import mk.ukim.finki.phd.repository.enrollment.CrossProgrammeReviewRepository;
 import mk.ukim.finki.phd.repository.enrollment.StudentCourseEnrolmentRepository;
 import mk.ukim.finki.phd.repository.enrollment.SubjectChangeRequestRepository;
 import mk.ukim.finki.phd.service.enrollment.SubjectEnrolmentService;
@@ -53,6 +54,7 @@ public class SubjectEnrolmentServiceImpl implements SubjectEnrolmentService {
     private final StudentCourseEnrolmentRepository enrolments;
     private final AppUserRepository users;
     private final SubjectChangeRequestRepository changeRequests;
+    private final CrossProgrammeReviewRepository reviews;
 
     @PersistenceContext
     private EntityManager em;
@@ -61,7 +63,9 @@ public class SubjectEnrolmentServiceImpl implements SubjectEnrolmentService {
                                        CourseTeacherRepository courseTeachers,
                                        StudentCourseEnrolmentRepository enrolments,
                                        AppUserRepository users,
-                                       SubjectChangeRequestRepository changeRequests) {
+                                       SubjectChangeRequestRepository changeRequests,
+                                       CrossProgrammeReviewRepository reviews) {
+        this.reviews = reviews;
         this.changeRequests = changeRequests;
         this.applications = applications;
         this.courses = courses;
@@ -103,7 +107,8 @@ public class SubjectEnrolmentServiceImpl implements SubjectEnrolmentService {
                 semesters,
                 available,
                 evaluation,
-                changeRequests.selectionFrozen(applicationId));
+                changeRequests.selectionFrozen(applicationId),
+                reviews.findCovering(applicationId).orElse(null));
     }
 
     @Override
