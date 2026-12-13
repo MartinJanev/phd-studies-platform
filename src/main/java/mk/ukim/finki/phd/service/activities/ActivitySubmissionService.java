@@ -12,6 +12,7 @@ import org.springframework.web.multipart.MultipartFile;
 import java.io.InputStream;
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.stream.Stream;
 
 /**
  * A doctoral student's Art. 42 submissions and their documents. A CANDIDATE acts on their own
@@ -68,10 +69,31 @@ public interface ActivitySubmissionService {
 
     record StudentActivities(DoctoralStudent student, List<Obligation> obligations, BigDecimal ectsEarned) {}
 
-    /** One obligation: its latest live submission, if any, and the events open for it now. */
-    record Obligation(ActivityDefinition definition, ActivitySubmission current, List<ActivityEvent> openEvents) {
+    /**
+     * One obligation: its current submission, the events open for it now, and the earlier
+     * attempts (A42.5d: a NOT_PASSED or WITHDRAWN one stays, with its history, when the student
+     * applies again). {@code current} is the PASSED submission if there is one — completion and
+     * ECTS never depend on a newer draft — else the latest one still in play, else the latest.
+     */
+    record Obligation(ActivityDefinition definition, ActivitySubmission current, List<ActivityEvent> openEvents,
+                      List<ActivitySubmission> earlier) {
         public boolean passed() {
             return current != null && "PASSED".equals(current.getStatus());
+        }
+
+        /** A new пријава is possible: none yet, or the current one is no longer in play. */
+        public boolean mayApply() {
+            return current == null || "WITHDRAWN".equals(current.getStatus()) || "NOT_PASSED".equals(current.getStatus());
+        }
+
+        /**
+         * A42.5d: the next пријава is a retake — a new one is possible and some attempt in the
+         * whole history was not passed (a withdrawn retake is still a retake).
+         */
+        public boolean retake() {
+            return mayApply() && !passed()
+                    && Stream.concat(Stream.ofNullable(current), earlier.stream())
+                            .anyMatch(s -> "NOT_PASSED".equals(s.getStatus()));
         }
     }
 
