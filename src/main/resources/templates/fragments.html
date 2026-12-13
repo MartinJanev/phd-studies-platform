@@ -51,13 +51,13 @@
         </details>
         <details class="nav-group" name="navigation">
             <summary th:text="#{nav.conferences}"></summary>
-            <div class="nav-menu">
+            <div class="nav-menu" th:with="commissionRole=${actingRoleNow == 'MENTOR' or actingRoleNow == 'COORDINATOR' or actingRoleNow == 'SP_COUNCIL'}">
                 <a th:href="@{/conferences}" th:text="#{nav.agenda}"></a>
                 <a th:href="@{/#seminars}" th:text="#{home.seminars}"></a>
                 <a sec:authorize="hasRole('CANDIDATE')" th:href="@{/my/activities}" th:text="#{nav.myActivities}">Seminars and conferences</a>
                 <a sec:authorize="hasAnyRole('COORDINATOR','SP_COUNCIL')" th:href="@{/activities}" th:text="#{nav.activities}">Seminars and conferences</a>
-                <a sec:authorize="hasAnyRole('MENTOR','COORDINATOR','SP_COUNCIL')" th:href="@{/commissions}" th:text="#{nav.commissions}">Commissions</a>
-                <a sec:authorize="hasAnyRole('MENTOR','COORDINATOR','SP_COUNCIL','DOCTORAL_BOARD')" th:href="@{/commissions/sessions}" th:text="#{nav.sessions}">Conference sessions</a>
+                <a th:if="${commissionRole}" th:href="@{/commissions}" th:text="#{nav.commissions}">Commissions</a>
+                <a th:if="${commissionRole or actingRoleNow == 'DOCTORAL_BOARD'}" th:href="@{/commissions/sessions}" th:text="#{nav.sessions}">Conference sessions</a>
             </div>
         </details>
         <details class="nav-group admin-menu" name="navigation" sec:authorize="hasRole('SYSTEM_ADMIN')">

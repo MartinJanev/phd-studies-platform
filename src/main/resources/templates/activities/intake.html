@@ -31,7 +31,8 @@
             </li>
         </ul>
         <p th:if="${r.documents().isEmpty()}" class="hint" th:text="#{activities.intake.noDocuments}">No documents.</p>
-        <p th:unless="${s.status == 'SUBMITTED' or s.status == 'RETURNED' or s.status == 'WITHDRAWN'}">
+        <p th:if="${(actingRoleNow == 'COORDINATOR' or actingRoleNow == 'SP_COUNCIL')
+                   and s.status != 'SUBMITTED' and s.status != 'RETURNED' and s.status != 'WITHDRAWN'}">
             <a th:href="@{/commissions/submissions/{id}(id=${s.id})}" th:text="#{commission.open}">Commission</a>
         </p>
 

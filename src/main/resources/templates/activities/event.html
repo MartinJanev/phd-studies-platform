@@ -27,7 +27,8 @@
     <p th:unless="${e.status == 'DRAFT'}">
         <a class="btn" th:href="@{/activities/events/{id}/intake(id=${e.id})}" th:text="#{activities.intake.heading}">Applications</a>
         <!-- A42.5b: the session of a published conference; → HELD once its agenda is done (V74). -->
-        <a class="btn" th:if="${d.kind == 'CONFERENCE' and (e.status == 'PUBLISHED' or e.status == 'HELD' or e.status == 'ARCHIVED')}"
+        <a class="btn" th:if="${(actingRoleNow == 'COORDINATOR' or actingRoleNow == 'SP_COUNCIL')
+                               and d.kind == 'CONFERENCE' and (e.status == 'PUBLISHED' or e.status == 'HELD' or e.status == 'ARCHIVED')}"
            th:href="@{/commissions/sessions/{id}(id=${e.id})}" th:text="#{session.heading}">Session</a>
     </p>
 

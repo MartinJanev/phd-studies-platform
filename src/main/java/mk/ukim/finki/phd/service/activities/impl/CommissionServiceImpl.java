@@ -7,6 +7,7 @@ import mk.ukim.finki.phd.model.common.AppUser;
 import mk.ukim.finki.phd.model.common.Candidate;
 import mk.ukim.finki.phd.model.enumerations.ActorRole;
 import mk.ukim.finki.phd.model.enumerations.CommissionStatus;
+import mk.ukim.finki.phd.repository.activities.ActivityEventRepository;
 import mk.ukim.finki.phd.repository.activities.ActivitySubmissionRepository;
 import mk.ukim.finki.phd.repository.activities.CommissionMemberRepository;
 import mk.ukim.finki.phd.repository.activities.CommissionRepository;
@@ -22,13 +23,14 @@ import org.springframework.util.StringUtils;
 
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
+import java.util.function.Predicate;
 import java.util.stream.Collectors;
 
 @Service
 public class CommissionServiceImpl implements CommissionService {
 
     private final ActivitySubmissionRepository submissions;
+    private final ActivityEventRepository events;
     private final CommissionRepository commissions;
     private final CommissionMemberRepository members;
     private final CommissionStatusChangeRepository history;
@@ -36,11 +38,12 @@ public class CommissionServiceImpl implements CommissionService {
     private final ProgrammeAccess programmeAccess;
     private final CommissionTransitionService transitions;
 
-    public CommissionServiceImpl(ActivitySubmissionRepository submissions, CommissionRepository commissions,
-                                 CommissionMemberRepository members, CommissionStatusChangeRepository history,
-                                 AppUserRepository users, ProgrammeAccess programmeAccess,
-                                 CommissionTransitionService transitions) {
+    public CommissionServiceImpl(ActivitySubmissionRepository submissions, ActivityEventRepository events,
+                                 CommissionRepository commissions, CommissionMemberRepository members,
+                                 CommissionStatusChangeRepository history, AppUserRepository users,
+                                 ProgrammeAccess programmeAccess, CommissionTransitionService transitions) {
         this.submissions = submissions;
+        this.events = events;
         this.commissions = commissions;
         this.members = members;
         this.history = history;
@@ -52,9 +55,9 @@ public class CommissionServiceImpl implements CommissionService {
     @Override
     @Transactional(readOnly = true)
     public List<OverviewRow> overview(ActorRole role, String actorUser) {
-        AppUser acting = account(role, actorUser);
+        Predicate<ActivitySubmission> mayRead = visibleTo(role, actorUser);
         List<ActivitySubmission> visible = submissions.findForCommissions().stream()
-                .filter(s -> mayRead(s, role, acting)).toList();
+                .filter(mayRead).toList();
         Map<Long, String> status = visible.isEmpty() ? Map.of()
                 : commissions.findBySubmissionIds(visible.stream().map(ActivitySubmission::getId).toList()).stream()
                         .collect(Collectors.toMap(c -> c.getSubmission().getId(), Commission::getStatus));
@@ -151,32 +154,28 @@ public class CommissionServiceImpl implements CommissionService {
 
     // ---- access ----------------------------------------------------------------------
 
-    private AppUser account(ActorRole role, String actorUser) {
-        if (role == ActorRole.CANDIDATE) {
+    /** Only organisers have programme-wide access. Switching roles cannot create a mentor link. */
+    private Predicate<ActivitySubmission> visibleTo(ActorRole role, String actorUser) {
+        if (role == null || role == ActorRole.CANDIDATE) {
             throw new AccessDeniedException("a student does not see commissions here");
         }
-        return users.findByUsernameIgnoreCase(actorUser).orElseThrow(() -> new AccessDeniedException("no account"));
-    }
-
-    /**
-     * Acting as a mentor: the mentor's own students, and only for an account linked to a mentor
-     * record (V11, {@code CurrentUser.isMentor}). The role-switching account (V10) holds the MENTOR
-     * role but has no students, so it sees none; MENTOR is not programme-scoped, and the
-     * programme rule below would otherwise give it every one. Anyone else: their programmes (V36).
-     */
-    private boolean mayRead(ActivitySubmission s, ActorRole role, AppUser acting) {
-        if (role == ActorRole.MENTOR || acting.getMentor() != null) {
-            return acting.getMentor() != null
-                    && Objects.equals(acting.getMentor().getId(), s.getStudent().getApplication().getProposedMentorId());
+        AppUser acting = users.findByUsernameIgnoreCase(actorUser)
+                .orElseThrow(() -> new AccessDeniedException("no account"));
+        if (acting.getMentor() != null) {
+            Long mentorId = acting.getMentor().getId();
+            return s -> mentorId.equals(s.getStudent().getApplication().getProposedMentorId());
         }
-        return programmeAccess.scopeOf(role, acting.getUsername())
-                .covers(s.getEvent().getDefinition().getStudyProgram().getId());
+        if (!events.organises(role.name())) {
+            return s -> false;
+        }
+        var scope = programmeAccess.scopeOf(role, acting.getUsername());
+        return s -> scope.covers(s.getEvent().getDefinition().getStudyProgram().getId());
     }
 
     private ActivitySubmission readable(Long submissionId, ActorRole role, String actorUser) {
         ActivitySubmission s = submissions.findForDisplay(submissionId)
                 .orElseThrow(() -> new IllegalArgumentException("activities.error.noSubmission"));
-        if (!mayRead(s, role, account(role, actorUser))) {
+        if (!visibleTo(role, actorUser).test(s)) {
             throw new AccessDeniedException("not this actor's submission");
         }
         return s;
