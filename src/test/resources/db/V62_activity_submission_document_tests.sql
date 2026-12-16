@@ -41,7 +41,7 @@ VALUES (601, 'Марко', 'Н', 'm60@e.mk', DATE '1997-09-03', 'MK', 'NATIONAL_
 INSERT INTO application (id, candidate_id, call_study_program_id, application_code, status, submitted_at)
 VALUES (601, 601, 601, 'T60-001', 'ENROLLED', TIMESTAMPTZ '2097-04-20 10:00+02'),
        (602, 602, 601, 'T60-002', 'ENROLLED', TIMESTAMPTZ '2097-04-20 10:00+02');
-INSERT INTO doctoral_student (id, application_id, matriculation_number) VALUES (601, 601, 'M-T60-1'), (602, 602, 'M-T60-2');
+INSERT INTO doctoral_student (id, application_id, matriculation_number, current_semester) VALUES (601, 601, 'M-T60-1', 2), (602, 602, 'M-T60-2', 2);
 RESET session_replication_role;
 
 INSERT INTO app_user (id, username, password_hash, full_name, email, role, candidate_id, active) VALUES

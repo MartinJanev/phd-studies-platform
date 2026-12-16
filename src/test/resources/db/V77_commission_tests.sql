@@ -74,7 +74,7 @@ VALUES (731, 'Марија', 'С', 'm73@e.mk', DATE '1997-09-03', 'MK', 'NATIONA
 INSERT INTO application (id, candidate_id, call_study_program_id, application_code, status, submitted_at, proposed_mentor_id)
 VALUES (731, 731, 731, 'T73-001', 'ENROLLED', TIMESTAMPTZ '2097-04-20 10:00+02', 731),
        (732, 732, 731, 'T73-002', 'ENROLLED', TIMESTAMPTZ '2097-04-20 10:00+02', 732);
-INSERT INTO doctoral_student (id, application_id, matriculation_number) VALUES (731, 731, 'M-T73-1'), (732, 732, 'M-T73-2');
+INSERT INTO doctoral_student (id, application_id, matriculation_number, current_semester) VALUES (731, 731, 'M-T73-1', 1), (732, 732, 'M-T73-2', 2);
 RESET session_replication_role;
 
 INSERT INTO app_user (id, username, password_hash, full_name, email, role, candidate_id, active) VALUES
@@ -119,6 +119,28 @@ SELECT expect_reject_msg('commission_guard_tg: no commission for a draft submiss
 
 SET app.actor_role = 'CANDIDATE';
 SET app.actor_user = 'stud73';
+-- V80: before the first conference the student can only share preparation with their mentor.
+SELECT expect_constraint('first_conference_semester_tg',
+    $$UPDATE activity_submission SET status = 'SUBMITTED' WHERE id = 7322$$);
+SELECT expect_constraint('preparation_share_tg',
+    $$INSERT INTO preparation_material(student_id,mentor_id,shared_by,file_name,content_type,storage_ref)
+      VALUES (731,732,'stud73','test.pdf','application/pdf','test')$$);
+SELECT expect_constraint('preparation_format_fk',
+    $$INSERT INTO preparation_material(student_id,mentor_id,shared_by,file_name,content_type,storage_ref)
+      VALUES (731,731,'stud73','test.txt','text/plain','test')$$);
+SELECT expect_accept('preparation_student_fk and preparation_mentor_fk: share with the assigned mentor',
+    $$INSERT INTO preparation_material(student_id,mentor_id,shared_by,file_name,content_type,storage_ref)
+      VALUES (731,731,'stud73','test.pdf','application/pdf','test')$$);
+SET app.actor_role = 'COORDINATOR';
+SET app.actor_user = 'koord73';
+SET app.transition_note = 'Enrolled in semester II';
+UPDATE doctoral_student SET current_semester=2 WHERE id=731;
+SET app.transition_note = '';
+SET app.actor_role = 'CANDIDATE';
+SET app.actor_user = 'stud73';
+SELECT expect_constraint('preparation_share_tg',
+    $$INSERT INTO preparation_material(student_id,mentor_id,shared_by,file_name,content_type,storage_ref)
+      VALUES (731,731,'stud73','later.pdf','application/pdf','later')$$);
 UPDATE activity_submission SET status = 'SUBMITTED' WHERE id IN (7321, 7322);
 SET app.actor_user = 'nik73';
 UPDATE activity_submission SET status = 'SUBMITTED' WHERE id IN (7323, 7324);

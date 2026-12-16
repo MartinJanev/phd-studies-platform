@@ -12,6 +12,7 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.mock.web.MockHttpSession;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.context.ActiveProfiles;
 import org.springframework.test.context.DynamicPropertyRegistry;
 import org.springframework.test.context.DynamicPropertySource;
@@ -39,7 +40,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestBuilders.formLogin;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.multipart;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.flash;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
 /**
@@ -96,9 +99,9 @@ class SmokeCrawlTest {
 
     @Test
     void home_notices_are_private_and_the_public_agenda_never_includes_an_open_submission() throws Exception {
-        assertThat(home("student")).contains("КОНФ-1", "Семестар 2", "/my/activities/", "Поднесена");
-        assertThat(home("mentor")).contains("КОНФ-1", "Марко Николов", "Семестар 2")
-                .doesNotContain("/my/activities/");
+        assertThat(home("student")).contains("КОНФ-1", "Семестар 1 · година 1", "/my/preparation", "Подготовка за КОНФ-1");
+        assertThat(home("mentor")).contains("КОНФ-1", "Марко Николов", "Семестар 1 · година 1")
+                .doesNotContain("/my/activities/", "Нацрт");
         for (String other : List.of("mentor2", "ana")) {
             assertThat(home(other)).doesNotContain("КОНФ-1", "Марко Николов");
         }
@@ -114,6 +117,85 @@ class SmokeCrawlTest {
     private MockHttpSession login(String username) throws Exception {
         return (MockHttpSession) mvc.perform(formLogin().user(username).password("lozinka"))
                 .andReturn().getRequest().getSession();
+    }
+
+    @Test
+    @Transactional
+    void admin_can_change_the_demo_students_semester_and_the_change_is_recorded() throws Exception {
+        MockHttpSession admin = login("admin");
+        long id = jdbc.queryForObject("SELECT id FROM doctoral_student", Long.class);
+        String path = "/students/" + id;
+        assertThat(mvc.perform(get("/students").session(admin)).andReturn().getResponse()
+                .getContentAsString(StandardCharsets.UTF_8)).contains("За промена на семестарот").doesNotContain("#semester-form");
+        mvc.perform(post("/switch-role").session(admin).with(csrf()).param("role", "SYSTEM_ADMIN"))
+                .andExpect(status().is3xxRedirection());
+        assertThat(mvc.perform(get("/students").session(admin)).andReturn().getResponse()
+                .getContentAsString(StandardCharsets.UTF_8)).contains(path + "#semester-form", "Промени семестар");
+        assertThat(mvc.perform(get(path).session(admin)).andReturn().getResponse()
+                .getContentAsString(StandardCharsets.UTF_8)).contains("id=\"semester-form\"", path + "/semester");
+        mvc.perform(post(path + "/semester").session(login("student")).with(csrf())
+                .param("semester", "3").param("note", "Registration")).andExpect(status().isForbidden());
+        mvc.perform(post(path + "/semester").session(admin).with(csrf())
+                .param("semester", "3").param("note", "Registration")).andExpect(status().is3xxRedirection());
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM student_semester_change WHERE student_id=? AND from_semester=1
+                  AND to_semester=3 AND actor_user='admin' AND actor_role='SYSTEM_ADMIN' AND note='Registration'
+                """, Integer.class, id)).isOne();
+        assertThat(home("student")).contains("Семестар 3 · година 2");
+    }
+
+    @Test
+    @Transactional
+    void first_semester_files_go_only_to_the_assigned_mentor_and_are_separate_from_konf1() throws Exception {
+        MockHttpSession student = login("student");
+        MockHttpSession mentor = login("mentor");
+        MockHttpSession other = login("mentor2");
+        String studentId = jdbc.queryForObject("SELECT id FROM doctoral_student", String.class);
+        String mentorId = jdbc.queryForObject("SELECT mentor_id FROM app_user WHERE username='mentor'", String.class);
+        String otherId = jdbc.queryForObject("SELECT mentor_id FROM app_user WHERE username='mentor2'", String.class);
+        long event = jdbc.queryForObject("SELECT id FROM activity_event WHERE status='OPEN'", Long.class);
+        String start = "/my/activities/events/" + event + "/start";
+        assertThat(page("/my/activities", student)).contains("/my/preparation").doesNotContain(start);
+        mvc.perform(post(start).session(student).with(csrf()).param("title", "Early"))
+                .andExpect(flash().attribute("errorKey", "constraint.first_conference_semester_tg"));
+        byte[] bytes = "%PDF-1.4".getBytes(StandardCharsets.UTF_8);
+        var file = new MockMultipartFile("file", "literature.pdf", "application/pdf", bytes);
+        mvc.perform(multipart("/my/preparation").file(file).session(student).with(csrf())
+                        .param("studentId", studentId).param("mentorId", otherId))
+                .andExpect(flash().attribute("errorKey", "constraint.preparation_share_tg"));
+        mvc.perform(multipart("/my/preparation").file(file).session(student).with(csrf())
+                        .param("studentId", studentId).param("mentorId", mentorId))
+                .andExpect(flash().attribute("noticeKey", "prep.shared"));
+        long id = jdbc.queryForObject("SELECT id FROM preparation_material", Long.class);
+        assertThat(page("/my/preparation", student)).contains("literature.pdf", "/my/preparation/" + id);
+        assertThat(page("/mentor/preparation", mentor)).contains("Марко Николов", "literature.pdf");
+        assertThat(page("/mentor/preparation", other)).doesNotContain("literature.pdf");
+        mvc.perform(get("/mentor/preparation/" + id).session(other)).andExpect(status().isForbidden());
+        mvc.perform(get("/my/preparation/" + id).session(login("ana"))).andExpect(status().isForbidden());
+        mvc.perform(get("/mentor/preparation/" + id).session(login("koordinator"))).andExpect(status().isForbidden());
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM activity_submission", Integer.class)).isZero();
+
+        MockHttpSession admin = login("admin");
+        mvc.perform(post("/switch-role").session(admin).with(csrf()).param("role", "SYSTEM_ADMIN"));
+        mvc.perform(post("/students/" + studentId + "/semester").session(admin).with(csrf())
+                        .param("semester", "2").param("note", "Registration"))
+                .andExpect(flash().attribute("noticeKey", "students.semester.saved"));
+        assertThat(page("/my/preparation", student)).contains("literature.pdf").doesNotContain("name=\"file\"");
+        assertThat(mvc.perform(get("/mentor/preparation/" + id).session(mentor)).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsByteArray()).isEqualTo(bytes);
+        assertThat(page("/my/activities", student)).contains(start);
+        mvc.perform(post(start).session(student).with(csrf()).param("title", "New paper"))
+                .andExpect(flash().attribute("noticeKey", "activities.my.notice.started"));
+        long draft = jdbc.queryForObject("SELECT id FROM activity_submission", Long.class);
+        mvc.perform(post("/my/activities/" + draft + "/submit").session(student).with(csrf()))
+                .andExpect(flash().attribute("noticeKey", "activities.my.notice.submitted"));
+        assertThat(page("/my/activities/" + draft, student)).contains("без прикачени документи")
+                .doesNotContain("literature.pdf");
+    }
+
+    private String page(String path, MockHttpSession session) throws Exception {
+        return mvc.perform(get(path).session(session)).andExpect(status().isOk()).andReturn()
+                .getResponse().getContentAsString(StandardCharsets.UTF_8);
     }
 
     private String home(String username) throws Exception {
@@ -176,6 +258,18 @@ class SmokeCrawlTest {
     @Test
     @Transactional
     void published_agenda_is_public_and_spotlighted_in_the_last_ten_days() throws Exception {
+        jdbc.execute("SET LOCAL app.actor_role='COORDINATOR'");
+        jdbc.execute("SET LOCAL app.actor_user='koordinator'");
+        jdbc.execute("SET LOCAL app.transition_note='Next semester'");
+        jdbc.update("UPDATE doctoral_student SET current_semester=2");
+        jdbc.update("""
+                INSERT INTO activity_submission(doctoral_student_id, event_id, title)
+                SELECT s.id, e.id, 'Преглед на литературата за графовски невронски мрежи'
+                  FROM doctoral_student s CROSS JOIN activity_event e WHERE e.status='OPEN'
+                """);
+        jdbc.execute("SET LOCAL app.actor_role='CANDIDATE'");
+        jdbc.execute("SET LOCAL app.actor_user='student'");
+        jdbc.update("UPDATE activity_submission SET status='SUBMITTED' WHERE status='DRAFT'");
         jdbc.execute("SET LOCAL app.actor_role='COORDINATOR'");
         jdbc.execute("SET LOCAL app.actor_user='koordinator'");
         long submission = jdbc.queryForObject("""

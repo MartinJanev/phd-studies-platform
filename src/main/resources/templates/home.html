@@ -18,6 +18,9 @@
                 <span class="tag" th:text="#{students.semester.value(${student.semester},${student.year})}"></span>
                 <span th:if="${student.status != 'ENROLLED_DOCTORAL'}" th:text="#{'studentStatus.' + ${student.status}}"></span>
             </h3>
+            <p th:if="${student.semester == 1 and student.status == 'ENROLLED_DOCTORAL'}">
+                <a th:href="${actingRoleNow == 'MENTOR'} ? @{/mentor/preparation} : @{/my/preparation}" th:text="#{prep.title}"></a>
+            </p>
             <p class="hint" th:if="${row.value.isEmpty()}" th:text="#{home.noneDue}"></p>
             <div class="due" th:each="n : ${row.value}">
                 <div>

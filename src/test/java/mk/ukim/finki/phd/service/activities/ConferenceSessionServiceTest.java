@@ -119,7 +119,7 @@ class ConferenceSessionServiceTest {
                                      proposed_mentor_id)
             VALUES (1, 1, 1, 'INF-1', 'ENROLLED', TIMESTAMPTZ '2097-04-20 10:00Z', 1),
                    (2, 2, 1, 'INF-2', 'ENROLLED', TIMESTAMPTZ '2097-04-20 10:00Z', 2);
-            INSERT INTO doctoral_student (id, application_id, matriculation_number) VALUES (1, 1, 'M-1'), (2, 2, 'M-2');
+            INSERT INTO doctoral_student (id, application_id, matriculation_number, current_semester) VALUES (1, 1, 'M-1', 2), (2, 2, 'M-2', 2);
             """);
         });
         jdbc.execute("""
