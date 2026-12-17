@@ -242,7 +242,10 @@ class SmokeCrawlTest {
         jdbc.update("UPDATE doctoral_student SET current_semester=3");
         assertThat(home("student")).contains("Семестар 3 · година 2", "СЕМ-1 ·", " · СЕМ-1 ·");
         assertThat(home("mentor")).contains(" · СЕМ-1 ·");
+        // The deadline passes. Moving it back is no organiser's step (V80 only extends), so the guards are off for it.
+        jdbc.execute("SET LOCAL session_replication_role = replica");
         jdbc.update("UPDATE activity_event SET submission_deadline=now()-interval '1 minute' WHERE status='OPEN'");
+        jdbc.execute("SET LOCAL session_replication_role = origin");
         assertThat(home("mentor")).doesNotContain("СЕМ-1", "КОНФ-1");
         assertThat(publicPage("/")).doesNotContain("СЕМ-1");
 

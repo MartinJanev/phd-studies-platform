@@ -173,6 +173,46 @@ class ActivityEventControllerTest {
                 .andExpect(content().string(not(containsString("/activities/mentors-without-account"))));
     }
 
+    // ---- V80: extending the deadline --------------------------------------------------
+
+    @Test
+    void an_open_event_offers_to_extend_its_deadline_and_lists_the_extensions() throws Exception {
+        given(service.detail(eq(9L), any(), any())).willReturn(
+                new Detail(konf1("OPEN"), List.of(ActivityEventStatus.CLOSED), List.of(), Map.of(), List.of(), true));
+        mvc.perform(get("/activities/events/9")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("action=\"/activities/events/9/deadline\"")))
+                .andExpect(content().string(containsString("Продолжи го рокот")))
+                .andExpect(content().string(containsString("min=\"")))
+                .andExpect(content().string(not(containsString("Продолжувања на рокот"))))
+                .andExpect(content().string(not(containsString("??"))));
+    }
+
+    @Test
+    void a_closed_event_offers_no_extension() throws Exception {
+        eventIn("CLOSED");
+        mvc.perform(get("/activities/events/9")).andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("/activities/events/9/deadline"))));
+    }
+
+    @Test
+    void the_extension_is_posted_with_the_new_deadline_and_its_reason() throws Exception {
+        mvc.perform(post("/activities/events/9/deadline").with(csrf())
+                        .param("submissionDeadline", "2098-03-15T23:59").param("note", "Барање од студентите"))
+                .andExpect(redirectedUrl("/activities/events/9"))
+                .andExpect(flash().attribute("noticeKey", "activities.notice.extended"));
+        then(service).should().extendDeadline(eq(9L),
+                eq(java.time.LocalDateTime.parse("2098-03-15T23:59").atZone(java.time.ZoneId.systemDefault()).toInstant()),
+                eq("Барање од студентите"), eq(ActorRole.COORDINATOR), eq("koordinator"));
+    }
+
+    @Test
+    void a_refused_extension_says_why() throws Exception {
+        willThrow(new IllegalStateException("activities.error.extend.notOpen"))
+                .given(service).extendDeadline(eq(9L), any(), any(), any(), any());
+        mvc.perform(post("/activities/events/9/deadline").with(csrf()).param("submissionDeadline", "2098-03-15T23:59"))
+                .andExpect(flash().attribute("errorKey", "activities.error.extend.notOpen"));
+    }
+
     @Test
     void an_organiser_without_a_programme_is_forbidden() throws Exception {
         given(service.detail(eq(9L), any(), any())).willThrow(new AccessDeniedException("no programme"));

@@ -1,0 +1,20 @@
+<!DOCTYPE html>
+<!--/* Parameters: ActivityNotifications.deadlineExtended. Read by students and mentors alike. */-->
+<html xmlns:th="http://www.thymeleaf.org" th:replace="~{mail/_layout :: mail(~{::title}, ~{::content})}">
+<head>
+    <title th:with="activity=#{${'mail.activity.' + kind}(${ordinal})}, until=${#temporals.format(T(java.time.LocalDateTime).parse(newDeadline), 'dd.MM.yyyy HH:mm')}"
+           th:text="#{mail.deadline-extended.subject(${activity}, ${until})}">Deadline extended</title>
+</head>
+<body>
+<div th:fragment="content"
+     th:with="activity=#{${'mail.activity.' + kind}(${ordinal})},
+              before=${#temporals.format(T(java.time.LocalDateTime).parse(oldDeadline), 'dd.MM.yyyy HH:mm')},
+              until=${#temporals.format(T(java.time.LocalDateTime).parse(newDeadline), 'dd.MM.yyyy HH:mm')}">
+    <p th:text="#{mail.deadline-extended.intro(${activity}, ${academicYear})}">The deadline is extended.</p>
+    <p><strong th:text="#{mail.deadline-extended.deadline(${until})}">New deadline: 20.03.2027 23:59</strong></p>
+    <p th:text="#{mail.deadline-extended.previous(${before})}">It was 10.03.2027 23:59.</p>
+    <p th:text="#{mail.deadline-extended.student}">For students.</p>
+    <p th:text="#{mail.deadline-extended.mentor}">For mentors.</p>
+</div>
+</body>
+</html>

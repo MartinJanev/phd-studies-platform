@@ -56,6 +56,23 @@ public class ActivityEventTransitionServiceImpl implements ActivityEventTransiti
         }
     }
 
+    @Override
+    @Transactional(propagation = Propagation.REQUIRED)
+    public void extendDeadline(Long eventId, java.time.Instant newDeadline, ActorRole role, String actorUser, String note) {
+        if (newDeadline == null || role == null || !StringUtils.hasText(actorUser)) {
+            throw new IllegalArgumentException("newDeadline, role and actorUser are required");
+        }
+        ActivityEvent event = events.findById(eventId)
+                .orElseThrow(() -> new IllegalArgumentException("no activity event " + eventId));
+
+        setLocal("app.actor_role", role.name());
+        setLocal("app.actor_user", actorUser);
+        setLocal("app.transition_note", note == null ? "" : note);
+
+        event.setSubmissionDeadline(newDeadline);
+        events.saveAndFlush(event);
+    }
+
     private void setLocal(String key, String value) {
         em.createNativeQuery("SELECT set_config(?1, ?2, true)")
                 .setFlushMode(FlushModeType.COMMIT)

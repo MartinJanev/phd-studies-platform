@@ -58,6 +58,7 @@ class ActivityMailServiceTest {
 
     @Autowired ActivityMailService service;
     @Autowired ActivityEventService events;
+    @Autowired ActivityEventTransitionService transitions;
     @Autowired JdbcTemplate jdbc;
     @Autowired PlatformTransactionManager txManager;
 
@@ -197,6 +198,100 @@ class ActivityMailServiceTest {
                 .isInstanceOf(TransitionNotAllowedException.class);
         assertThat(jdbc.queryForObject("SELECT count(*) FROM notification_outbox", Long.class)).isZero();
         assertThat(jdbc.queryForObject("SELECT count(*) FROM in_app_notice", Long.class)).isZero();
+    }
+
+    // ---- Extending the deadline of an open event (V80) ------------------------------------
+
+    private List<String> mailedExtension(long event) {
+        return jdbc.queryForList("""
+            SELECT u.username FROM notification_outbox o JOIN app_user u ON u.id = o.recipient_user_id
+             WHERE o.template = 'deadline-extended' AND o.source_type = 'activity_event' AND o.source_id = ? ORDER BY 1
+            """, String.class, event);
+    }
+
+    @Test
+    void extending_the_deadline_tells_everyone_the_opening_was_announced_to() {
+        long event = draftKonf1("2097/2098");
+        open(event, DEADLINE);
+        place(event, 1, "SUBMITTED");   // Ana has applied since: she and her mentor are told all the same
+        place(event, 2, "RETURNED");
+        Instant later = DEADLINE.plus(java.time.Duration.ofDays(10));
+
+        events.extendDeadline(event, later, "Барање од студентите", COORDINATOR, "k.kni");
+
+        assertThat(jdbc.queryForObject("SELECT submission_deadline FROM activity_event WHERE id = ?", java.sql.Timestamp.class, event)
+                .toInstant()).isEqualTo(later);
+        assertThat(jdbc.queryForObject("SELECT status FROM activity_event WHERE id = ?", String.class, event)).isEqualTo("OPEN");
+        assertThat(mailedExtension(event)).containsExactly("ana", "bojan", "m.active", "vera")
+                .isEqualTo(mailed(event));
+        assertThat(jdbc.queryForList("""
+                SELECT recipient_user_id FROM in_app_notice WHERE template = 'deadline-extended' AND source_id = ? ORDER BY 1
+                """, Long.class, event)).isEqualTo(jdbc.queryForList("""
+                SELECT recipient_user_id FROM in_app_notice WHERE template = 'event-open' AND source_id = ? ORDER BY 1
+                """, Long.class, event));
+        assertThat(jdbc.queryForMap("""
+                SELECT params->>'oldDeadline' AS old, params->>'newDeadline' AS new FROM notification_outbox
+                 WHERE template = 'deadline-extended' LIMIT 1
+                """)).containsEntry("old", "2098-03-01T12:00").containsEntry("new", "2098-03-11T12:00");
+        assertThat(jdbc.queryForMap("""
+                SELECT actor_user, note FROM activity_event_deadline_change WHERE event_id = ?""", event))
+                .containsEntry("actor_user", "k.kni").containsEntry("note", "Барање од студентите");
+        assertThat(events.detail(event, COORDINATOR, "k.inf").extensions()).hasSize(1);
+        assertThat(service.deliveries(event, COORDINATOR, "k.inf")).extracting(Delivery::template)
+                .contains("deadline-extended");
+    }
+
+    @Test
+    void only_this_event_s_audience_is_told_and_each_extension_tells_them_again() {
+        long event = draftKonf1("2097/2098"), other = draftKonf1("2098/2099");
+        open(event, DEADLINE);
+        place(other, 1, "PASSED");   // the other event's audience is not this one's
+        events.extendDeadline(event, DEADLINE.plus(java.time.Duration.ofDays(5)), null, COORDINATOR, "k.inf");
+        events.extendDeadline(event, DEADLINE.plus(java.time.Duration.ofDays(9)), null, COORDINATOR, "k.inf");
+
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM in_app_notice WHERE template = 'deadline-extended' AND source_id = ?
+                """, Long.class, event)).isEqualTo(2L * mailed(event).size());
+        assertThat(jdbc.queryForObject("""
+                SELECT count(*) FROM in_app_notice WHERE template = 'deadline-extended' AND source_id = ?
+                """, Long.class, other)).isZero();
+    }
+
+    @Test
+    void a_deadline_is_only_extended_later_into_the_future_and_a_refused_one_tells_no_one() {
+        long event = draftKonf1("2097/2098");
+        open(event, DEADLINE);
+        long before = jdbc.queryForObject("SELECT count(*) FROM notification_outbox", Long.class);
+
+        assertThatThrownBy(() -> events.extendDeadline(event, DEADLINE.minusSeconds(60), null, COORDINATOR, "k.inf"))
+                .hasMessage("activities.error.extend.notLater");
+        assertThatThrownBy(() -> events.extendDeadline(event, DEADLINE, null, COORDINATOR, "k.inf"))
+                .hasMessage("activities.error.extend.notLater");
+        assertThatThrownBy(() -> events.extendDeadline(event, null, null, COORDINATOR, "k.inf"))
+                .hasMessage("activities.error.extend.noDeadline");
+        assertThatThrownBy(() -> events.extendDeadline(event, DEADLINE.plusSeconds(60), null, COORDINATOR, "nobody"))
+                .isInstanceOf(AccessDeniedException.class);
+
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM notification_outbox", Long.class)).isEqualTo(before);
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM activity_event_deadline_change", Long.class)).isZero();
+        assertThat(events.detail(event, COORDINATOR, "k.inf").mayExtendDeadline()).isTrue();
+    }
+
+    @Test
+    void a_closed_event_s_deadline_is_not_extended() {
+        long event = draftKonf1("2097/2098");
+        open(event, DEADLINE);
+        events.step(event, ActivityEventStatus.CLOSED, new StepInput(null, null, null, null, null), COORDINATOR, "k.inf");
+        Instant later = DEADLINE.plus(java.time.Duration.ofDays(10));
+
+        assertThat(events.detail(event, COORDINATOR, "k.inf").mayExtendDeadline()).isFalse();
+        assertThatThrownBy(() -> events.extendDeadline(event, later, null, COORDINATOR, "k.inf"))
+                .hasMessage("activities.error.extend.notOpen");
+        // The database refuses it too, whoever asks.
+        assertThatThrownBy(() -> new TransactionTemplate(txManager).executeWithoutResult(tx ->
+                transitions.extendDeadline(event, later, COORDINATOR, "k.inf", null)))
+                .hasStackTraceContaining("activity_event_deadline_tg");
+        assertThat(mailedExtension(event)).isEmpty();
     }
 
     /** A submission in a later status, placed with the guards off: how it got there is not under test. */

@@ -13,4 +13,10 @@ public interface ActivityEventTransitionService {
 
     /** @param note optional; required by the database where the edge {@code requires_reason} */
     void transition(Long eventId, ActivityEventStatus toStatus, ActorRole role, String actorUser, String note);
+
+    /**
+     * Move an OPEN event's submission deadline later (V80). The database checks it, refusing with
+     * {@code activity_event_deadline_tg}, and keeps the extension with {@code note} as its reason.
+     */
+    void extendDeadline(Long eventId, java.time.Instant newDeadline, ActorRole role, String actorUser, String note);
 }

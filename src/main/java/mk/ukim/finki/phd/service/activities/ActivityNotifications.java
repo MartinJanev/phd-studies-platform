@@ -19,6 +19,7 @@ public final class ActivityNotifications {
 
     public static final String EVENT_OPEN = "event-open";
     public static final String SUBMISSION_RETURNED = "submission-returned";
+    public static final String DEADLINE_EXTENDED = "deadline-extended";
 
     /** The outbox's source types: the tables these notifications are about. */
     public static final String EVENT = "activity_event";
@@ -39,6 +40,21 @@ public final class ActivityNotifications {
                         "ordinal", String.valueOf(ordinal),
                         "academicYear", academicYear,
                         "deadline", deadline.toString()))
+                .about(EVENT, eventId);
+    }
+
+    /**
+     * The organiser extended an open event's deadline from {@code oldDeadline} to {@code newDeadline},
+     * local time (V80). For everyone {@link #eventOpen} went to: the students and their mentors.
+     */
+    public static Notification deadlineExtended(long eventId, ActivityKind kind, int ordinal, String academicYear,
+                                                LocalDateTime oldDeadline, LocalDateTime newDeadline) {
+        return Notification.of(DEADLINE_EXTENDED, Map.of(
+                        "kind", kind.name(),
+                        "ordinal", String.valueOf(ordinal),
+                        "academicYear", academicYear,
+                        "oldDeadline", oldDeadline.toString(),
+                        "newDeadline", newDeadline.toString()))
                 .about(EVENT, eventId);
     }
 

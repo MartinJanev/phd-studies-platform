@@ -43,6 +43,20 @@
         </form>
     </section>
 
+    <!-- V80: while open, the deadline may only move later; the students and mentors it concerns are e-mailed. -->
+    <section th:if="${detail.mayExtendDeadline()}">
+        <h2 th:text="#{activities.extend.heading}">Extend the deadline</h2>
+        <p class="hint" th:text="#{activities.extend.hint}">Later than the current deadline.</p>
+        <form method="post" th:action="@{/activities/events/{id}/deadline(id=${e.id})}">
+            <label for="newDeadline" th:text="#{activities.extend.newDeadline}">New deadline</label>
+            <input id="newDeadline" name="submissionDeadline" type="datetime-local" required
+                   th:min="${#temporals.format(e.submissionDeadline, 'yyyy-MM-dd''T''HH:mm')}">
+            <label for="extendNote" th:text="#{activities.extend.note}">Reason (optional)</label>
+            <input id="extendNote" name="note" maxlength="500">
+            <button class="btn" type="submit" th:text="#{activities.extend.button}">Extend the deadline</button>
+        </form>
+    </section>
+
     <section th:unless="${detail.nextStatuses().isEmpty()}">
         <h2 th:text="#{activities.next}">Next step</h2>
         <form th:each="to : ${detail.nextStatuses()}" method="post"
@@ -103,6 +117,20 @@
         </tr>
         </tbody>
     </table>
+
+    <th:block th:unless="${detail.extensions().isEmpty()}">
+        <h2 th:text="#{activities.extend.history}">Deadline extensions</h2>
+        <table>
+            <tbody>
+            <tr th:each="x : ${detail.extensions()}">
+                <td th:text="${#temporals.format(x.changedAt, 'dd.MM.yyyy HH:mm')}">01.01.2027 10:00</td>
+                <td th:text="|${#temporals.format(x.oldDeadline, 'dd.MM.yyyy HH:mm')} → ${#temporals.format(x.newDeadline, 'dd.MM.yyyy HH:mm')}|">01.03.2027 → 15.03.2027</td>
+                <td th:text="${x.actorUser}">koordinator</td>
+                <td th:text="${x.note}"></td>
+            </tr>
+            </tbody>
+        </table>
+    </th:block>
 </main>
 </body>
 </html>

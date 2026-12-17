@@ -66,6 +66,24 @@ class ThymeleafMailRendererTest {
     }
 
     @Test
+    void an_extended_deadline_names_the_new_and_the_previous_deadline_in_both_languages() {
+        Notification extended = ActivityNotifications.deadlineExtended(7, ActivityKind.SEMINAR, 1, "2026/2027",
+                LocalDateTime.of(2027, 3, 20, 12, 0), LocalDateTime.of(2027, 3, 27, 23, 59));
+
+        MailMessage m = renderer.render(extended, TO);
+        assertThat(m.subject()).isEqualTo("Продолжен рок за пријавување: Докторски семинар 1 (СЕМ-1), нов рок 27.03.2027 23:59");
+        assertThat(m.textBody())
+                .contains("Рокот за пријавување за „Докторски семинар 1 (СЕМ-1)“ во академската 2026/2027 година е продолжен.")
+                .contains("Нов краен рок за поднесување: 27.03.2027 23:59")
+                .contains("Претходниот рок беше 20.03.2027 12:00.")
+                .contains("Ако сте ментор");
+
+        MailMessage en = renderer.render(extended.in("en"), TO);
+        assertThat(en.subject()).isEqualTo("Deadline extended: Doctoral seminar 1 (SEM-1), new deadline 27.03.2027 23:59");
+        assertThat(en.textBody()).contains("The previous deadline was 20.03.2027 12:00.").doesNotContain("{");
+    }
+
+    @Test
     void a_returned_submission_gives_the_reason_with_its_line_breaks() {
         MailMessage m = renderer.render(returned("Недостасува O9-ПДС.\r\nТрудот има 4 страници."), TO);
 
@@ -105,7 +123,9 @@ class ThymeleafMailRendererTest {
     /** A new template needs a factory method and a case here; a factory needs its template. */
     @Test
     void every_template_renders_in_both_languages() throws IOException {
-        List<Notification> all = List.of(open(), returned("x"));
+        List<Notification> all = List.of(open(), returned("x"),
+                ActivityNotifications.deadlineExtended(7, ActivityKind.CONFERENCE, 2, "2026/2027",
+                        LocalDateTime.of(2027, 3, 20, 12, 0), LocalDateTime.of(2027, 3, 27, 12, 0)));
         for (Notification n : all) {
             for (String locale : NotificationService.LOCALES) {
                 assertThat(renderer.render(n.in(locale), TO).subject()).isNotBlank();

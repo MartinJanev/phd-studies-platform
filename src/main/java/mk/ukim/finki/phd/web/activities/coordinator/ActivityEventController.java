@@ -88,6 +88,17 @@ public class ActivityEventController {
                 () -> service.step(id, to, input, currentUser.role().orElseThrow(), currentUser.requireUsername()));
     }
 
+    /** V80: a later deadline while the event is open; the students and mentors it concerns are e-mailed. */
+    @PostMapping("/events/{id}/deadline")
+    public String extendDeadline(@PathVariable Long id,
+                                 @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime submissionDeadline,
+                                 @RequestParam(required = false) String note,
+                                 RedirectAttributes redirect) {
+        return act(id, redirect, "activities.notice.extended", "activities.error.extend",
+                () -> service.extendDeadline(id, instant(submissionDeadline), note,
+                        currentUser.role().orElseThrow(), currentUser.requireUsername()));
+    }
+
     private static Instant instant(LocalDateTime local) {
         return local == null ? null : local.atZone(ZoneId.systemDefault()).toInstant();
     }

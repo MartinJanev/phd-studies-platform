@@ -2,6 +2,7 @@ package mk.ukim.finki.phd.service.activities;
 
 import mk.ukim.finki.phd.model.activities.ActivityDefinition;
 import mk.ukim.finki.phd.model.activities.ActivityEvent;
+import mk.ukim.finki.phd.model.activities.ActivityEventDeadlineChange;
 import mk.ukim.finki.phd.model.activities.ActivityEventStatusChange;
 import mk.ukim.finki.phd.model.common.AppUser;
 import mk.ukim.finki.phd.model.enumerations.ActivityEventStatus;
@@ -36,11 +37,24 @@ public interface ActivityEventService {
     void step(Long eventId, ActivityEventStatus toStatus, StepInput input, ActorRole role, String actorUser);
 
     /**
+     * Extend the submission deadline of an OPEN event (V80): later than the current one and in the
+     * future. Everyone the opening was announced to (the students and their mentors) is told the
+     * new deadline, whether they have applied since or not. {@code note} is an optional reason, kept with the extension.
+     */
+    void extendDeadline(Long eventId, Instant newDeadline, String note, ActorRole role, String actorUser);
+
+    /**
      * {@code gates}: for a next status a database gate refuses now (V78's HELD / ARCHIVED gates of a
      * conference), the name of that gate; the screen explains it and offers no step.
      */
     record Detail(ActivityEvent event, List<ActivityEventStatus> nextStatuses, List<ActivityEventStatusChange> history,
-                  Map<ActivityEventStatus, String> gates) {
+                  Map<ActivityEventStatus, String> gates, List<ActivityEventDeadlineChange> extensions,
+                  boolean mayExtendDeadline) {
+        public Detail(ActivityEvent event, List<ActivityEventStatus> nextStatuses, List<ActivityEventStatusChange> history,
+                      Map<ActivityEventStatus, String> gates) {
+            this(event, nextStatuses, history, gates, List.of(), false);
+        }
+
         public Detail(ActivityEvent event, List<ActivityEventStatus> nextStatuses, List<ActivityEventStatusChange> history) {
             this(event, nextStatuses, history, Map.of());
         }
