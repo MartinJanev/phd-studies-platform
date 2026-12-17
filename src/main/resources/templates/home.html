@@ -69,7 +69,6 @@
             <article class="publication" th:each="s : ${seminars}">
                 <span class="meta" th:text="${s.year}"></span>
                 <h3 th:text="${s.open} ? #{home.seminars.open(${s.code})} : #{home.seminars.scheduled(${s.code})}"></h3>
-                <span th:replace="~{fragments :: localized(${s.programme}, ${s.programmeEn})}"></span>
                 <div>
                     <span th:text="${s.open} ? #{activities.deadline} : #{activities.heldOn}"></span>
                     <time th:datetime="${s.date}" th:text="${#temporals.format(s.date,'dd.MM.yyyy · HH:mm')}"></time>

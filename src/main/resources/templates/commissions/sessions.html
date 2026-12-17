@@ -11,7 +11,6 @@
     <table th:unless="${rows.isEmpty()}">
         <thead>
         <tr>
-            <th th:text="#{activities.programme}">Programme</th>
             <th th:text="#{activities.activity}">Activity</th>
             <th th:text="#{activities.year}">Year</th>
             <th th:text="#{activities.heldOn}">Date</th>
@@ -22,7 +21,6 @@
         </thead>
         <tbody>
         <tr th:each="r : ${rows}">
-            <td th:text="${r.programme()}">KNI</td>
             <td th:text="${r.activityCode()}">КОНФ-1</td>
             <td th:text="${r.academicYear()}">2026/2027</td>
             <td th:text="${r.heldOn()} ? ${#temporals.format(r.heldOn(), 'dd.MM.yyyy HH:mm')} : '—'">01.04.2027 10:00</td>

@@ -12,7 +12,6 @@ import jakarta.persistence.Table;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import mk.ukim.finki.phd.model.common.StudyProgram;
 import mk.ukim.finki.phd.model.enumerations.ActivityKind;
 import org.hibernate.Hibernate;
 
@@ -20,9 +19,9 @@ import java.math.BigDecimal;
 import java.util.Objects;
 
 /**
- * One Art. 42 obligation of a programme: a докторски семинар or a годишна конференција.
- * Maps {@code activity_definition} (V58). Every programme gets five (КОНФ-1, СЕМ-1, КОНФ-2,
- * СЕМ-2, КОНФ-3), worth 18 ЕКТС together (Art. 42(1)); the numbers are rows, not code.
+ * One Art. 42 obligation: a докторски семинар or a годишна конференција. Maps
+ * {@code activity_definition} (V58, V79). There are five (КОНФ-1, СЕМ-1, КОНФ-2, СЕМ-2, КОНФ-3),
+ * shared by every study programme and worth 18 ЕКТС together (Art. 42(1)); the numbers are rows, not code.
  */
 @Entity
 @Table(name = "activity_definition")
@@ -34,10 +33,6 @@ public class ActivityDefinition {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     private Long id;
-
-    @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "study_program_id", nullable = false)
-    private StudyProgram studyProgram;
 
     /** An {@link ActivityKind} name. */
     @Column(nullable = false, length = 16)

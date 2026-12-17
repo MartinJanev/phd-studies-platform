@@ -43,7 +43,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
  * A42.5 through the real guards (V78). A published КОНФ-1 of INF on its day: Марко (mentor Ана)
  * is first on the agenda, Ива (mentor Борис) second. Each has an approved commission of their
  * mentor, the coordinator and Стручен, the school's representative. Вера is a mentor on neither,
- * koord2 coordinates another programme.
+ * koord2 coordinates another programme: the conference is shared (V79), so koord2 organises it too,
+ * but neither sits on these commissions nor reads these INF students' записници.
  */
 @SpringBootTest
 @Testcontainers
@@ -149,7 +150,7 @@ class ConferenceSessionServiceTest {
         long id = jdbc.queryForObject("""
             INSERT INTO activity_event (definition_id, academic_year, submission_deadline)
             SELECT id, ?, TIMESTAMPTZ '2098-03-01 22:59Z' FROM activity_definition
-             WHERE code = 'КОНФ-1' AND study_program_id = 1
+             WHERE code = 'КОНФ-1'
             RETURNING id""", Long.class, year);
         as("COORDINATOR", "koordinator", "UPDATE activity_event SET status = 'OPEN' WHERE id = " + id);
         return id;
@@ -227,12 +228,16 @@ class ConferenceSessionServiceTest {
     }
 
     @Test
-    void nobody_outside_the_commissions_and_the_programme_opens_the_session() {
+    void nobody_outside_the_commissions_and_the_organisers_opens_the_session() {
         assertThat(service.sessions(MENTOR, "vera")).isEmpty();
         assertThatThrownBy(() -> service.session(event, MENTOR, "vera")).isInstanceOf(AccessDeniedException.class);
-        assertThat(service.sessions(COORDINATOR, "koord2")).isEmpty();
-        assertThatThrownBy(() -> service.session(event, COORDINATOR, "koord2")).isInstanceOf(AccessDeniedException.class);
         assertThatThrownBy(() -> service.session(event, ActorRole.CANDIDATE, "marko")).isInstanceOf(AccessDeniedException.class);
+    }
+
+    @Test
+    void the_conference_is_shared_so_another_programme_s_coordinator_organises_its_session() {
+        assertThat(service.sessions(COORDINATOR, "koord2")).extracting(r -> r.eventId()).containsExactly(event);
+        assertThat(service.session(event, COORDINATOR, "koord2").organiser()).isTrue();
     }
 
     // ---- writes ------------------------------------------------------------------------
@@ -327,7 +332,7 @@ class ConferenceSessionServiceTest {
                 .hasMessage("constraint.activity_event_agenda_done_tg");
         service.record(event, iva, NOT_PASSED, null, null, MENTOR, "boris");
         assertThatThrownBy(() -> service.markHeld(event, MENTOR, "ana")).isInstanceOf(AccessDeniedException.class);
-        assertThatThrownBy(() -> service.markHeld(event, COORDINATOR, "koord2")).isInstanceOf(AccessDeniedException.class);
+        assertThatThrownBy(() -> service.markHeld(event, COORDINATOR, "nobody")).isInstanceOf(AccessDeniedException.class);
 
         service.markHeld(event, COORDINATOR, "koordinator");
         assertThat(jdbc.queryForObject("SELECT status FROM activity_event WHERE id = ?", String.class, event)).isEqualTo("HELD");

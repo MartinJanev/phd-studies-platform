@@ -58,10 +58,12 @@ class ActivityEventTransitionServiceTest {
             INSERT INTO app_user (id, username, password_hash, full_name, email, role, active)
             VALUES (2, 'drug', 'x', 'Друг координатор', 'd@e.mk', 'COORDINATOR', TRUE);
             INSERT INTO app_user_study_program (app_user_id, study_program_id, assigned_by) VALUES (2, 2, 'test');
+            INSERT INTO app_user (id, username, password_hash, full_name, email, role, active)
+            VALUES (3, 'bez', 'x', 'Координатор без програма', 'b@e.mk', 'COORDINATOR', TRUE);
             """);
         eventId = jdbc.queryForObject("""
             INSERT INTO activity_event (definition_id, academic_year)
-            SELECT id, '2098/2099' FROM activity_definition WHERE study_program_id = 1 AND code = 'КОНФ-1'
+            SELECT id, '2098/2099' FROM activity_definition WHERE code = 'КОНФ-1'
             RETURNING id
             """, Long.class);
     }
@@ -108,9 +110,29 @@ class ActivityEventTransitionServiceTest {
     }
 
     @Test
-    void a_coordinator_of_another_programme_neither_sees_nor_steps_it() {
-        assertThat(service.events(ActorRole.COORDINATOR, "drug")).isEmpty();
-        assertThatThrownBy(() -> service.detail(eventId, ActorRole.COORDINATOR, "drug"))
+    void the_event_is_shared_so_a_coordinator_of_any_programme_sees_and_steps_it() {
+        // V79: one КОНФ-1 for every programme, not one per programme.
+        assertThat(service.definitions(ActorRole.COORDINATOR, "drug"))
+                .extracting(d -> d.getCode()).containsExactly("КОНФ-1", "СЕМ-1", "КОНФ-2", "СЕМ-2", "КОНФ-3");
+        assertThat(service.events(ActorRole.COORDINATOR, "drug")).extracting(e -> e.getId()).containsExactly(eventId);
+        service.step(eventId, ActivityEventStatus.OPEN,
+                new ActivityEventService.StepInput(Instant.parse("2098-03-01T22:59:00Z"), null, null, null, null),
+                ActorRole.COORDINATOR, "drug");
+        assertThat(jdbc.queryForObject("SELECT status FROM activity_event WHERE id = ?", String.class, eventId))
+                .isEqualTo("OPEN");
+    }
+
+    @Test
+    void a_coordinator_without_a_programme_neither_sees_nor_steps_it() {
+        assertThat(service.definitions(ActorRole.COORDINATOR, "bez")).isEmpty();
+        assertThat(service.events(ActorRole.COORDINATOR, "bez")).isEmpty();
+        assertThatThrownBy(() -> service.detail(eventId, ActorRole.COORDINATOR, "bez"))
                 .isInstanceOf(org.springframework.security.access.AccessDeniedException.class);
+        // The database refuses it too (V79, actor_acts_on_any_programme).
+        new TransactionTemplate(txManager).executeWithoutResult(tx ->
+                events.findById(eventId).orElseThrow().setSubmissionDeadline(Instant.parse("2098-03-01T22:59:00Z")));
+        assertThatThrownBy(() -> transitions.transition(
+                eventId, ActivityEventStatus.OPEN, ActorRole.COORDINATOR, "bez", null))
+                .isInstanceOf(TransitionNotAllowedException.class);
     }
 }

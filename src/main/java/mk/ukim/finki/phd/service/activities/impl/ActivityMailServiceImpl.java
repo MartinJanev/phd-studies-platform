@@ -58,7 +58,7 @@ public class ActivityMailServiceImpl implements ActivityMailService {
     public List<Delivery> deliveries(Long eventId, ActorRole role, String actorUser) {
         ActivityEvent event = events.findForDisplay(eventId)
                 .orElseThrow(() -> new IllegalArgumentException("activities.error.noEvent"));
-        programmeAccess.scopeOf(role, actorUser).require(event.getDefinition().getStudyProgram().getId());
+        programmeAccess.scopeOf(role, actorUser).requireAny();
         return Stream.concat(
                         outbox.findBySource(ActivityNotifications.EVENT, List.of(eventId)).stream(),
                         outbox.findBySource(ActivityNotifications.SUBMISSION, submissions.findIdsByEvent(eventId)).stream())

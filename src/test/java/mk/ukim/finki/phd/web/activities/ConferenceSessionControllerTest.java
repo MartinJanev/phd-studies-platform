@@ -90,7 +90,7 @@ class ConferenceSessionControllerTest {
     @Test
     void the_school_representative_opens_the_list_and_the_session() throws Exception {
         given(service.sessions(ActorRole.DOCTORAL_BOARD, "strucen")).willReturn(List.of(
-                new ConferenceSessionService.SessionRow(9L, "КОНФ-1", "INF", "2098/2099", null, "ФИНКИ", "PUBLISHED")));
+                new ConferenceSessionService.SessionRow(9L, "КОНФ-1", "2098/2099", null, "ФИНКИ", "PUBLISHED")));
         mvc.perform(get("/commissions/sessions")).andExpect(status().isOk()).andExpect(view().name("commissions/sessions"));
 
         given(service.session(9L, ActorRole.DOCTORAL_BOARD, "strucen")).willReturn(session(List.of("PASSED", "NOT_PASSED"), true));

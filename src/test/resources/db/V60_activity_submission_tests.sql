@@ -64,8 +64,9 @@ INSERT INTO app_user (id, username, password_hash, full_name, email, role, candi
     (6001, 'stud60',  'x', 'Марко', 'm60@e.mk', 'CANDIDATE', 601, TRUE),
     (6002, 'bojan60', 'x', 'Бојан', 'b60@e.mk', 'CANDIDATE', 602, TRUE);
 INSERT INTO app_user (id, username, password_hash, full_name, email, role, active) VALUES
-    (6003, 'koord60', 'x', 'Координатор', 'k60@e.mk', 'COORDINATOR', TRUE);
-INSERT INTO app_user_study_program (app_user_id, study_program_id, assigned_by) VALUES (6003, 601, 'test');
+    (6003, 'koord60', 'x', 'Координатор', 'k60@e.mk', 'COORDINATOR', TRUE),
+    (6004, 'other60', 'x', 'Друг координатор', 'o60@e.mk', 'COORDINATOR', TRUE);
+INSERT INTO app_user_study_program (app_user_id, study_program_id, assigned_by) VALUES (6003, 601, 'test'), (6004, 602, 'test');
 
 -- V71: use these same enrolled students to check the semester record.
 SET app.actor_role = 'COORDINATOR';
@@ -87,27 +88,24 @@ SELECT expect_reject('student_semester_guard_tg: wrong actor',
   $$UPDATE doctoral_student SET current_semester=4 WHERE id=601$$);
 SET app.transition_note = '';
 
-CREATE TEMP VIEW d AS SELECT code, id FROM activity_definition WHERE study_program_id = 601;
+-- The obligations every programme shares (V79)
+CREATE TEMP VIEW d AS SELECT code, id FROM activity_definition;
 
--- Events: open КОНФ-1, СЕМ-1, КОНФ-2 and a second КОНФ-1, plus one of the other programme.
+-- Events: open КОНФ-1, СЕМ-1, КОНФ-2 and a second КОНФ-1, each shared by every programme.
 INSERT INTO activity_event (id, definition_id, academic_year, submission_deadline) VALUES
     (6011, (SELECT id FROM d WHERE code = 'КОНФ-1'), '2098/2099', TIMESTAMPTZ '2098-03-01 23:59+01'),
     (6012, (SELECT id FROM d WHERE code = 'СЕМ-1'),  '2098/2099', TIMESTAMPTZ '2098-03-01 23:59+01'),
     (6013, (SELECT id FROM d WHERE code = 'КОНФ-2'), '2098/2099', TIMESTAMPTZ '2098-03-01 23:59+01'),
-    (6014, (SELECT id FROM d WHERE code = 'КОНФ-1'), '2099/2100', TIMESTAMPTZ '2099-03-01 23:59+01'),
-    (6015, (SELECT id FROM activity_definition WHERE study_program_id = 602 AND code = 'КОНФ-1'), '2098/2099',
-           TIMESTAMPTZ '2098-03-01 23:59+01');
+    (6014, (SELECT id FROM d WHERE code = 'КОНФ-1'), '2099/2100', TIMESTAMPTZ '2099-03-01 23:59+01');
 SET app.actor_role = 'SP_COUNCIL';
 SET app.actor_user = 'koord60';
-UPDATE activity_event SET status = 'OPEN' WHERE id IN (6011, 6012, 6013, 6014, 6015);
+UPDATE activity_event SET status = 'OPEN' WHERE id IN (6011, 6012, 6013, 6014);
 
 \echo ''
 \echo '=================== activity_submission_guard_tg: creating a draft ==================='
 SELECT expect_reject('activity_submission_guard_tg: a submission cannot be inserted already SUBMITTED',
   $$INSERT INTO activity_submission (doctoral_student_id, event_id, title, status) VALUES (601, 6011, 'Т', 'SUBMITTED')$$);
-SELECT expect_reject('activity_submission_guard_tg: an event of another programme',
-  $$INSERT INTO activity_submission (doctoral_student_id, event_id, title) VALUES (601, 6015, 'Т')$$);
-SELECT expect_accept('activity_submission_guard_tg: a draft to an event of the own programme',
+SELECT expect_accept('activity_submission_guard_tg: a draft to a shared event (V79)',
   $$INSERT INTO activity_submission (id, doctoral_student_id, event_id, title) VALUES (6101, 601, 6011, 'Преглед на литературата')$$);
 SELECT expect_reject('activity_submission_one_live_uq: a second live пријава to the same event',
   $$INSERT INTO activity_submission (doctoral_student_id, event_id, title) VALUES (601, 6011, 'Втора')$$);
@@ -151,8 +149,11 @@ SELECT expect_accept('activity_submission_guard_tg: a returned one can be correc
 SELECT expect_accept('activity_submission_guard_tg: and resubmitted',
   $$UPDATE activity_submission SET status = 'SUBMITTED' WHERE id = 6101$$);
 SET app.actor_role = 'COORDINATOR';
+SET app.actor_user = 'other60';
+SELECT expect_reject('activity_submission_guard_tg: a coordinator of another programme does not accept the student''s пријава (V79)',
+  $$UPDATE activity_submission SET status = 'ACCEPTED', agenda_position = 1 WHERE id = 6101$$);
 SET app.actor_user = 'koord60';
-SELECT expect_accept('activity_submission_guard_tg: the organiser accepts it',
+SELECT expect_accept('activity_submission_guard_tg: the organiser of the student''s programme accepts it',
   $$UPDATE activity_submission SET status = 'ACCEPTED', agenda_position = 1 WHERE id = 6101$$);
 
 \echo ''

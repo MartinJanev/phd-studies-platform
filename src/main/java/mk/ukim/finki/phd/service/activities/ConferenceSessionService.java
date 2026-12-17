@@ -53,7 +53,7 @@ public interface ConferenceSessionService {
      */
     Minutes minutes(Long submissionId, ActorRole role, String actorUser);
 
-    record SessionRow(Long eventId, String activityCode, String programme, String academicYear,
+    record SessionRow(Long eventId, String activityCode, String academicYear,
                       Instant heldOn, String venue, String status) {}
 
     record Session(ActivityEvent event, boolean open, boolean organiser, List<AgendaItem> agenda,
@@ -86,6 +86,7 @@ public interface ConferenceSessionService {
         }
     }
 
+    /** {@code programme}: the student's study programme. */
     record Minutes(Long submissionId, String programme, String activityCode, Short ordinal, Short semester,
                    BigDecimal ects, String academicYear, Instant heldOn, String venue,
                    String studentName, String matriculationNumber, String title, Short position,

@@ -27,12 +27,13 @@ INSERT INTO study_program (id, code, name, name_en, duration_years, total_ects) 
 INSERT INTO app_user (id, username, password_hash, full_name, email, role, active) VALUES
     (5901, 'koord59',  'x', 'Координатор', 'k59@e.mk', 'COORDINATOR',    TRUE),
     (5902, 'strucen59','x', 'Стручен совет', 's59@e.mk', 'DOCTORAL_BOARD', TRUE),
-    (5903, 'other59',  'x', 'Друг',        'o59@e.mk', 'COORDINATOR',    TRUE);
+    (5903, 'other59',  'x', 'Друг',        'o59@e.mk', 'COORDINATOR',    TRUE),
+    (5904, 'none59',   'x', 'Без програма', 'n59@e.mk', 'COORDINATOR',   TRUE);
 INSERT INTO app_user_study_program (app_user_id, study_program_id, assigned_by) VALUES
     (5901, 591, 'test'), (5903, 592, 'test');
 
--- КОНФ-1 and СЕМ-1 of programme 591
-CREATE TEMP VIEW d AS SELECT code, id FROM activity_definition WHERE study_program_id = 591;
+-- The obligations every programme shares (V79)
+CREATE TEMP VIEW d AS SELECT code, id FROM activity_definition;
 
 INSERT INTO activity_event (id, definition_id, academic_year)
 VALUES (5911, (SELECT id FROM d WHERE code = 'КОНФ-1'), '2098/2099'),
@@ -113,9 +114,16 @@ SELECT expect_accept('activity_event_guard_tg: a seminar goes CLOSED -> HELD',
 \echo ''
 \echo '=================== who may step it ==================='
 INSERT INTO activity_event (id, definition_id, academic_year, submission_deadline)
-VALUES (5913, (SELECT id FROM d WHERE code = 'КОНФ-2'), '2098/2099', TIMESTAMPTZ '2098-03-01 23:59+01');
+VALUES (5913, (SELECT id FROM d WHERE code = 'КОНФ-2'), '2098/2099', TIMESTAMPTZ '2098-03-01 23:59+01'),
+       (5914, (SELECT id FROM d WHERE code = 'КОНФ-2'), '2099/2100', TIMESTAMPTZ '2099-03-01 23:59+01');
 SET app.actor_user = 'other59';
-SELECT expect_reject('activity_event_guard_tg: a coordinator of another programme',
+SELECT expect_accept('activity_event_guard_tg: a coordinator of any programme, the event being shared (V79)',
+  $$UPDATE activity_event SET status = 'OPEN' WHERE id = 5914$$);
+SET app.actor_user = 'none59';
+SELECT expect_reject('activity_event_guard_tg: a coordinator of no programme (V79, actor_acts_on_any_programme)',
+  $$UPDATE activity_event SET status = 'OPEN' WHERE id = 5913$$);
+SET app.actor_user = 'nobody59';
+SELECT expect_reject('activity_event_guard_tg: a coordinator who is not an account here',
   $$UPDATE activity_event SET status = 'OPEN' WHERE id = 5913$$);
 SET app.actor_role = 'CANDIDATE';
 SET app.actor_user = 'ana';

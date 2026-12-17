@@ -25,6 +25,7 @@ import mk.ukim.finki.phd.service.common.DocumentStorage;
 import mk.ukim.finki.phd.service.common.NotificationService;
 import mk.ukim.finki.phd.service.common.NotificationService.Recipient;
 import mk.ukim.finki.phd.service.common.ProgrammeAccess;
+import mk.ukim.finki.phd.service.common.ProgrammeScope;
 import org.springframework.security.access.AccessDeniedException;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -130,8 +131,11 @@ public class ActivitySubmissionServiceImpl implements ActivitySubmissionService 
     public Intake intake(Long eventId, ActorRole role, String actorUser) {
         ActivityEvent event = events.findForDisplay(eventId)
                 .orElseThrow(() -> new IllegalArgumentException("activities.error.noEvent"));
-        programmeAccess.scopeOf(role, actorUser).require(event.getDefinition().getStudyProgram().getId());
+        // The event is shared (V79); each organiser checks the applications of their own programmes' students.
+        ProgrammeScope scope = programmeAccess.scopeOf(role, actorUser);
+        scope.requireAny();
         List<Row> rows = submissions.findForIntake(eventId).stream()
+                .filter(s -> scope.covers(programmeOf(s)))
                 .map(s -> new Row(s, documents.findBySubmissionIdOrderByDocumentTypeAscVersionDesc(s.getId()),
                         submissions.nextStatuses(s.getId(), role.name())))
                 .toList();
@@ -200,7 +204,8 @@ public class ActivitySubmissionServiceImpl implements ActivitySubmissionService 
     public O12 o12(Long eventId, ActorRole role, String actorUser) {
         ActivityEvent event = events.findForDisplay(eventId)
                 .orElseThrow(() -> new IllegalArgumentException("activities.error.noEvent"));
-        programmeAccess.scopeOf(role, actorUser).require(event.getDefinition().getStudyProgram().getId());
+        // О12 is the conference's one list to the школа: every registered student, of every programme.
+        programmeAccess.scopeOf(role, actorUser).requireAny();
         if (!"CONFERENCE".equals(event.getDefinition().getKind())) {
             throw new IllegalArgumentException("О12 exists for a conference only");
         }
@@ -220,6 +225,7 @@ public class ActivitySubmissionServiceImpl implements ActivitySubmissionService 
                     Long mentorId = application.getProposedMentorId();
                     return new RegisteredStudent(candidate.getFirstName() + " " + candidate.getLastName(),
                             s.getStudent().getMatriculationNumber(),
+                            application.getCallStudyProgram().getStudyProgram().getCode(),
                             mentorId == null ? null : mentorNames.get(mentorId), s.getTitle());
                 }).toList(),
                 received.stream().filter(s -> ActivitySubmissionStatus.SUBMITTED.name().equals(s.getStatus())).count());
@@ -234,12 +240,11 @@ public class ActivitySubmissionServiceImpl implements ActivitySubmissionService 
     @Transactional(readOnly = true)
     public Optional<StudentActivities> forStudent(String username) {
         return student(username).map(st -> {
-            Long programme = st.getApplication().getCallStudyProgram().getStudyProgram().getId();
             List<ActivitySubmission> mine = submissions.findForStudent(st.getId());
-            List<ActivityEvent> open = events.findOpenForProgramme(programme).stream()
+            List<ActivityEvent> open = events.findOpen().stream()
                     .filter(e -> e.getSubmissionDeadline() != null && e.getSubmissionDeadline().isAfter(Instant.now()))
                     .toList();
-            List<Obligation> obligations = definitions.findByStudyProgramIdOrderBySemester(programme).stream()
+            List<Obligation> obligations = definitions.findAllOrdered().stream()
                     .map(d -> {
                         ActivitySubmission current = current(mine, d);
                         return new Obligation(d, current, open.stream()
@@ -361,7 +366,12 @@ public class ActivitySubmissionServiceImpl implements ActivitySubmissionService 
                 .sorted(Comparator.comparing(ActivitySubmission::getId).reversed()).toList();
     }
 
-    /** The submission, if this actor may see it: its student, or an organiser of its programme. */
+    /** The programme the submission's student studies on: the one its organiser acts for (V79). */
+    private static Long programmeOf(ActivitySubmission s) {
+        return s.getStudent().getApplication().getCallStudyProgram().getStudyProgram().getId();
+    }
+
+    /** The submission, if this actor may see it: its student, or an organiser of the student's programme. */
     ActivitySubmission readable(Long submissionId, ActorRole role, String actorUser) {
         ActivitySubmission s = submissions.findForDisplay(submissionId)
                 .orElseThrow(() -> new IllegalArgumentException("activities.error.noSubmission"));
@@ -372,7 +382,7 @@ public class ActivitySubmissionServiceImpl implements ActivitySubmissionService 
                 throw new AccessDeniedException("not this student's submission");
             }
         } else {
-            programmeAccess.scopeOf(role, actorUser).require(s.getEvent().getDefinition().getStudyProgram().getId());
+            programmeAccess.scopeOf(role, actorUser).require(programmeOf(s));
         }
         return s;
     }

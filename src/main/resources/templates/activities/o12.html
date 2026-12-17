@@ -17,8 +17,6 @@
 
     <p class="form-code" th:text="#{activities.o12.code}">Образец О12</p>
     <p th:text="#{calls.organizerUnitDefault}">ФИНКИ, УКИМ</p>
-    <p><span th:text="#{activities.programme}">Programme</span>:
-        <strong th:insert="~{fragments :: localized(${d.studyProgram.name}, ${d.studyProgram.nameEn})}"></strong></p>
     <h1 th:text="#{activities.o12.heading}">List of students registered for the annual conference</h1>
     <p th:text="|${d.code} · ${e.academicYear}|">КОНФ-1 · 2026/2027</p>
 
@@ -29,6 +27,7 @@
             <th th:text="#{activities.o12.number}">No.</th>
             <th th:text="#{activities.o12.student}">Student</th>
             <th th:text="#{students.matriculation}">Matriculation no.</th>
+            <th th:text="#{activities.programme}">Programme</th>
             <th th:text="#{activities.noAccount.mentor}">Mentor</th>
             <th th:text="#{activities.my.title}">Title</th>
         </tr>
@@ -38,6 +37,7 @@
             <td th:text="${it.count}">1</td>
             <td th:text="${r.name()}">Марко Николов</td>
             <td th:text="${r.matriculationNumber()}">M-1</td>
+            <td th:text="${r.programme()}">KNI</td>
             <td th:text="${r.mentor()} ?: '—'">Проф. д-р</td>
             <td th:text="${r.title()}">Title</td>
         </tr>

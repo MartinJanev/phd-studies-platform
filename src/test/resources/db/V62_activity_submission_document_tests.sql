@@ -51,19 +51,18 @@ INSERT INTO app_user (id, username, password_hash, full_name, email, role, activ
     (6003, 'koord60', 'x', 'Координатор', 'k60@e.mk', 'COORDINATOR', TRUE);
 INSERT INTO app_user_study_program (app_user_id, study_program_id, assigned_by) VALUES (6003, 601, 'test');
 
-CREATE TEMP VIEW d AS SELECT code, id FROM activity_definition WHERE study_program_id = 601;
+-- The obligations every programme shares (V79)
+CREATE TEMP VIEW d AS SELECT code, id FROM activity_definition;
 
--- Events: open КОНФ-1, СЕМ-1, КОНФ-2 and a second КОНФ-1, plus one of the other programme.
+-- Events: open КОНФ-1, СЕМ-1, КОНФ-2 and a second КОНФ-1.
 INSERT INTO activity_event (id, definition_id, academic_year, submission_deadline) VALUES
     (6011, (SELECT id FROM d WHERE code = 'КОНФ-1'), '2098/2099', TIMESTAMPTZ '2098-03-01 23:59+01'),
     (6012, (SELECT id FROM d WHERE code = 'СЕМ-1'),  '2098/2099', TIMESTAMPTZ '2098-03-01 23:59+01'),
     (6013, (SELECT id FROM d WHERE code = 'КОНФ-2'), '2098/2099', TIMESTAMPTZ '2098-03-01 23:59+01'),
-    (6014, (SELECT id FROM d WHERE code = 'КОНФ-1'), '2099/2100', TIMESTAMPTZ '2099-03-01 23:59+01'),
-    (6015, (SELECT id FROM activity_definition WHERE study_program_id = 602 AND code = 'КОНФ-1'), '2098/2099',
-           TIMESTAMPTZ '2098-03-01 23:59+01');
+    (6014, (SELECT id FROM d WHERE code = 'КОНФ-1'), '2099/2100', TIMESTAMPTZ '2099-03-01 23:59+01');
 SET app.actor_role = 'SP_COUNCIL';
 SET app.actor_user = 'koord60';
-UPDATE activity_event SET status = 'OPEN' WHERE id IN (6011, 6012, 6013, 6014, 6015);
+UPDATE activity_event SET status = 'OPEN' WHERE id IN (6011, 6012, 6013, 6014);
 
 
 SET app.actor_role = 'CANDIDATE';

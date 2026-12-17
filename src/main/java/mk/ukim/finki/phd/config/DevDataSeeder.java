@@ -302,7 +302,8 @@ public class DevDataSeeder implements CommandLineRunner {
                 koordinator.actorRole(), koordinator.getUsername());
 
         java.util.Map<String, mk.ukim.finki.phd.model.activities.ActivityDefinition> byCode = new java.util.HashMap<>();
-        activityDefinitions.findByStudyProgramIdOrderBySemester(kni.getId()).forEach(d -> byCode.put(d.getCode(), d));
+        // The obligations are shared by every programme (V79): one КОНФ-1, one СЕМ-1, ...
+        activityDefinitions.findAllOrdered().forEach(d -> byCode.put(d.getCode(), d));
 
         mk.ukim.finki.phd.model.activities.ActivityEvent konf1 = new mk.ukim.finki.phd.model.activities.ActivityEvent();
         konf1.setDefinition(byCode.get("КОНФ-1"));

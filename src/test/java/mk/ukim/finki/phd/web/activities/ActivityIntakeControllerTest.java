@@ -6,7 +6,6 @@ import mk.ukim.finki.phd.model.activities.ActivityEvent;
 import mk.ukim.finki.phd.model.activities.ActivitySubmission;
 import mk.ukim.finki.phd.model.common.Application;
 import mk.ukim.finki.phd.model.common.Candidate;
-import mk.ukim.finki.phd.model.common.StudyProgram;
 import mk.ukim.finki.phd.model.enrollment.DoctoralStudent;
 import mk.ukim.finki.phd.model.enumerations.ActorRole;
 import mk.ukim.finki.phd.service.activities.ActivitySubmissionService;
@@ -62,10 +61,7 @@ class ActivityIntakeControllerTest {
     }
 
     private static Intake intake(String status, List<String> next) {
-        StudyProgram programme = new StudyProgram();
-        programme.setCode("KNI");
         ActivityDefinition d = new ActivityDefinition();
-        d.setStudyProgram(programme);
         d.setKind("CONFERENCE");
         d.setCode("КОНФ-1");
         ActivityEvent e = new ActivityEvent();
@@ -139,19 +135,20 @@ class ActivityIntakeControllerTest {
 
     private void o12(List<RegisteredStudent> students, long unchecked) {
         ActivityEvent event = intake("ACCEPTED", List.of()).event();
-        event.getDefinition().getStudyProgram().setName("Компјутерски науки и инженерство");
         given(service.o12(eq(9L), any(), any())).willReturn(new O12(event, students, unchecked));
     }
 
     @Test
-    void the_o12_names_the_form_the_programme_and_each_student() throws Exception {
-        o12(List.of(new RegisteredStudent("Марко Николов", "M-1", "д-р Биљана Тојтовска", "Преглед на литературата"),
-                new RegisteredStudent("Бојан Петров", "M-2", null, "Втор труд")), 0);
+    void the_o12_names_the_form_and_each_student_with_their_programme() throws Exception {
+        // One shared conference (V79): students of different programmes on one list.
+        o12(List.of(new RegisteredStudent("Марко Николов", "M-1", "KNI", "д-р Биљана Тојтовска", "Преглед на литературата"),
+                new RegisteredStudent("Бојан Петров", "M-2", "INF", null, "Втор труд")), 0);
 
         mvc.perform(get("/activities/events/9/o12")).andExpect(status().isOk())
                 .andExpect(content().string(containsString("Образец О12")))
                 .andExpect(content().string(containsString("Список на студенти пријавени за годишна конференција")))
-                .andExpect(content().string(containsString("Компјутерски науки и инженерство")))
+                .andExpect(content().string(containsString("<td>KNI</td>")))
+                .andExpect(content().string(containsString("<td>INF</td>")))
                 .andExpect(content().string(containsString("КОНФ-1 · 2098/2099")))
                 .andExpect(content().string(containsString("Марко Николов")))
                 .andExpect(content().string(containsString("M-1")))

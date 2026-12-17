@@ -5,7 +5,7 @@
 <nav th:replace="~{fragments :: nav}"></nav>
 <main class="container" th:with="e=${detail.event()}, d=${detail.event().definition}">
     <p class="backlink"><a th:href="@{/activities}" th:text="#{activities.back}">All events</a></p>
-    <h1 th:text="|${d.code} · ${d.studyProgram.code} · ${e.academicYear}|">КОНФ-1 · KNI · 2026/2027</h1>
+    <h1 th:text="|${d.code} · ${e.academicYear}|">КОНФ-1 · 2026/2027</h1>
 
     <p class="notice" th:if="${noticeKey}" th:text="#{${noticeKey}}"></p>
     <p class="error"  th:if="${errorKey}" th:text="#{${errorKey}}"></p>

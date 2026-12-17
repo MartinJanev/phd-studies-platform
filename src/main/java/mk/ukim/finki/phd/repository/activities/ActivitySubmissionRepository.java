@@ -24,7 +24,7 @@ public interface ActivitySubmissionRepository extends JpaRepository<ActivitySubm
     List<ActivitySubmission> findForIntake(@Param("eventId") Long eventId);
 
     @Query("""
-            select s from ActivitySubmission s join fetch s.event e join fetch e.definition d join fetch d.studyProgram
+            select s from ActivitySubmission s join fetch s.event e join fetch e.definition d
             join fetch s.student st join fetch st.application a join fetch a.candidate
             where s.id = :id
             """)
@@ -32,7 +32,7 @@ public interface ActivitySubmissionRepository extends JpaRepository<ActivitySubm
 
     /** A42.3e: the submissions that have, or need, a commission — accepted or further along. */
     @Query("""
-            select s from ActivitySubmission s join fetch s.event e join fetch e.definition d join fetch d.studyProgram
+            select s from ActivitySubmission s join fetch s.event e join fetch e.definition d
             join fetch s.student st join fetch st.application a join fetch a.candidate
             where s.status in ('ACCEPTED', 'UNDER_REVIEW', 'CHANGES_REQUESTED', 'REVIEWED', 'PASSED', 'NOT_PASSED')
             order by e.academicYear desc, d.semester, a.candidate.lastName, s.id

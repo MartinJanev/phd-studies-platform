@@ -81,7 +81,7 @@ public class ConferenceSessionServiceImpl implements ConferenceSessionService {
         Set<Long> sitting = Set.copyOf(outcomes.eventsWhereMember(acting.getId()));
         return events.findConferenceSessions().stream()
                 .filter(e -> sitting.contains(e.getId()) || organiser(e, role, actorUser))
-                .map(e -> new SessionRow(e.getId(), e.getDefinition().getCode(), e.getDefinition().getStudyProgram().getCode(),
+                .map(e -> new SessionRow(e.getId(), e.getDefinition().getCode(),
                         e.getAcademicYear(), e.getHeldOn(), e.getVenue(), e.getStatus()))
                 .toList();
     }
@@ -154,8 +154,11 @@ public class ConferenceSessionServiceImpl implements ConferenceSessionService {
         } else {
             AppUser acting = staff(role, actorUser);
             boolean mine = members.stream().anyMatch(m -> m.getUser().getId().equals(acting.getId()));
-            if (!mine && !organiser(s.getEvent(), role, actorUser)) {
-                throw new AccessDeniedException("neither an organiser nor on this commission");
+            // The записник is one student's: an organiser reads it for the students of their programmes (V79).
+            boolean organiserOfStudent = events.organises(role.name()) && programmeAccess.scopeOf(role, actorUser)
+                    .covers(s.getStudent().getApplication().getCallStudyProgram().getStudyProgram().getId());
+            if (!mine && !organiserOfStudent) {
+                throw new AccessDeniedException("neither an organiser of the student's programme nor on this commission");
             }
         }
 
@@ -164,7 +167,8 @@ public class ConferenceSessionServiceImpl implements ConferenceSessionService {
                 .stream().filter(h -> s.getStatus().equals(h.getToStatus()))
                 .map(h -> h.getChangedAt()).reduce((a, b) -> b).orElse(null);
         ActivityEvent e = s.getEvent();
-        return new Minutes(s.getId(), e.getDefinition().getStudyProgram().getName(), e.getDefinition().getCode(),
+        return new Minutes(s.getId(), s.getStudent().getApplication().getCallStudyProgram().getStudyProgram().getName(),
+                e.getDefinition().getCode(),
                 e.getDefinition().getOrdinal(), e.getDefinition().getSemester(), e.getDefinition().getEcts(),
                 e.getAcademicYear(), e.getHeldOn(), e.getVenue(), studentName(s),
                 s.getStudent().getMatriculationNumber(), s.getTitle(), s.getAgendaPosition(),
@@ -267,10 +271,13 @@ public class ConferenceSessionServiceImpl implements ConferenceSessionService {
         return users.findByUsernameIgnoreCase(actorUser).orElseThrow(() -> new AccessDeniedException("no account"));
     }
 
-    /** An organiser: a role with event-lifecycle edges (V59), acting on its programmes (V36). */
+    /**
+     * An organiser: a role with event-lifecycle edges (V59), acting on some programme (V36). The
+     * conference is shared by every programme (V79), so any of them will do.
+     */
     private boolean organiser(ActivityEvent event, ActorRole role, String actorUser) {
         return events.organises(role.name())
-                && programmeAccess.scopeOf(role, actorUser).covers(event.getDefinition().getStudyProgram().getId());
+                && programmeAccess.scopeOf(role, actorUser).coversAny();
     }
 
     private ActivityEvent sessionEvent(Long eventId) {

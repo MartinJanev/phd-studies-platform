@@ -63,7 +63,7 @@ public interface ActivitySubmissionService {
     record O12(ActivityEvent event, List<RegisteredStudent> students, long unchecked) {}
 
     /** @param mentor null when the досие names none */
-    record RegisteredStudent(String name, String matriculationNumber, String mentor, String title) {}
+    record RegisteredStudent(String name, String matriculationNumber, String programme, String mentor, String title) {}
 
     // ---- A42.2d: the student's own screen ------------------------------------------
     // The student acts as CANDIDATE on their own submissions, which is the one role this

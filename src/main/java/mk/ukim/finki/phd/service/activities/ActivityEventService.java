@@ -13,8 +13,9 @@ import java.util.Map;
 
 /**
  * The organiser's side of Art. 42 events (A42.1d): create, edit while DRAFT, and step the
- * lifecycle of diagram A.1. Every call names the actor; a role bound to programmes (V36)
- * sees and acts on its own programmes only, and is refused (AccessDeniedException) elsewhere.
+ * lifecycle of diagram A.1. Every call names the actor. A seminar or conference is shared by
+ * every programme (V79), so a role bound to programmes (V36) organises all of them once it has
+ * any programme, and is refused (AccessDeniedException) with none.
  */
 public interface ActivityEventService {
 

@@ -13,7 +13,7 @@
                 <span th:text="${e.venue}"></span>
                 <span class="tag" th:if="${e.held}" th:text="#{activityEventStatus.HELD}"></span>
             </div>
-            <h3><span th:text="|${e.code} · ${e.year} · |"></span><span th:replace="~{fragments :: localized(${e.programme}, ${e.programmeEn})}"></span></h3>
+            <h3 th:text="|${e.code} · ${e.year}|"></h3>
             <p class="hint" th:if="${row.value.isEmpty()}" th:text="#{home.agenda.noTalks}"></p>
             <ol th:unless="${row.value.isEmpty()}">
                 <li th:each="talk : ${row.value}">

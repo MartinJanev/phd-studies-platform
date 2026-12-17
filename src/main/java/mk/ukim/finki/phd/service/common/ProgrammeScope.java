@@ -24,6 +24,21 @@ public record ProgrammeScope(boolean unrestricted, Set<Long> studyProgramIds) {
         return unrestricted || studyProgramIds.contains(studyProgramId);
     }
 
+    /**
+     * Whether the actor acts on some programme: what a seminar or conference, shared by every
+     * programme, asks of its organiser (V79, actor_acts_on_any_programme).
+     */
+    public boolean coversAny() {
+        return unrestricted || !studyProgramIds.isEmpty();
+    }
+
+    /** {@link #coversAny()}, refusing rather than answering. Spring Security answers it as 403. */
+    public void requireAny() {
+        if (!coversAny()) {
+            throw new AccessDeniedException("not assigned to any study programme");
+        }
+    }
+
     /** For a single record: refuse rather than filter. Spring Security answers it as 403. */
     public void require(Long studyProgramId) {
         if (!covers(studyProgramId)) {

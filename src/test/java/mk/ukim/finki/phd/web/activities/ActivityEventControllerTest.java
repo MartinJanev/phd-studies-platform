@@ -3,7 +3,6 @@ package mk.ukim.finki.phd.web.activities;
 import mk.ukim.finki.phd.config.SecurityConfig;
 import mk.ukim.finki.phd.model.activities.ActivityDefinition;
 import mk.ukim.finki.phd.model.activities.ActivityEvent;
-import mk.ukim.finki.phd.model.common.StudyProgram;
 import mk.ukim.finki.phd.model.enumerations.ActivityEventStatus;
 import mk.ukim.finki.phd.model.enumerations.ActorRole;
 import mk.ukim.finki.phd.model.exceptions.TransitionNotAllowedException;
@@ -65,12 +64,8 @@ class ActivityEventControllerTest {
     }
 
     private static ActivityEvent konf1(String status) {
-        StudyProgram programme = new StudyProgram();
-        programme.setId(1L);
-        programme.setCode("KNI");
         ActivityDefinition d = new ActivityDefinition();
         d.setId(3L);
-        d.setStudyProgram(programme);
         d.setKind("CONFERENCE");
         d.setCode("КОНФ-1");
         d.setSemester((short) 2);
@@ -179,8 +174,8 @@ class ActivityEventControllerTest {
     }
 
     @Test
-    void an_event_of_another_programme_is_forbidden() throws Exception {
-        given(service.detail(eq(9L), any(), any())).willThrow(new AccessDeniedException("other programme"));
+    void an_organiser_without_a_programme_is_forbidden() throws Exception {
+        given(service.detail(eq(9L), any(), any())).willThrow(new AccessDeniedException("no programme"));
         mvc.perform(get("/activities/events/9")).andExpect(status().isForbidden());
     }
 

@@ -11,27 +11,27 @@ import java.util.Optional;
 public interface ActivityEventRepository extends JpaRepository<ActivityEvent, Long> {
 
     @Query("""
-            select e from ActivityEvent e join fetch e.definition d join fetch d.studyProgram
+            select e from ActivityEvent e join fetch e.definition d
             order by e.academicYear desc, d.semester, e.id
             """)
     List<ActivityEvent> findAllOrdered();
 
     @Query("""
-            select e from ActivityEvent e join fetch e.definition d join fetch d.studyProgram
-            where d.studyProgram.id = :programId and e.status = 'OPEN'
+            select e from ActivityEvent e join fetch e.definition d
+            where e.status = 'OPEN'
             order by d.semester
             """)
-    List<ActivityEvent> findOpenForProgramme(@Param("programId") Long programId);
+    List<ActivityEvent> findOpen();
 
     @Query("""
-            select e from ActivityEvent e join fetch e.definition d join fetch d.studyProgram
+            select e from ActivityEvent e join fetch e.definition d
             left join fetch e.schoolRepresentative where e.id = :id
             """)
     Optional<ActivityEvent> findForDisplay(@Param("id") Long id);
 
     /** A42.5b: conferences whose agenda is published, held or archived, the newest first. */
     @Query("""
-            select e from ActivityEvent e join fetch e.definition d join fetch d.studyProgram
+            select e from ActivityEvent e join fetch e.definition d
             where d.kind = 'CONFERENCE' and e.status in ('PUBLISHED', 'HELD', 'ARCHIVED')
             order by e.heldOn desc nulls last, e.id desc
             """)

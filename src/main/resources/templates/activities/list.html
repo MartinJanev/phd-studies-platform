@@ -15,7 +15,6 @@
     <table th:unless="${events.isEmpty()}">
         <thead>
         <tr>
-            <th th:text="#{activities.programme}">Programme</th>
             <th th:text="#{activities.activity}">Activity</th>
             <th th:text="#{activities.year}">Year</th>
             <th th:text="#{activities.status}">Status</th>
@@ -25,7 +24,6 @@
         </thead>
         <tbody>
         <tr th:each="e : ${events}">
-            <td th:text="${e.definition.studyProgram.code}">KNI</td>
             <td th:text="${e.definition.code}">КОНФ-1</td>
             <td th:text="${e.academicYear}">2026/2027</td>
             <td th:text="#{'activityEventStatus.' + ${e.status}}">Open</td>
@@ -35,12 +33,11 @@
         </tbody>
     </table>
 
-    <h2 th:text="#{activities.definitions}">Obligations per programme</h2>
+    <h2 th:text="#{activities.definitions}">Obligations</h2>
     <p class="hint" th:text="#{activities.definitions.hint}">Art. 42: 18 ECTS in all.</p>
     <table>
         <thead>
         <tr>
-            <th th:text="#{activities.programme}">Programme</th>
             <th th:text="#{activities.activity}">Activity</th>
             <th th:text="#{activities.kind}">Kind</th>
             <th th:text="#{activities.semester}">Semester</th>
@@ -52,7 +49,6 @@
         </thead>
         <tbody>
         <tr th:each="d : ${definitions}">
-            <td th:text="${d.studyProgram.code}">KNI</td>
             <td th:text="${d.code}">КОНФ-1</td>
             <td th:text="#{'activityKind.' + ${d.kind}}">Conference</td>
             <td th:text="${d.semester}">2</td>

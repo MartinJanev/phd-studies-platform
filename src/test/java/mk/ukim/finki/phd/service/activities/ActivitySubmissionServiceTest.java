@@ -361,7 +361,7 @@ class ActivitySubmissionServiceTest {
 
         var before = service.o12(konf1, ActorRole.COORDINATOR, "koordinator");
         assertThat(before.students()).containsExactly(new ActivitySubmissionService.RegisteredStudent(
-                "Марко Николов", "M-1", "д-р О12 Ментор", "Преглед на литературата"));
+                "Марко Николов", "M-1", "INF", "д-р О12 Ментор", "Преглед на литературата"));
         assertThat(before.unchecked()).isEqualTo(1);
 
         service.accept(bojans, ActorRole.COORDINATOR, "koordinator");

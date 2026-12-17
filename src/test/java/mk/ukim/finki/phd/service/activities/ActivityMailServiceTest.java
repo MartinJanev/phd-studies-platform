@@ -121,8 +121,6 @@ class ActivityMailServiceTest {
                    (5,5,'M-5','ENDED','BY_LAW');
             """);
         });
-        // The programmes' trigger was off too (V58).
-        jdbc.execute("SELECT seed_activity_definitions(id) FROM study_program");
     }
 
     // ---- Mentors without an account (E3) --------------------------------------------
@@ -151,7 +149,7 @@ class ActivityMailServiceTest {
     private long draftKonf1(String academicYear) {
         return jdbc.queryForObject("""
             INSERT INTO activity_event (definition_id, academic_year)
-            SELECT id, ? FROM activity_definition WHERE study_program_id = 1 AND code = 'КОНФ-1' RETURNING id
+            SELECT id, ? FROM activity_definition WHERE code = 'КОНФ-1' RETURNING id
             """, Long.class, academicYear);
     }
 
@@ -167,13 +165,14 @@ class ActivityMailServiceTest {
     }
 
     @Test
-    void opening_an_event_mails_the_programme_s_enrolled_students_and_their_mentors() {
+    void opening_a_shared_event_mails_the_enrolled_students_of_every_programme_and_their_mentors() {
         long event = draftKonf1("2097/2098");
         open(event, DEADLINE);
 
-        // Not vera (KNI), goran (on hold), dana (ended); Bojan's mentor has no account.
-        assertThat(mailed(event)).containsExactly("ana", "bojan", "m.active");
-        assertThat(jdbc.queryForObject("SELECT count(*) FROM in_app_notice WHERE source_id = ?", Long.class, event)).isEqualTo(3);
+        // Vera (KNI) too: the event is shared (V79). Not goran (on hold), dana (ended); the mentor
+        // of Bojan and Vera has no account.
+        assertThat(mailed(event)).containsExactly("ana", "bojan", "m.active", "vera");
+        assertThat(jdbc.queryForObject("SELECT count(*) FROM in_app_notice WHERE source_id = ?", Long.class, event)).isEqualTo(4);
         assertThat(jdbc.queryForMap("""
                 SELECT params->>'kind' AS kind, params->>'ordinal' AS ordinal, params->>'academicYear' AS year,
                        params->>'deadline' AS deadline FROM notification_outbox LIMIT 1
@@ -187,7 +186,8 @@ class ActivityMailServiceTest {
         place(earlier, 1, "PASSED");
         place(earlier, 2, "WITHDRAWN");
         open(event, DEADLINE);
-        assertThat(mailed(event)).containsExactly("bojan");
+        // Ana has passed; Bojan withdrew; Vera (KNI) has not applied to the shared obligation yet.
+        assertThat(mailed(event)).containsExactly("bojan", "vera");
     }
 
     @Test
@@ -254,9 +254,10 @@ class ActivityMailServiceTest {
     }
 
     @Test
-    void refuses_another_programme_s_coordinator() {
+    void the_shared_event_s_mails_are_any_coordinator_s_but_not_one_without_a_programme() {
         mails();
-        assertThatThrownBy(() -> service.deliveries(event, COORDINATOR, "k.kni"))
+        assertThat(service.deliveries(event, COORDINATOR, "k.kni")).hasSize(5);
+        assertThatThrownBy(() -> service.deliveries(event, COORDINATOR, "nobody"))
                 .isInstanceOf(AccessDeniedException.class);
     }
 }

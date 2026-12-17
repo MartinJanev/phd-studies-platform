@@ -93,7 +93,7 @@ INSERT INTO app_user (id, username, password_hash, full_name, email, role, activ
     (7307, 'strucen73b','x', 'Друг член',    'p2@e.mk',   'DOCTORAL_BOARD', TRUE);
 INSERT INTO app_user_study_program (app_user_id, study_program_id, assigned_by) VALUES (7304, 731, 'test'), (7308, 732, 'test');
 
-CREATE TEMP VIEW d AS SELECT code, id FROM activity_definition WHERE study_program_id = 731;
+CREATE TEMP VIEW d AS SELECT code, id FROM activity_definition;   -- shared by every programme (V79)
 
 -- An open СЕМ-1 and an open КОНФ-1.
 INSERT INTO activity_event (id, definition_id, academic_year, submission_deadline) VALUES

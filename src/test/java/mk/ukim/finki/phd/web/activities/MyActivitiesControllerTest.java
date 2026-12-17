@@ -4,7 +4,6 @@ import mk.ukim.finki.phd.config.SecurityConfig;
 import mk.ukim.finki.phd.model.activities.ActivityDefinition;
 import mk.ukim.finki.phd.model.activities.ActivityEvent;
 import mk.ukim.finki.phd.model.activities.ActivitySubmission;
-import mk.ukim.finki.phd.model.common.StudyProgram;
 import mk.ukim.finki.phd.model.enumerations.ActorRole;
 import mk.ukim.finki.phd.model.exceptions.TransitionNotAllowedException;
 import mk.ukim.finki.phd.service.activities.ActivitySubmissionService;
@@ -63,11 +62,8 @@ class MyActivitiesControllerTest {
     }
 
     private static ActivityDefinition konf1() {
-        StudyProgram p = new StudyProgram();
-        p.setCode("KNI");
         ActivityDefinition d = new ActivityDefinition();
         d.setId(1L);
-        d.setStudyProgram(p);
         d.setKind("CONFERENCE");
         d.setCode("КОНФ-1");
         d.setSemester((short) 2);

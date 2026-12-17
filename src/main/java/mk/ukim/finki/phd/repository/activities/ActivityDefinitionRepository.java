@@ -8,11 +8,7 @@ import java.util.List;
 
 public interface ActivityDefinitionRepository extends JpaRepository<ActivityDefinition, Long> {
 
-    @Query("""
-            select d from ActivityDefinition d join fetch d.studyProgram p
-            order by p.code, d.semester
-            """)
+    /** The five obligations every programme shares (V79), in semester order. */
+    @Query("select d from ActivityDefinition d order by d.semester")
     List<ActivityDefinition> findAllOrdered();
-
-    List<ActivityDefinition> findByStudyProgramIdOrderBySemester(Long studyProgramId);
 }

@@ -63,7 +63,8 @@ public class CommissionServiceImpl implements CommissionService {
                         .collect(Collectors.toMap(c -> c.getSubmission().getId(), Commission::getStatus));
         return visible.stream().map(s -> new OverviewRow(s.getId(), studentName(s), s.getTitle(),
                 s.getEvent().getDefinition().getCode(), kind(s), s.getEvent().getAcademicYear(),
-                s.getEvent().getDefinition().getStudyProgram().getCode(), s.getStatus(), status.get(s.getId())))
+                s.getStudent().getApplication().getCallStudyProgram().getStudyProgram().getCode(), s.getStatus(),
+                status.get(s.getId())))
                 .toList();
     }
 
@@ -168,8 +169,9 @@ public class CommissionServiceImpl implements CommissionService {
         if (!events.organises(role.name())) {
             return s -> false;
         }
+        // The event is shared (V79); an organiser acts for the students of their programmes.
         var scope = programmeAccess.scopeOf(role, acting.getUsername());
-        return s -> scope.covers(s.getEvent().getDefinition().getStudyProgram().getId());
+        return s -> scope.covers(s.getStudent().getApplication().getCallStudyProgram().getStudyProgram().getId());
     }
 
     private ActivitySubmission readable(Long submissionId, ActorRole role, String actorUser) {

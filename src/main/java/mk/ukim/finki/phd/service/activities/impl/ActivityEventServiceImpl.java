@@ -18,7 +18,6 @@ import mk.ukim.finki.phd.service.activities.ActivityNotifications;
 import mk.ukim.finki.phd.service.common.NotificationService;
 import mk.ukim.finki.phd.service.common.NotificationService.Recipient;
 import mk.ukim.finki.phd.service.common.ProgrammeAccess;
-import mk.ukim.finki.phd.service.common.ProgrammeScope;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
@@ -60,16 +59,13 @@ public class ActivityEventServiceImpl implements ActivityEventService {
     @Override
     @Transactional(readOnly = true)
     public List<ActivityDefinition> definitions(ActorRole role, String actorUser) {
-        ProgrammeScope scope = programmeAccess.scopeOf(role, actorUser);
-        return definitions.findAllOrdered().stream().filter(d -> scope.covers(d.getStudyProgram().getId())).toList();
+        return programmeAccess.scopeOf(role, actorUser).coversAny() ? definitions.findAllOrdered() : List.of();
     }
 
     @Override
     @Transactional(readOnly = true)
     public List<ActivityEvent> events(ActorRole role, String actorUser) {
-        ProgrammeScope scope = programmeAccess.scopeOf(role, actorUser);
-        return events.findAllOrdered().stream()
-                .filter(e -> scope.covers(e.getDefinition().getStudyProgram().getId())).toList();
+        return programmeAccess.scopeOf(role, actorUser).coversAny() ? events.findAllOrdered() : List.of();
     }
 
     @Override
@@ -99,7 +95,7 @@ public class ActivityEventServiceImpl implements ActivityEventService {
     public Long create(Long definitionId, String academicYear, ActorRole role, String actorUser) {
         ActivityDefinition definition = definitions.findById(definitionId)
                 .orElseThrow(() -> new IllegalArgumentException("activities.error.noDefinition"));
-        programmeAccess.scopeOf(role, actorUser).require(definition.getStudyProgram().getId());
+        programmeAccess.scopeOf(role, actorUser).requireAny();
         ActivityEvent event = new ActivityEvent();
         event.setDefinition(definition);
         event.setAcademicYear(academicYear == null ? null : academicYear.strip());
@@ -156,10 +152,11 @@ public class ActivityEventServiceImpl implements ActivityEventService {
                 LocalDateTime.ofInstant(event.getSubmissionDeadline(), ZoneId.systemDefault())), recipients);
     }
 
+    /** The event, if this actor organises: a seminar or conference is shared by every programme (V79). */
     private ActivityEvent scoped(Long eventId, ActorRole role, String actorUser) {
         ActivityEvent event = events.findForDisplay(eventId)
                 .orElseThrow(() -> new IllegalArgumentException("activities.error.noEvent"));
-        programmeAccess.scopeOf(role, actorUser).require(event.getDefinition().getStudyProgram().getId());
+        programmeAccess.scopeOf(role, actorUser).requireAny();
         return event;
     }
 }

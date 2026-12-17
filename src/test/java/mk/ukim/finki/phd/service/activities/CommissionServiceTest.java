@@ -118,7 +118,7 @@ class CommissionServiceTest {
         long event = jdbc.queryForObject("""
             INSERT INTO activity_event (definition_id, academic_year, submission_deadline)
             SELECT id, '2098/2099', TIMESTAMPTZ '2098-03-01 22:59Z' FROM activity_definition
-             WHERE code = ? AND study_program_id = 1
+             WHERE code = ?
             RETURNING id""", Long.class, code);
         long id = jdbc.queryForObject("""
             INSERT INTO activity_submission (doctoral_student_id, event_id, title, page_count)
