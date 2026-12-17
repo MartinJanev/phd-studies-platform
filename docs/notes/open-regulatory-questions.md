@@ -729,6 +729,30 @@ reading: the table below.**
   list and enter the date and its претставник. Both steps are additive: the event keeps its statuses.
 - If the date and the претставник should not be recorded at all, SCHEDULED stops requiring them.
 
+
+## 28. How is a payment proven, and who records it?
+
+**Status: open. Encoded reading (V81): the служба records a payment once it has confirmed it,
+and nothing else counts as paid.**
+
+Art. 88(1) says doctoral students pay школарина, and Art. 74(3) and 76(6) name reduced fees for
+re-enrolment. Nothing says how a payment is proven or who keeps the record. The служба keeps the
+матична книга (Art. 89), so V81 gives it the record: it enters the amount, the date and the
+number of the уплатница or bank statement, and the database stamps who did. A recorded payment
+is never edited; a mistake is corrected through `app.admin_override`. The fee schedule on the
+конкурс (`call_study_program.tuition_amount`) is not a payment, and the system collects no money.
+
+Possible answers:
+- **A.** As encoded: the служба confirms and enters each payment.
+- **B.** The faculty's finance office exports confirmed payments, and the system imports them,
+  matched by матичен број.
+- **C.** Instalments: a semester's fee is paid in parts, so "paid" means the sum reaches the
+  amount owed, which then has to be recorded per student.
+
+**What breaks if wrong:** B adds an import screen that writes the same table; who may record is
+a row in `student_record_keeper`. C needs the amount owed per student and semester, and changes
+when the homepage stops reminding (PSF-75): today one confirmed semester fee clears it.
+
 ---
 
 ## 15. The doctoral student's status: what RC.15 had to assume

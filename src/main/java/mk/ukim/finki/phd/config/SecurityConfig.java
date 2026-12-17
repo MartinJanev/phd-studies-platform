@@ -70,6 +70,9 @@ public class SecurityConfig {
                 // Статус на студент (RC.15). Art. 77(3) and 76(3) give the decisions to the
                 // совет; the coordinator is let in on the same footing as for /calls.
                 .requestMatchers("/students/**").hasAnyRole("COORDINATOR", "SP_COUNCIL", "SYSTEM_ADMIN")
+                // The student file's records the служба keeps (Art. 89): confirmed payments (PSF-74).
+                // Who may record them is student_record_keeper (V81); the administrator may look.
+                .requestMatchers("/records/**").hasAnyRole("ADMIN_OFFICE", "SYSTEM_ADMIN")
                 // Mentors no notification reaches (A42.8f): the administrator opens the accounts, so this
                 // one page is theirs too. Must precede the wider /activities/** below.
                 .requestMatchers("/activities/mentors-without-account").hasAnyRole("COORDINATOR", "SYSTEM_ADMIN")

@@ -457,6 +457,16 @@ what still bites:
 - **RC.15–RC.17 are modules, not fixes.** Don't start them before the design is agreed. They change `doctoral_student`, which A42.0d and slice 8 also touch.
 - **RC.3 is the quickest legal fix.** It is templates only, but it touches several screens other people own; announce it in the group chat.
 
+### Student self-service: progress, payments and reminders (Jira PSF-77)
+
+What a doctoral student can answer from their own account: what have I completed, what have I
+paid, what do I still have to do. The служба keeps the records behind it at `/records`; the
+student reads them at `/my/**`.
+
+| ☐ | # | Task | Size | Blocked by | Files |
+|---|---|---|---|---|---|
+| ✅ | **SS.1** | **Payments** (PSF-74). The служба records a payment once it has confirmed it; the student reads their own history at `/my/payments`, most recent first. *Done (V81):* `student_payment`, recorded only by a role in `student_record_keeper` (seeded `ADMIN_OFFICE`), stamped with the account and never edited except through `app.admin_override`. The fee schedule is not a payment. Assumption, `open-regulatory-questions.md` #28 | S | – | `db/migration/`, `web/enrollment/` |
+
 ### Slice 8 — Art. 42: докторски семинари и годишни конференции
 
 > **Not started.** Two seminars (semesters III, V; 3 ECTS each) and three annual conferences

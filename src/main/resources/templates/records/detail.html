@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="mk" th:lang="${#locale.language}">
+<head th:replace="~{fragments :: head}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container" th:with="s=${student}">
+    <p class="backlink"><a th:href="@{/records}" th:text="#{records.back}">All students</a></p>
+    <h1 th:text="${s.name}">Марко Николов</h1>
+    <p><span th:text="|${s.matriculation} · ${s.programme} · |"></span><span th:text="#{'studentStatus.' + ${s.status}}"></span></p>
+
+    <p class="notice" th:if="${noticeKey}" th:text="#{${noticeKey}}"></p>
+    <p class="error"  th:if="${errorKey}" th:text="#{${errorKey}}"></p>
+
+    <section id="payments">
+        <h2 th:text="#{payments.heading}">Payments</h2>
+        <p class="hint" th:if="${payments.isEmpty()}" th:text="#{payments.empty}"></p>
+        <table th:replace="~{candidate/payments :: paymentTable(${payments})}"></table>
+
+        <p class="hint" th:unless="${kept.contains('PAYMENT')}" th:text="#{records.notKeeper}"></p>
+        <details class="publication" th:if="${kept.contains('PAYMENT')}">
+            <summary th:text="#{records.payment.add}">Record a confirmed payment</summary>
+            <p class="hint" th:text="#{records.payment.hint}"></p>
+            <form method="post" th:action="@{/records/{id}/payments(id=${s.id})}">
+                <label for="purpose" th:text="#{payments.what}"></label>
+                <select id="purpose" name="purpose" required>
+                    <option value="SEMESTER_FEE" th:text="#{payments.purpose.fee}"></option>
+                    <option value="OTHER" th:text="#{payments.purpose.other}"></option>
+                </select>
+                <label for="semester" th:text="#{students.semester}"></label>
+                <select id="semester" name="semester">
+                    <option value="" th:text="#{records.payment.noSemester}"></option>
+                    <option th:each="n : ${#numbers.sequence(1,6)}" th:value="${n}" th:text="${n}"
+                            th:selected="${s.semester == n}"></option>
+                </select>
+                <label for="description" th:text="#{records.payment.description}"></label>
+                <input id="description" name="description" maxlength="255">
+                <label for="amount" th:text="#{payments.amount}"></label>
+                <input id="amount" name="amount" type="number" min="0.01" step="0.01" required>
+                <label for="currency" th:text="#{records.payment.currency}"></label>
+                <input id="currency" name="currency" value="MKD" maxlength="3" pattern="[A-Za-z]{3}" required>
+                <label for="paidOn" th:text="#{payments.paidOn}"></label>
+                <input id="paidOn" name="paidOn" type="date" th:max="${today}" required>
+                <label for="reference" th:text="#{payments.reference}"></label>
+                <input id="reference" name="reference" maxlength="64" required>
+                <button type="submit" th:text="#{records.payment.save}">Save</button>
+            </form>
+        </details>
+    </section>
+</main>
+</body>
+</html>
