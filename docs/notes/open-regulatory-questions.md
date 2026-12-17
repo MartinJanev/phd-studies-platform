@@ -778,6 +778,29 @@ Two further readings, not in the proposal:
 instead of deleting it, changes how V63/V67 carry out a drop. Q18 (a) needs a back-fill and a
 trigger on enrolment.
 
+
+## 30. What must a student be reminded of, and by when?
+
+**Status: open. Encoded reading (PSF-75): remind only of what the records can prove is still
+open, with no deadline, and no exam registration.**
+
+The homepage reminds a studying student of a semester's tuition with no confirmed payment
+(#28) and of a course not completed and not enrolled again (Art. 74(2), #29). Three things the
+ticket asks for have no source:
+
+- **Due dates.** Neither the Правилник nor the конкурс gives a date by which a semester's
+  tuition is paid, or by which a course is enrolled again, so no reminder shows one and none
+  says "overdue".
+- **Exam registration.** The Правилник says only that the student „ги положи сите испити“
+  (Art. 76(1)); exam periods and registration are the faculty's, outside the system. Nothing is
+  shown.
+- **Enrolling a semester.** Who records a new semester is A42.0d (V71). The tuition reminder
+  follows the semester recorded there.
+
+**What breaks if wrong:** a due date is a column on the конкурс or a calendar table, read by the
+reminder query. Exam registration needs exam periods and a registration per attempt: a table
+next to `course_attempt` (V82), and one more `UNION` branch in the reminders.
+
 ---
 
 ## 15. The doctoral student's status: what RC.15 had to assume

@@ -18,12 +18,14 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.util.List;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * The student file through the real guards: payments (PSF-74, V81) and course results (RC.17b, V82).
+ * The student file through the real guards: payments (PSF-74, V81), course results (RC.17b, V82), the
+ * student's overview (PSF-72) and homepage reminders (PSF-75).
  * Марко and Ива are enrolled in INF in semester I, each with signed Етика (3 ECTS) and Методологија;
  * sluzba is the служба, koordinator a coordinator who keeps no records.
  */
@@ -224,6 +226,44 @@ class StudentRecordsServiceTest {
         assertThat(iva.activities()).allSatisfy(a -> assertThat(a.state()).isEqualTo("OUTSTANDING"));
         assertThat(iva.earned()).isEqualByComparingTo("0");
         assertThat(records.myStudies("sluzba")).isEmpty();
+    }
+
+    List<String> remindersOf(String username) {
+        return records.reminders(username).values().stream().flatMap(List::stream)
+                .map(r -> r.studentId() + ":" + r.kind() + ":" + (r.kind().equals("FEE") ? r.semester() : r.course()))
+                .toList();
+    }
+
+    @Test
+    void each_reminder_disappears_once_the_office_records_what_it_asks_for() {
+        assertThat(remindersOf("marko")).containsExactly("1:FEE:1");
+        assertThat(remindersOf("iva")).as("each sees only their own").containsExactly("2:FEE:1");
+
+        records.recordPayment(1, new NewPayment("OTHER", (short) 1, "Друго", BigDecimal.TEN, "MKD",
+                LocalDate.of(2026, 10, 1), "UP-0"), OFFICE, "sluzba");
+        assertThat(remindersOf("marko")).as("another payment is not the tuition").containsExactly("1:FEE:1");
+        records.recordPayment(1, fee(1, "UP-1", LocalDate.of(2026, 10, 1)), OFFICE, "sluzba");
+        assertThat(remindersOf("marko")).isEmpty();
+
+        records.recordResult(1, 11, "NOT_COMPLETED", null, "ЗАП-1", OFFICE, "sluzba");
+        assertThat(remindersOf("marko")).containsExactly("1:REENROL:T-1 Етика");
+        moveToSemester(2);
+        assertThat(remindersOf("marko")).as("a new semester, a new tuition; no duplicates")
+                .containsExactly("1:FEE:2", "1:REENROL:T-1 Етика");
+        records.reenrol(1, 11, OFFICE, "sluzba");
+        records.recordPayment(1, fee(2, "UP-2", LocalDate.of(2026, 10, 1)), OFFICE, "sluzba");
+        assertThat(remindersOf("marko")).isEmpty();
+        assertThat(remindersOf("iva")).containsExactly("2:FEE:1");
+        assertThat(remindersOf("sluzba")).isEmpty();
+    }
+
+    @Test
+    void a_student_on_hold_is_not_reminded() {
+        new TransactionTemplate(txManager).executeWithoutResult(tx -> {
+            jdbc.execute("SET LOCAL session_replication_role = replica");
+            jdbc.update("UPDATE doctoral_student SET academic_status = 'ON_HOLD' WHERE id = 2");
+        });
+        assertThat(remindersOf("iva")).isEmpty();
     }
 
     @Test

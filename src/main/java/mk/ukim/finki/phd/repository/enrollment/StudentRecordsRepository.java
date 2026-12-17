@@ -193,6 +193,37 @@ public class StudentRecordsRepository {
                 rs.getBigDecimal("ects"), rs.getObject("submission_id", Long.class), rs.getString("status")), studentId);
     }
 
+    /** Something the student still has to do. FEE names a semester, REENROL a course. */
+    public record Reminder(long studentId, String kind, Short semester, String course) {}
+
+    /**
+     * PSF-75, from the records only. A semester's tuition with no confirmed payment (V81), and a course
+     * not completed and not enrolled again (V82, Art. 74(2)). Each disappears once the служба records
+     * the payment or the re-enrolment. Only for a student who is studying.
+     */
+    public List<Reminder> reminders(String username) {
+        return jdbc.query("""
+                WITH mine AS (
+                    SELECT st.id, st.current_semester, a.id AS application_id
+                      FROM app_user u JOIN application a ON a.candidate_id = u.candidate_id
+                      JOIN doctoral_student st ON st.application_id = a.id
+                     WHERE lower(u.username) = lower(?) AND u.active AND st.academic_status = 'ENROLLED_DOCTORAL')
+                SELECT m.id, 'FEE' AS kind, m.current_semester AS semester, NULL AS course, 0 AS sort
+                  FROM mine m
+                 WHERE m.current_semester IS NOT NULL
+                   AND NOT EXISTS (SELECT 1 FROM student_payment f WHERE f.doctoral_student_id = m.id
+                                      AND f.purpose = 'SEMESTER_FEE' AND f.semester = m.current_semester)
+                UNION ALL
+                SELECT m.id, 'REENROL', NULL, concat_ws(' ', c.code, c.name), e.semester
+                  FROM mine m JOIN student_course_enrolment e ON e.application_id = m.application_id
+                  JOIN course c ON c.id = e.course_id
+                  JOIN LATERAL (SELECT t.outcome FROM course_attempt t WHERE t.enrolment_id = e.id
+                                 ORDER BY t.attempt_no DESC LIMIT 1) last ON last.outcome = 'NOT_COMPLETED'
+                 ORDER BY 1, 5, 4
+                """, (rs, i) -> new Reminder(rs.getLong("id"), rs.getString("kind"),
+                rs.getObject("semester", Short.class), rs.getString("course")), username);
+    }
+
     /** {@code SET LOCAL} for the guards, on the transaction's connection. */
     public void actAs(String role, String username) {
         jdbc.queryForObject("SELECT set_config('app.actor_role', ?, true), set_config('app.actor_user', ?, true)",

@@ -7,15 +7,19 @@ import mk.ukim.finki.phd.repository.enrollment.StudentRecordsRepository.Attempt;
 import mk.ukim.finki.phd.repository.enrollment.StudentRecordsRepository.Course;
 import mk.ukim.finki.phd.repository.enrollment.StudentRecordsRepository.NewPayment;
 import mk.ukim.finki.phd.repository.enrollment.StudentRecordsRepository.Payment;
+import mk.ukim.finki.phd.repository.enrollment.StudentRecordsRepository.Reminder;
 import mk.ukim.finki.phd.repository.enrollment.StudentRecordsRepository.Student;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
 import java.math.BigDecimal;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * What the служба records in a student file, and what a student reads back from their own:
@@ -69,6 +73,12 @@ public class StudentRecordsService {
         return records.studentsOf(username).stream()
                 .map(s -> new Studies(s, records.courses(s.id()), records.activities(s.id())))
                 .toList();
+    }
+
+    /** The homepage reminders (PSF-75) of this account's own student files, by student id. */
+    public Map<Long, List<Reminder>> reminders(String username) {
+        return records.reminders(username).stream()
+                .collect(Collectors.groupingBy(Reminder::studentId, LinkedHashMap::new, Collectors.toList()));
     }
 
     @Transactional
