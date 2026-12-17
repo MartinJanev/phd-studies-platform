@@ -189,6 +189,8 @@ Each finding gives the article, what the code does, where, and the fix. The task
 - **Overlaps:** A42.0d (current semester), TX.8 and open question #5. Design them together. This is the "who advances the semester, and what about pauses" question A42.0d already asks.
 
 ### RC.16 Mentor appointment, change and comentor
+> **Design proposed, awaiting approval:** [`rc16-mentor-design.md`](rc16-mentor-design.md). Nothing is built; its first slice (RC.16a) back-fills today's mentors and changes no behaviour.
+
 - **Art. 11:** the Совет **назначува** the mentor/comentor and decides on a change.
 - **Art. 47(2)–(5):** comentor on a joint proposal of student and mentor, approved by the Совет; a comentor from abroad must meet the mentor conditions; **at most 3 students per comentor**.
 - **Art. 48:** change of mentor on request (student, mentor or both), Совет decision, written consent of the new mentor; consequences for an accepted project (48(6)–(7)); a change by the Совет's own decision after more than 6 months' absence (48(8)).
