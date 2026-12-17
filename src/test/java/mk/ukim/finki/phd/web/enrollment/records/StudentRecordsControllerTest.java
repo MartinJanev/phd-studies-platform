@@ -2,6 +2,8 @@ package mk.ukim.finki.phd.web.enrollment.records;
 
 import mk.ukim.finki.phd.config.SecurityConfig;
 import mk.ukim.finki.phd.model.enumerations.ActorRole;
+import mk.ukim.finki.phd.repository.enrollment.StudentRecordsRepository.Attempt;
+import mk.ukim.finki.phd.repository.enrollment.StudentRecordsRepository.Course;
 import mk.ukim.finki.phd.repository.enrollment.StudentRecordsRepository.NewPayment;
 import mk.ukim.finki.phd.repository.enrollment.StudentRecordsRepository.Payment;
 import mk.ukim.finki.phd.repository.enrollment.StudentRecordsRepository.Student;
@@ -70,6 +72,27 @@ class StudentRecordsControllerTest {
                 .andExpect(redirectedUrl("/records/3"));
         then(records).should().recordPayment(eq(3L), eq(new NewPayment("SEMESTER_FEE", (short) 1, null,
                 new BigDecimal("30000"), "MKD", LocalDate.of(2026, 10, 1), "UP-1")), eq(OFFICE), eq("sluzba"));
+    }
+
+    @Test
+    @WithMockUser(username = "sluzba", roles = "ADMIN_OFFICE")
+    void the_office_records_a_grade_and_enrols_a_failed_course_again() throws Exception {
+        given(currentUser.role()).willReturn(Optional.of(OFFICE));
+        given(currentUser.requireUsername()).willReturn("sluzba");
+        given(records.student(3)).willReturn(new Student(3, "Марко Николов", "M-1", "INF", (short) 2, "ENROLLED_DOCTORAL"));
+        given(records.keptBy(OFFICE)).willReturn(Set.of("PAYMENT", "COURSE_RESULT"));
+        given(records.courses(3)).willReturn(List.of(new Course(11, "T-1", "Етика", new BigDecimal("3.00"), (short) 1,
+                List.of(new Attempt(1, 1, (short) 1, "NOT_COMPLETED", null, null, "ЗАП-1", "sluzba", Instant.now())))));
+
+        mvc.perform(get("/records/3").param("lang", "en")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("Attempt 1 · semester 1:")))
+                .andExpect(content().string(containsString("Enrol again in semester 2")));
+        mvc.perform(post("/records/3/courses/11/result").with(csrf()).param("outcome", "PASSED")
+                        .param("grade", "9").param("recordRef", "ЗАП-2"))
+                .andExpect(redirectedUrl("/records/3#courses"));
+        then(records).should().recordResult(3L, 11L, "PASSED", (short) 9, "ЗАП-2", OFFICE, "sluzba");
+        mvc.perform(post("/records/3/courses/11/reenrol").with(csrf())).andExpect(redirectedUrl("/records/3#courses"));
+        then(records).should().reenrol(3L, 11L, OFFICE, "sluzba");
     }
 
     @Test

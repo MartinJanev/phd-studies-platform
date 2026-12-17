@@ -23,8 +23,9 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 /**
- * The student file through the real guards: payments (PSF-74, V81). Марко and Ива are enrolled in
- * INF; sluzba is the служба, koordinator a coordinator who keeps no records.
+ * The student file through the real guards: payments (PSF-74, V81) and course results (RC.17b, V82).
+ * Марко and Ива are enrolled in INF in semester I, each with signed Етика (3 ECTS) and Методологија;
+ * sluzba is the служба, koordinator a coordinator who keeps no records.
  */
 @SpringBootTest
 @Testcontainers
@@ -50,7 +51,7 @@ class StudentRecordsServiceTest {
     @BeforeEach
     void seed() {
         jdbc.execute("""
-            TRUNCATE student_payment, doctoral_student, application_status_change, application, app_user,
+            TRUNCATE course_attempt, student_course_enrolment, student_payment, doctoral_student, application_status_change, application, app_user,
                      candidate, call_study_program, call, study_program, mentor, professor RESTART IDENTITY CASCADE
             """);
         jdbc.execute("""
@@ -58,6 +59,9 @@ class StudentRecordsServiceTest {
                 (1, 'INF', 'Информатика', 'Informatics', 3, 180);
             INSERT INTO professor (id, first_name, last_name, email, title) VALUES (1, 'Ана', 'А', 'a@finki.mk', 'проф. д-р');
             INSERT INTO mentor (id, professor_id) VALUES (1, 1);
+            INSERT INTO course (id, code, name, ects, catalogue, mandatory, semester_min, semester_max) VALUES
+                (901, 'T-1', 'Етика', 3, 'CORE', TRUE, 1, 1), (902, 'T-2', 'Методологија', 3, 'CORE', TRUE, 1, 1)
+                ON CONFLICT (id) DO NOTHING;
             INSERT INTO app_user (id, username, password_hash, full_name, email, role, active) VALUES
                 (10, 'koordinator', 'x', 'Координатор', 'k@e.mk', 'COORDINATOR', TRUE),
                 (11, 'sluzba', 'x', 'Служба', 's@e.mk', 'ADMIN_OFFICE', TRUE);
@@ -84,6 +88,10 @@ class StudentRecordsServiceTest {
                    (2, 2, 1, 'INF-2', 'ENROLLED', TIMESTAMPTZ '2097-04-20 10:00Z', 1);
             INSERT INTO doctoral_student (id, application_id, matriculation_number, current_semester)
             VALUES (1, 1, 'M-1', 1), (2, 2, 'M-2', 1);
+            INSERT INTO student_course_enrolment (id, application_id, course_id, semester, academic_year, selected_by,
+                                                  signed_by, signed_at) VALUES
+                (11, 1, 901, 1, '2097/2098', 'ana', 'ana', now()), (12, 1, 902, 1, '2097/2098', 'ana', 'ana', now()),
+                (21, 2, 901, 1, '2097/2098', 'ana', 'ana', now());
             """);
         });
         jdbc.execute("""
@@ -122,6 +130,61 @@ class StudentRecordsServiceTest {
         assertThatThrownBy(() -> records.recordPayment(1, fee(1, "UP-1", LocalDate.now().plusDays(1)), OFFICE, "sluzba"))
                 .satisfies(e -> assertThat(errorKeys.of(e, "fallback")).isEqualTo("constraint.student_payment_paid_on"));
         assertThat(records.myPayments("marko")).isEmpty();
+    }
+
+    String keyOf(Runnable action) {
+        try {
+            action.run();
+        } catch (RuntimeException e) {
+            return errorKeys.of(e, "fallback");
+        }
+        return "accepted";
+    }
+
+    void moveToSemester(int semester) {
+        new TransactionTemplate(txManager).executeWithoutResult(tx -> {
+            jdbc.execute("SET LOCAL session_replication_role = replica");
+            jdbc.update("UPDATE doctoral_student SET current_semester = ? WHERE id = 1", semester);
+        });
+    }
+
+    @Test
+    void a_course_not_completed_is_enrolled_again_later_and_passed_once() {
+        records.recordResult(1, 11, "NOT_COMPLETED", (short) 9, " ЗАП-1 ", OFFICE, "sluzba");
+        var ethics = records.courses(1).get(0);
+        assertThat(ethics.state()).isEqualTo("NOT_COMPLETED");
+        assertThat(ethics.last().grade()).as("a course not completed has no grade").isNull();
+        assertThat(ethics.last().recordRef()).isEqualTo("ЗАП-1");
+
+        assertThat(keyOf(() -> records.reenrol(1, 11, OFFICE, "sluzba")))
+                .as("Art. 74(2): in a later semester").isEqualTo("constraint.course_attempt_sequence");
+        moveToSemester(2);
+        records.reenrol(1, 11, OFFICE, "sluzba");
+        assertThat(records.courses(1).get(0).state()).isEqualTo("ENROLLED");
+
+        records.recordResult(1, 11, "PASSED", (short) 9, "ЗАП-2", OFFICE, "sluzba");
+        ethics = records.courses(1).get(0);
+        assertThat(ethics.attempts()).extracting(a -> a.attemptNo() + ":" + a.studySemester() + ":" + a.outcome())
+                .containsExactly("1:1:NOT_COMPLETED", "2:2:PASSED");
+        assertThat(ethics.last().grade()).isEqualTo((short) 9);
+        assertThat(ethics.last().ectsEarned()).isEqualByComparingTo("3");
+        assertThat(keyOf(() -> records.recordResult(1, 11, "PASSED", (short) 10, "ЗАП-3", OFFICE, "sluzba")))
+                .as("a pass counts once").isEqualTo("constraint.course_attempt_sequence");
+        assertThat(records.courses(1).get(1).state()).as("Методологија is untouched").isEqualTo("NONE");
+    }
+
+    @Test
+    void results_are_recorded_only_for_this_students_subjects_by_a_record_keeper() {
+        assertThatThrownBy(() -> records.recordResult(1, 21, "PASSED", (short) 8, "ЗАП-1", OFFICE, "sluzba"))
+                .as("Ива's subject through Марко's file").isInstanceOf(IllegalArgumentException.class);
+        assertThat(keyOf(() -> records.recordResult(1, 11, "ENROLLED", null, "ЗАП-1", OFFICE, "sluzba")))
+                .isEqualTo("records.error.result");
+        assertThat(keyOf(() -> records.recordResult(1, 11, "PASSED", (short) 8, "ЗАП-1", COORDINATOR, "koordinator")))
+                .isEqualTo("constraint.course_attempt_recorder");
+        assertThat(keyOf(() -> records.recordResult(1, 11, "PASSED", null, "ЗАП-1", OFFICE, "sluzba")))
+                .isEqualTo("constraint.course_attempt_passed_ck");
+        assertThat(records.courses(1)).allSatisfy(c -> assertThat(c.attempts()).isEmpty());
+        assertThat(records.courses(2)).extracting(c -> c.name()).containsExactly("Етика");
     }
 
     @Test

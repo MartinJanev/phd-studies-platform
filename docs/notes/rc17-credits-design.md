@@ -99,6 +99,20 @@ A check view `study_program_credit_plan_total` adds courses (by the V41 subject 
 
 ### 4.2 Courses: grades and attempts (Art. 74(2))
 
+> **Built as V82 (RC.17b, Jira PSF-17).** Differences from the sketch below, each for a reason:
+> - `course_attempt_passed_ck` ties the grade and the ECTS to PASSED **separately**. As sketched,
+>   `(outcome = 'PASSED') = (grade IS NOT NULL AND ects_earned IS NOT NULL)` accepts a
+>   NOT_COMPLETED attempt that carries a grade, because `true AND false` equals `outcome = 'PASSED'`.
+> - The guard sets `attempt_no`, `study_semester` (the subject's semester, then the student's
+>   current one), the `decided_*` stamp and the ECTS snapshot. None is trusted from the caller.
+> - No `academic_year` (the semester of study and `decided_at` place an attempt) and no
+>   `reenrolment_fee_half` (it is exactly `attempt_no > 1`).
+> - Who records is a row in V81's `student_record_keeper` (`COURSE_RESULT`), shared with payments.
+> - `course_attempt_one_pass_uq` is not needed: an attempt follows only a NOT_COMPLETED one, and
+>   a decided attempt is frozen.
+> - A student `ON_HOLD` may be attempted (Art. 78(2)). Q1, Q2, Q15, Q18 as encoded:
+>   `open-regulatory-questions.md` #29.
+
 ```sql
 course_attempt (
     id                     BIGINT PK,

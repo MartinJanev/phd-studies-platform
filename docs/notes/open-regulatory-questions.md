@@ -753,6 +753,31 @@ Possible answers:
 a row in `student_record_keeper`. C needs the amount owed per student and semester, and changes
 when the homepage stops reminding (PSF-75): today one confirmed semester fee clears it.
 
+
+## 29. Course grades: who records them, on what scale, and what a drop does to them
+
+**Status: open. Encoded reading (V82, RC.17b): the proposal's assumptions for Q1 and Q2, and the
+cheapest option for Q15 and Q18 (`notes/rc17-credits-design.md` §9).**
+
+| Question | Encoded |
+|---|---|
+| Q1 Who records a grade? | The служба (`ADMIN_OFFICE`), from the signed записник or индекс, whose reference is required. A row in `student_record_keeper` |
+| Q2 The scale? | 6–10 for a pass. A fail is `NOT_COMPLETED`, without a grade |
+| Q15 A молба drops a subject that has attempts? | Refused: `course_attempt_enrolment_fk` restricts the delete, so the approved молба fails with its own message. The attempts are the student's record |
+| Q18 Who creates the first attempt? | The служба, when it records the first result. Nothing is back-filled; a subject with no attempt shows "no result recorded" |
+
+Two further readings, not in the proposal:
+- **Art. 78(2):** a student on hold may sit exams, so an attempt is accepted for a student who is
+  `ENROLLED_DOCTORAL` or `ON_HOLD`, never `INTERRUPTED` or `ENDED`.
+- **Art. 74(2) "в наредниот семестар":** read as "a later semester", not exactly the next one.
+  The re-enrolment runs in the student's current semester (A42.0d), which must be later than the
+  failed attempt's.
+
+**What breaks if wrong:** Q1 is a row. A 5-to-10 scale with a recorded 5 changes
+`course_attempt_grade_ck` and `course_attempt_passed_ck`. Q15 option (b), mark a dropped subject
+instead of deleting it, changes how V63/V67 carry out a drop. Q18 (a) needs a back-fill and a
+trigger on enrolment.
+
 ---
 
 ## 15. The doctoral student's status: what RC.15 had to assume

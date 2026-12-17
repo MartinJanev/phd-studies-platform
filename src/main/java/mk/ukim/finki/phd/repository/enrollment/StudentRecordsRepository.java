@@ -8,14 +8,18 @@ import org.springframework.stereotype.Repository;
 import java.math.BigDecimal;
 import java.time.Instant;
 import java.time.LocalDate;
+import java.util.ArrayList;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
-import java.util.HashSet;
 
 /**
- * The student file's records that the служба keeps: confirmed payments (PSF-74, V81). The
- * database decides who may record them ({@code student_record_keeper}) and stamps who did.
+ * The student file's records that the служба keeps: confirmed payments (PSF-74, V81) and course
+ * attempts with their grades (RC.17b, V82). The database decides who may record them
+ * ({@code student_record_keeper}) and stamps who did.
  */
 @Repository
 public class StudentRecordsRepository {
@@ -90,6 +94,62 @@ public class StudentRecordsRepository {
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """, studentId, p.purpose(), p.semester(), p.description(), p.amount(), p.currency(),
                 p.paidOn(), p.reference());
+    }
+
+    public record Attempt(long id, int attemptNo, short studySemester, String outcome, Short grade,
+                          BigDecimal ectsEarned, String recordRef, String decidedBy, Instant decidedAt) {}
+
+    /** A signed subject and its attempts, oldest first. Enrolling alone earns nothing. */
+    public record Course(long enrolmentId, String code, String name, BigDecimal ects, short semester,
+                         List<Attempt> attempts) {
+        public Attempt last() {
+            return attempts.isEmpty() ? null : attempts.get(attempts.size() - 1);
+        }
+
+        /** NONE (no attempt recorded yet), ENROLLED, PASSED or NOT_COMPLETED. */
+        public String state() {
+            return attempts.isEmpty() ? "NONE" : last().outcome();
+        }
+    }
+
+    public List<Course> courses(long studentId) {
+        Map<Long, Course> courses = new LinkedHashMap<>();
+        jdbc.query("""
+                SELECT e.id AS enrolment_id, c.code, c.name, c.ects, e.semester, t.id AS attempt_id, t.attempt_no,
+                       t.study_semester, t.outcome, t.grade, t.ects_earned, t.record_ref, t.decided_by, t.decided_at
+                  FROM doctoral_student s
+                  JOIN student_course_enrolment e ON e.application_id = s.application_id AND e.signed_at IS NOT NULL
+                  JOIN course c ON c.id = e.course_id
+                  LEFT JOIN course_attempt t ON t.enrolment_id = e.id
+                 WHERE s.id = ?
+                 ORDER BY e.semester, c.code NULLS LAST, c.name, e.id, t.attempt_no
+                """, rs -> {
+            long enrolmentId = rs.getLong("enrolment_id");
+            Course course = courses.get(enrolmentId);
+            if (course == null) {
+                course = new Course(enrolmentId, rs.getString("code"), rs.getString("name"), rs.getBigDecimal("ects"),
+                        rs.getShort("semester"), new ArrayList<>());
+                courses.put(enrolmentId, course);
+            }
+            if (rs.getObject("attempt_no") != null) {
+                course.attempts().add(new Attempt(rs.getLong("attempt_id"), rs.getInt("attempt_no"), rs.getShort("study_semester"),
+                        rs.getString("outcome"), rs.getObject("grade", Short.class), rs.getBigDecimal("ects_earned"),
+                        rs.getString("record_ref"), rs.getString("decided_by"),
+                        rs.getTimestamp("decided_at") == null ? null : rs.getTimestamp("decided_at").toInstant()));
+            }
+        }, studentId);
+        return List.copyOf(courses.values());
+    }
+
+    public void decide(long attemptId, String outcome, Short grade, String recordRef) {
+        jdbc.update("UPDATE course_attempt SET outcome = ?, grade = ?, record_ref = ? WHERE id = ?",
+                outcome, grade, recordRef, attemptId);
+    }
+
+    /** A new attempt; the guard numbers it and places it in a semester (V82). */
+    public void attempt(long enrolmentId, String outcome, Short grade, String recordRef) {
+        jdbc.update("INSERT INTO course_attempt (enrolment_id, outcome, grade, record_ref) VALUES (?, ?, ?, ?)",
+                enrolmentId, outcome, grade, recordRef);
     }
 
     /** {@code SET LOCAL} for the guards, on the transaction's connection. */

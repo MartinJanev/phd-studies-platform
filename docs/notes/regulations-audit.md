@@ -195,6 +195,8 @@ Each finding gives the article, what the code does, where, and the fix. The task
 - **Code:** the mentor *is* `application.proposed_mentor_id` forever (`doctoral_student_full` reads it from there). There is no appointment act, no comentor, no change procedure or history.
 
 ### RC.17 Earned credits and grades are not recorded
+> **Partly built (V82, RC.17b):** course attempts and grades, recorded by the служба, one pass per course, re-enrolment under 74(2). Design: [`rc17-credits-design.md`](rc17-credits-design.md); readings as encoded: `open-regulatory-questions.md` #29. The other components and the Art. 50/62 gates remain.
+
 - **Art. 50:** a doctoral topic may be submitted only after **60 ECTS**: 42 from courses, ≥ 4 from a conference, 14 from research.
 - **Art. 62(1):** the thesis may be submitted only after **154 ECTS** and two published papers.
 - **Art. 74(2):** subjects not completed are re-enrolled in the next semester.
