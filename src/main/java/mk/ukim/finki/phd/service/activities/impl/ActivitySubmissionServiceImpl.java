@@ -242,6 +242,7 @@ public class ActivitySubmissionServiceImpl implements ActivitySubmissionService 
         return student(username).map(st -> {
             List<ActivitySubmission> mine = submissions.findForStudent(st.getId());
             List<ActivityEvent> open = events.findOpen().stream()
+                    .filter(e -> !firstConferenceTooEarly(st, e.getDefinition()))
                     .filter(e -> e.getSubmissionDeadline() != null && e.getSubmissionDeadline().isAfter(Instant.now()))
                     .toList();
             List<Obligation> obligations = definitions.findAllOrdered().stream()
@@ -258,6 +259,11 @@ public class ActivitySubmissionServiceImpl implements ActivitySubmissionService 
         });
     }
 
+    private static boolean firstConferenceTooEarly(DoctoralStudent student, ActivityDefinition definition) {
+        return "CONFERENCE".equals(definition.getKind()) && definition.getOrdinal() == 1
+                && (student.getCurrentSemester() == null || student.getCurrentSemester() < 2);
+    }
+
     @Override
     @Transactional
     public Long startDraft(Long eventId, String title, String username) {
@@ -266,6 +272,9 @@ public class ActivitySubmissionServiceImpl implements ActivitySubmissionService 
                 .orElseThrow(() -> new IllegalArgumentException("activities.error.noEvent"));
         if (!StringUtils.hasText(title)) {
             throw new IllegalArgumentException("activities.error.titleRequired");
+        }
+        if (firstConferenceTooEarly(st, event.getDefinition())) {
+            throw new IllegalStateException("constraint.first_conference_semester_tg");
         }
         // One obligation is done once (V66, V78): no new пријава once one is passed, or while one
         // is past DRAFT and still in play. A NOT_PASSED conference or a withdrawn пријава may be
@@ -296,10 +305,14 @@ public class ActivitySubmissionServiceImpl implements ActivitySubmissionService 
     public SubmissionView view(Long submissionId, String username) {
         ActivitySubmission s = readable(submissionId, ActorRole.CANDIDATE, username);
         ActivityDefinition d = s.getEvent().getDefinition();
+        List<String> next = submissions.nextStatuses(submissionId, ActorRole.CANDIDATE.name());
+        if ("DRAFT".equals(s.getStatus()) && firstConferenceTooEarly(s.getStudent(), d)) {
+            next = next.stream().filter(status -> !"SUBMITTED".equals(status)).toList();
+        }
         return new SubmissionView(s,
                 documents.findBySubmissionIdOrderByDocumentTypeAscVersionDesc(submissionId),
                 history.findBySubmissionIdOrderByChangedAtAscIdAsc(submissionId),
-                submissions.nextStatuses(submissionId, ActorRole.CANDIDATE.name()),
+                next,
                 documents.typesFor(d.getKind()),
                 d.getPrerequisite() == null ? List.of() : reviewedPapers(s.getStudent().getId(), d.getPrerequisite()));
     }

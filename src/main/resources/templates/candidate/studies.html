@@ -1,0 +1,79 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="mk" th:lang="${#locale.language}">
+<head th:replace="~{fragments :: head}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container">
+    <h1 th:text="#{studies.heading}">My studies</h1>
+    <p class="lead" th:text="#{studies.intro}">What you have completed and what remains.</p>
+    <p class="hint" th:if="${studies.isEmpty()}" th:text="#{studies.none}">You are not enrolled in doctoral studies.</p>
+
+    <section th:each="st : ${studies}" th:with="s=${st.student}">
+        <h2>
+            <span th:text="${s.programme}"></span>
+            <span class="tag" th:if="${s.semester != null}" th:text="#{payments.semester(${s.semester})}"></span>
+            <span th:if="${s.status != 'ENROLLED_DOCTORAL'}" th:text="#{'studentStatus.' + ${s.status}}"></span>
+        </h2>
+        <p><strong th:text="#{studies.earned(${#numbers.formatDecimal(st.earned, 1, 'DEFAULT', 0, 'DEFAULT')}, ${#numbers.formatDecimal(s.totalEcts, 1, 'DEFAULT', 0, 'DEFAULT')})}"></strong></p>
+        <p class="hint" th:text="#{studies.earnedHint}"></p>
+
+        <h3 th:text="#{records.courses.heading}">Courses and grades</h3>
+        <p class="hint" th:if="${st.courses.isEmpty()}" th:text="#{studies.courses.empty}"></p>
+        <table th:unless="${st.courses.isEmpty()}">
+            <thead>
+            <tr>
+                <th th:text="#{records.courses.course}">Course</th>
+                <th th:text="#{students.semester}"></th>
+                <th>ECTS</th>
+                <th th:text="#{studies.state}">Status</th>
+                <th th:text="#{studies.grade}">Grade</th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="c : ${st.courses}" th:with="state=${c.state}">
+                <td th:text="${c.code == null} ? ${c.name} : |${c.code} ${c.name}|"></td>
+                <td th:text="${c.semester}"></td>
+                <td th:text="${#numbers.formatDecimal(c.ects, 1, 'DEFAULT', 0, 'DEFAULT')}"></td>
+                <td>
+                    <span th:class="${state == 'PASSED'} ? 'ok' : (${state == 'NOT_COMPLETED'} ? '' : 'tag')"
+                          th:text="#{'studies.course.' + ${state}}"></span>
+                    <span class="hint" th:if="${c.attempts.size() > 1}" th:text="#{studies.attempts(${c.attempts.size()})}"></span>
+                </td>
+                <td th:text="${state == 'PASSED'} ? ${c.last.grade} : '—'"></td>
+            </tr>
+            </tbody>
+        </table>
+
+        <h3 th:text="#{nav.myActivities}">Seminars and conferences</h3>
+        <p class="hint" th:if="${st.activities.isEmpty()}" th:text="#{studies.activities.empty}"></p>
+        <table th:unless="${st.activities.isEmpty()}">
+            <thead>
+            <tr>
+                <th th:text="#{studies.activity}">Activity</th>
+                <th th:text="#{students.semester}"></th>
+                <th>ECTS</th>
+                <th th:text="#{studies.state}">Status</th>
+                <th></th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="a : ${st.activities}" th:with="state=${a.state}">
+                <td><span th:text="#{'activityKind.' + ${a.kind}}"></span> <span th:text="${a.code}"></span></td>
+                <td th:text="${a.semester}"></td>
+                <td th:text="${#numbers.formatDecimal(a.ects, 1, 'DEFAULT', 0, 'DEFAULT')}"></td>
+                <td>
+                    <span th:class="${state == 'DONE'} ? 'ok' : (${state == 'IN_PROGRESS'} ? 'tag' : '')"
+                          th:text="#{'studies.activity.' + ${state}}"></span>
+                    <span class="hint" th:if="${state == 'IN_PROGRESS'}" th:text="#{'activitySubmissionStatus.' + ${a.status}}"></span>
+                </td>
+                <td>
+                    <a th:if="${a.submissionId != null}" th:href="@{/my/activities/{id}(id=${a.submissionId})}" th:text="#{activities.open}"></a>
+                    <a th:if="${a.submissionId == null}" th:href="@{/my/activities}" th:text="#{studies.activity.where}"></a>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+</main>
+</body>
+</html>

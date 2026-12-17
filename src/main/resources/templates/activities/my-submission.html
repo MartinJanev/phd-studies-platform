@@ -55,7 +55,7 @@
                    th:text="|#{'activityDocument.' + ${doc.documentType}} (v${doc.version}): ${doc.fileName}|">O11-ГК (v1)</a>
             </li>
         </ul>
-        <p th:if="${view.documents().isEmpty()}" class="hint" th:text="#{activities.intake.noDocuments}">No documents.</p>
+        <p th:if="${view.documents().isEmpty()}" class="hint" th:text="${s.status == 'SUBMITTED'} ? #{prep.emptySubmission} : #{activities.intake.noDocuments}">No documents.</p>
         <form th:if="${view.editable()}" method="post" enctype="multipart/form-data"
               th:action="@{/my/activities/{id}/upload(id=${s.id})}">
             <label for="documentType" th:text="#{activities.my.documentType}">Document</label>

@@ -1,5 +1,20 @@
 package mk.ukim.finki.phd.web.common;
 
+import mk.ukim.finki.phd.model.common.AppUser;
+import mk.ukim.finki.phd.model.common.Candidate;
+import mk.ukim.finki.phd.model.common.Mentor;
+import mk.ukim.finki.phd.repository.common.HomeRepository;
+import mk.ukim.finki.phd.repository.enrollment.StudentRecordsRepository.Reminder;
+import java.util.List;
+import java.util.Map;
+import java.util.Optional;
+import static org.hamcrest.Matchers.allOf;
+import static org.hamcrest.Matchers.containsString;
+import static org.hamcrest.Matchers.not;
+import static org.mockito.BDDMockito.given;
+import static org.mockito.BDDMockito.then;
+import static org.mockito.Mockito.never;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import mk.ukim.finki.phd.config.SecurityConfig;
@@ -26,6 +41,41 @@ class HomeControllerTest {
     // The global @ControllerAdvice needs it; a web-only slice has no repositories.
     @MockBean
     mk.ukim.finki.phd.service.common.CurrentUser currentUser;
+
+    @MockBean mk.ukim.finki.phd.service.enrollment.StudentRecordsService records;
+
+    @Test
+    void a_student_sees_their_own_reminders_and_a_mentor_none() throws Exception {
+        var student = new HomeRepository.Student(
+                5, "Марко Николов", "INF", (short) 2, (short) 1, "ENROLLED_DOCTORAL");
+        var marko = new AppUser();
+        marko.setId(1L);
+        marko.setUsername("student");
+        marko.setCandidate(new Candidate());
+        given(currentUser.user()).willReturn(Optional.of(marko));
+        given(home.notices(1L)).willReturn(Map.of(student, List.of()));
+        given(records.reminders("student")).willReturn(Map.of(5L, List.of(
+                new Reminder(5, "FEE", (short) 2, null),
+                new Reminder(5, "REENROL", null, "T-1 Етика"))));
+        mvc.perform(get("/").param("lang", "en"))
+                .andExpect(status().isOk())
+                .andExpect(content()
+                        .string(allOf(
+                                containsString("Tuition for semester 2"),
+                                containsString("T-1 Етика"),
+                                not(containsString("No open submission periods.")))));
+
+        var mentor = new AppUser();
+        mentor.setId(2L);
+        mentor.setUsername("mentor");
+        mentor.setMentor(new Mentor());
+        given(currentUser.user()).willReturn(Optional.of(mentor));
+        given(home.notices(2L)).willReturn(Map.of(student, List.of()));
+        mvc.perform(get("/").param("lang", "en"))
+                .andExpect(content()
+                        .string(not(containsString("Tuition for semester"))));
+        then(records).should(never()).reminders("mentor");
+    }
 
     @Test
     void home_page_renders() throws Exception {

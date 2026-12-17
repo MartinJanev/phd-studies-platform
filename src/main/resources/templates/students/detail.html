@@ -44,8 +44,11 @@
 
     <!-- ---- what can be recorded now ------------------------------------------- -->
     <section th:if="${s.academicStatus == 'ENROLLED_DOCTORAL'}">
-        <details class="publication">
-            <summary th:text="#{students.semester.record}"></summary>
+        <p th:replace="~{students/list :: semesterHint}"></p>
+        <details id="semester-form" class="publication"
+                 th:if="${actingRoleNow == 'SYSTEM_ADMIN' or actingRoleNow == 'COORDINATOR' or actingRoleNow == 'SP_COUNCIL'}"
+                 th:attr="open=${actingRoleNow == 'SYSTEM_ADMIN' ? 'open' : null}">
+            <summary th:text="#{students.semester.change}"></summary>
             <form method="post" th:action="@{/students/{id}/semester(id=${s.id})}">
                 <label for="semester" th:text="#{students.semester}"></label>
                 <select id="semester" name="semester" required>

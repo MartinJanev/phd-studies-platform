@@ -215,6 +215,23 @@ data, and two browsers (or one private window) save you logging in and out.
    then sign in as `sovet` to approve it. The paper enters review. The review itself is
    tracked under A42.4 in [`TASKS.md`](TASKS.md).
 
+### Click through the student file (payments, grades, reminders)
+
+The служба keeps a student's payments and course results; the student reads them back and is
+reminded of what is still open.
+
+1. As `student` (Марко): the homepage card under his programme says **Школарина за 1. семестар**,
+   with no confirmed payment yet. **Запишување → Мои студии** shows his courses and every seminar
+   and conference with the ECTS earned so far; **Запишување → Уплати** is still empty.
+2. As `sluzba`: **Запишување → Студентски досиеја**, open Марко, then **Евидентирај потврдена
+   уплата**. Choose *Школарина за семестар*, semester 1, an amount, today's date and the number of
+   the уплатница.
+3. As `student` again: the payment is listed and the reminder is gone.
+
+Course results go on the same page, under **Предмети и оценки**, for a student whose subjects
+were signed by the mentor (slice 6). A course that was not completed is enrolled again from
+there in a later semester; until then the student's homepage reminds them of it.
+
 ### E-mail (optional)
 
 The app sends its e-mails itself, but it hands each one to an **SMTP mail server**, which

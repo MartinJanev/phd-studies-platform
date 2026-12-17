@@ -102,7 +102,7 @@ class CommissionServiceTest {
             INSERT INTO application (id, candidate_id, call_study_program_id, application_code, status, submitted_at,
                                      proposed_mentor_id)
             VALUES (1, 1, 1, 'INF-1', 'ENROLLED', TIMESTAMPTZ '2097-04-20 10:00Z', 1);
-            INSERT INTO doctoral_student (id, application_id, matriculation_number) VALUES (1, 1, 'M-1');
+            INSERT INTO doctoral_student (id, application_id, matriculation_number, current_semester) VALUES (1, 1, 'M-1', 2);
             """);
         });
         jdbc.execute("""

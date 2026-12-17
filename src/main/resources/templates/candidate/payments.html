@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="mk" th:lang="${#locale.language}">
+<head th:replace="~{fragments :: head}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container">
+    <h1 th:text="#{payments.heading}">Payments</h1>
+    <p class="lead" th:text="#{payments.intro}">Payments the student office has confirmed.</p>
+    <p class="hint" th:if="${payments.isEmpty()}" th:text="#{payments.empty}">No payments recorded.</p>
+
+    <table th:fragment="paymentTable(payments)" th:unless="${payments.isEmpty()}">
+        <thead>
+        <tr>
+            <th th:text="#{payments.paidOn}">Paid on</th>
+            <th th:text="#{payments.what}">What</th>
+            <th th:text="#{payments.amount}">Amount</th>
+            <th th:text="#{payments.reference}">Reference</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="p : ${payments}">
+            <td th:text="${#temporals.format(p.paidOn, 'dd.MM.yyyy')}"></td>
+            <td>
+                <span th:if="${p.purpose == 'SEMESTER_FEE'}" th:text="#{payments.purpose.SEMESTER_FEE(${p.semester})}"></span>
+                <span th:unless="${p.purpose == 'SEMESTER_FEE'}" th:text="${p.description}"></span>
+                <span class="tag" th:if="${p.purpose != 'SEMESTER_FEE' and p.semester != null}"
+                      th:text="#{payments.semester(${p.semester})}"></span>
+            </td>
+            <td th:text="|${#numbers.formatDecimal(p.amount, 1, 'DEFAULT', 2, 'DEFAULT')} ${p.currency}|"></td>
+            <td th:text="${p.reference}"></td>
+        </tr>
+        </tbody>
+    </table>
+</main>
+</body>
+</html>
