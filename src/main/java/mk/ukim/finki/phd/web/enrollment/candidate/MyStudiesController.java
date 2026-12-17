@@ -6,7 +6,7 @@ import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 
-/** The doctoral student's own record, read-only: what they have paid (PSF-74). */
+/** The doctoral student's own record, read-only: their progress (PSF-72) and what they have paid (PSF-74). */
 @Controller
 public class MyStudiesController {
     private final StudentRecordsService records;
@@ -15,6 +15,12 @@ public class MyStudiesController {
     public MyStudiesController(StudentRecordsService records, CurrentUser currentUser) {
         this.records = records;
         this.currentUser = currentUser;
+    }
+
+    @GetMapping("/my/studies")
+    public String studies(Model model) {
+        model.addAttribute("studies", records.myStudies(currentUser.requireUsername()));
+        return "candidate/studies";
     }
 
     @GetMapping("/my/payments")

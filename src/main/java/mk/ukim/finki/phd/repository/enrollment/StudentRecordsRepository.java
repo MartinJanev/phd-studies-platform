@@ -30,7 +30,7 @@ public class StudentRecordsRepository {
     }
 
     public record Student(long id, String name, String matriculation, String programme, Short semester,
-                          String status) {}
+                          String status, BigDecimal totalEcts) {}
     public record Payment(long id, String purpose, Short semester, String description, BigDecimal amount,
                           String currency, LocalDate paidOn, String reference, String recordedBy,
                           Instant recordedAt) {}
@@ -40,7 +40,7 @@ public class StudentRecordsRepository {
 
     private static final String STUDENTS = """
             SELECT s.id, c.first_name || ' ' || c.last_name AS name, s.matriculation_number, p.code,
-                   s.current_semester, s.academic_status
+                   s.current_semester, s.academic_status, p.total_ects
               FROM doctoral_student s JOIN application a ON a.id = s.application_id
               JOIN candidate c ON c.id = a.candidate_id
               JOIN call_study_program cp ON cp.id = a.call_study_program_id
@@ -48,7 +48,7 @@ public class StudentRecordsRepository {
             """;
     private static final RowMapper<Student> STUDENT = (rs, i) -> new Student(rs.getLong("id"), rs.getString("name"),
             rs.getString("matriculation_number"), rs.getString("code"), rs.getObject("current_semester", Short.class),
-            rs.getString("academic_status"));
+            rs.getString("academic_status"), rs.getBigDecimal("total_ects"));
 
     public List<Student> students() {
         return jdbc.query(STUDENTS + " ORDER BY c.last_name, c.first_name, s.id", STUDENT);
@@ -56,6 +56,15 @@ public class StudentRecordsRepository {
 
     public Optional<Student> student(long id) {
         return jdbc.query(STUDENTS + " WHERE s.id = ?", STUDENT, id).stream().findFirst();
+    }
+
+    /** The student files of this account, and nobody else's. */
+    public List<Student> studentsOf(String username) {
+        return jdbc.query(STUDENTS + """
+                  JOIN app_user u ON u.candidate_id = a.candidate_id
+                 WHERE lower(u.username) = lower(?) AND u.active
+                 ORDER BY s.id
+                """, STUDENT, username);
     }
 
     /** The records this acting role may keep, from the same table the guards read. */
@@ -150,6 +159,38 @@ public class StudentRecordsRepository {
     public void attempt(long enrolmentId, String outcome, Short grade, String recordRef) {
         jdbc.update("INSERT INTO course_attempt (enrolment_id, outcome, grade, record_ref) VALUES (?, ?, ?, ?)",
                 enrolmentId, outcome, grade, recordRef);
+    }
+
+    /**
+     * An Art. 42 obligation, shared by every programme (V79), and the submission that best describes it:
+     * the pass if there is one (a successful retake counts once), otherwise the latest. Withdrawn ones
+     * are ignored.
+     */
+    public record Activity(String kind, String code, short semester, BigDecimal ects, Long submissionId,
+                           String status) {
+        /** DONE only on PASSED: a reviewed seminar still awaits its outcome and earns nothing yet. */
+        public String state() {
+            if (status == null) return "OUTSTANDING";
+            return switch (status) {
+                case "PASSED" -> "DONE";
+                case "NOT_PASSED" -> "NOT_PASSED";
+                default -> "IN_PROGRESS";
+            };
+        }
+    }
+
+    public List<Activity> activities(long studentId) {
+        return jdbc.query("""
+                SELECT d.kind, d.code, d.semester, d.ects, sub.id AS submission_id, sub.status
+                  FROM doctoral_student s CROSS JOIN activity_definition d
+                  LEFT JOIN LATERAL (
+                      SELECT x.id, x.status FROM activity_submission x
+                       WHERE x.doctoral_student_id = s.id AND x.definition_id = d.id AND x.status <> 'WITHDRAWN'
+                       ORDER BY x.status = 'PASSED' DESC, x.id DESC LIMIT 1) sub ON true
+                 WHERE s.id = ?
+                 ORDER BY d.semester, d.kind DESC, d.ordinal
+                """, (rs, i) -> new Activity(rs.getString("kind"), rs.getString("code"), rs.getShort("semester"),
+                rs.getBigDecimal("ects"), rs.getObject("submission_id", Long.class), rs.getString("status")), studentId);
     }
 
     /** {@code SET LOCAL} for the guards, on the transaction's connection. */

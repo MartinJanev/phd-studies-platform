@@ -2,6 +2,7 @@ package mk.ukim.finki.phd.web.enrollment.records;
 
 import mk.ukim.finki.phd.config.SecurityConfig;
 import mk.ukim.finki.phd.model.enumerations.ActorRole;
+import mk.ukim.finki.phd.repository.enrollment.StudentRecordsRepository.Activity;
 import mk.ukim.finki.phd.repository.enrollment.StudentRecordsRepository.Attempt;
 import mk.ukim.finki.phd.repository.enrollment.StudentRecordsRepository.Course;
 import mk.ukim.finki.phd.repository.enrollment.StudentRecordsRepository.NewPayment;
@@ -9,6 +10,7 @@ import mk.ukim.finki.phd.repository.enrollment.StudentRecordsRepository.Payment;
 import mk.ukim.finki.phd.repository.enrollment.StudentRecordsRepository.Student;
 import mk.ukim.finki.phd.service.common.CurrentUser;
 import mk.ukim.finki.phd.service.enrollment.StudentRecordsService;
+import mk.ukim.finki.phd.service.enrollment.StudentRecordsService.Studies;
 import mk.ukim.finki.phd.web.common.ErrorKeys;
 import mk.ukim.finki.phd.web.enrollment.candidate.MyStudiesController;
 import org.junit.jupiter.api.Test;
@@ -55,7 +57,7 @@ class StudentRecordsControllerTest {
     void the_office_records_a_confirmed_payment() throws Exception {
         given(currentUser.role()).willReturn(Optional.of(OFFICE));
         given(currentUser.requireUsername()).willReturn("sluzba");
-        given(records.student(3)).willReturn(new Student(3, "Марко Николов", "M-1", "INF", (short) 1, "ENROLLED_DOCTORAL"));
+        given(records.student(3)).willReturn(new Student(3, "Марко Николов", "M-1", "INF", (short) 1, "ENROLLED_DOCTORAL", new BigDecimal("180")));
         given(records.keptBy(OFFICE)).willReturn(Set.of("PAYMENT"));
         given(records.payments(3)).willReturn(List.of(FEE));
 
@@ -79,7 +81,7 @@ class StudentRecordsControllerTest {
     void the_office_records_a_grade_and_enrols_a_failed_course_again() throws Exception {
         given(currentUser.role()).willReturn(Optional.of(OFFICE));
         given(currentUser.requireUsername()).willReturn("sluzba");
-        given(records.student(3)).willReturn(new Student(3, "Марко Николов", "M-1", "INF", (short) 2, "ENROLLED_DOCTORAL"));
+        given(records.student(3)).willReturn(new Student(3, "Марко Николов", "M-1", "INF", (short) 2, "ENROLLED_DOCTORAL", new BigDecimal("180")));
         given(records.keptBy(OFFICE)).willReturn(Set.of("PAYMENT", "COURSE_RESULT"));
         given(records.courses(3)).willReturn(List.of(new Course(11, "T-1", "Етика", new BigDecimal("3.00"), (short) 1,
                 List.of(new Attempt(1, 1, (short) 1, "NOT_COMPLETED", null, null, "ЗАП-1", "sluzba", Instant.now())))));
@@ -99,7 +101,7 @@ class StudentRecordsControllerTest {
     @WithMockUser(username = "koordinator", roles = "SYSTEM_ADMIN")
     void a_role_that_keeps_no_payments_sees_no_form() throws Exception {
         given(currentUser.role()).willReturn(Optional.of(ActorRole.SYSTEM_ADMIN));
-        given(records.student(3)).willReturn(new Student(3, "Марко Николов", "M-1", "INF", (short) 1, "ENROLLED_DOCTORAL"));
+        given(records.student(3)).willReturn(new Student(3, "Марко Николов", "M-1", "INF", (short) 1, "ENROLLED_DOCTORAL", new BigDecimal("180")));
         given(records.keptBy(any())).willReturn(Set.of());
         given(records.payments(3)).willReturn(List.of());
         mvc.perform(get("/records/3").param("lang", "en")).andExpect(status().isOk())
@@ -116,6 +118,34 @@ class StudentRecordsControllerTest {
                 .andExpect(content().string(containsString("UP-1")));
         mvc.perform(get("/records")).andExpect(status().isForbidden());
         mvc.perform(get("/records/3")).andExpect(status().isForbidden());
+    }
+
+    @Test
+    @WithMockUser(username = "student", roles = "CANDIDATE")
+    void a_student_sees_completed_in_progress_and_outstanding_work_apart() throws Exception {
+        given(currentUser.requireUsername()).willReturn("student");
+        Student marko = new Student(3, "Марко Николов", "M-1", "INF", (short) 2, "ENROLLED_DOCTORAL", new BigDecimal("180"));
+        given(records.myStudies("student")).willReturn(List.of(new Studies(marko,
+                List.of(new Course(11, "T-1", "Етика", new BigDecimal("3.00"), (short) 1,
+                        List.of(new Attempt(1, 1, (short) 1, "PASSED", (short) 9, new BigDecimal("3.00"), "ЗАП-1",
+                                "sluzba", Instant.now())))),
+                List.of(new Activity("CONFERENCE", "КОНФ-1", (short) 2, new BigDecimal("4.0"), 7L, "ACCEPTED"),
+                        new Activity("SEMINAR", "СЕМ-1", (short) 3, new BigDecimal("3.0"), null, null)))));
+        mvc.perform(get("/my/studies").param("lang", "en")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("3 of 180 ECTS earned")))
+                .andExpect(content().string(containsString("Passed")))
+                .andExpect(content().string(containsString("In progress")))
+                .andExpect(content().string(containsString("Not started")))
+                .andExpect(content().string(containsString("/my/activities/7")));
+    }
+
+    @Test
+    @WithMockUser(username = "student", roles = "CANDIDATE")
+    void an_applicant_who_is_not_enrolled_is_told_so() throws Exception {
+        given(currentUser.requireUsername()).willReturn("student");
+        given(records.myStudies("student")).willReturn(List.of());
+        mvc.perform(get("/my/studies").param("lang", "en")).andExpect(status().isOk())
+                .andExpect(content().string(containsString("You are not enrolled in doctoral studies.")));
     }
 
     @Test

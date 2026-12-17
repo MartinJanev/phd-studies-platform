@@ -466,6 +466,7 @@ student reads them at `/my/**`.
 | ☐ | # | Task | Size | Blocked by | Files |
 |---|---|---|---|---|---|
 | ✅ | **SS.1** | **Payments** (PSF-74). The служба records a payment once it has confirmed it; the student reads their own history at `/my/payments`, most recent first. *Done (V81):* `student_payment`, recorded only by a role in `student_record_keeper` (seeded `ADMIN_OFFICE`), stamped with the account and never edited except through `app.admin_override`. The fee schedule is not a payment. Assumption, `open-regulatory-questions.md` #28 | S | – | `db/migration/`, `web/enrollment/` |
+| ✅ | **SS.2** | **My studies** (PSF-72). One page, `/my/studies`, with the signed courses (grade once passed, "enrolled again" after a failure) and every Art. 42 activity of the programme (passed, in progress, not passed, not started), each linking to its submission. *Done:* earned ECTS count only a passed course (V82, RC.17b) and a PASSED activity, the pass if there were several attempts. A reviewed seminar still awaiting its outcome earns nothing. Research, mobility, publications and the thesis are not recorded yet (RC.17c–d), and the page says so | S | RC.17b | `web/enrollment/`, `templates/candidate/` |
 
 ### Slice 8 — Art. 42: докторски семинари и годишни конференции
 

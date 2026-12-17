@@ -51,7 +51,7 @@ class StudentRecordsServiceTest {
     @BeforeEach
     void seed() {
         jdbc.execute("""
-            TRUNCATE course_attempt, student_course_enrolment, student_payment, doctoral_student, application_status_change, application, app_user,
+            TRUNCATE activity_submission, activity_event, course_attempt, student_course_enrolment, student_payment, doctoral_student, application_status_change, application, app_user,
                      candidate, call_study_program, call, study_program, mentor, professor RESTART IDENTITY CASCADE
             """);
         jdbc.execute("""
@@ -185,6 +185,45 @@ class StudentRecordsServiceTest {
                 .isEqualTo("constraint.course_attempt_passed_ck");
         assertThat(records.courses(1)).allSatisfy(c -> assertThat(c.attempts()).isEmpty());
         assertThat(records.courses(2)).extracting(c -> c.name()).containsExactly("Етика");
+    }
+
+    @Test
+    void the_overview_counts_only_what_was_passed_and_each_obligation_once() {
+        records.recordResult(1, 11, "PASSED", (short) 8, "ЗАП-1", OFFICE, "sluzba");
+        // КОНФ-1 failed, then passed at a later conference; СЕМ-1 reviewed but without its outcome yet.
+        new TransactionTemplate(txManager).executeWithoutResult(tx -> {
+            jdbc.execute("SET LOCAL session_replication_role = replica");
+            jdbc.execute("""
+                INSERT INTO activity_event (id, definition_id, academic_year)
+                SELECT 100 + ordinal + (CASE kind WHEN 'SEMINAR' THEN 10 ELSE 0 END), id, '2098/2099'
+                  FROM activity_definition WHERE code IN ('КОНФ-1', 'СЕМ-1');
+                INSERT INTO activity_event (id, definition_id, academic_year)
+                SELECT 201, id, '2099/2100' FROM activity_definition WHERE code = 'КОНФ-1';
+                INSERT INTO activity_submission (id, doctoral_student_id, event_id, definition_id, title, status)
+                SELECT v.id, 1, v.event, e.definition_id, 'Труд', v.status
+                  FROM (VALUES (1, 101, 'NOT_PASSED'), (2, 201, 'PASSED'), (3, 111, 'REVIEWED')) v (id, event, status)
+                  JOIN activity_event e ON e.id = v.event;
+                """);
+        });
+
+        var studies = records.myStudies("marko");
+        assertThat(studies).hasSize(1);
+        var marko = studies.get(0);
+        assertThat(marko.student().totalEcts()).isEqualByComparingTo("180");
+        assertThat(marko.courses()).extracting(c -> c.name() + ":" + c.state())
+                .containsExactly("Етика:PASSED", "Методологија:NONE");
+        assertThat(marko.activities()).extracting(a -> a.code() + ":" + a.state())
+                .contains("КОНФ-1:DONE", "СЕМ-1:IN_PROGRESS", "КОНФ-2:OUTSTANDING", "СЕМ-2:OUTSTANDING");
+        assertThat(marko.activities()).filteredOn(a -> a.code().equals("КОНФ-1")).singleElement()
+                .satisfies(a -> assertThat(a.submissionId()).as("the pass, not the failed attempt").isEqualTo(2L));
+        assertThat(marko.earned()).as("Етика 3 + КОНФ-1 4; the reviewed seminar earns nothing yet")
+                .isEqualByComparingTo("7");
+
+        var iva = records.myStudies("iva").get(0);
+        assertThat(iva.student().name()).isEqualTo("Ива Ивановска");
+        assertThat(iva.activities()).allSatisfy(a -> assertThat(a.state()).isEqualTo("OUTSTANDING"));
+        assertThat(iva.earned()).isEqualByComparingTo("0");
+        assertThat(records.myStudies("sluzba")).isEmpty();
     }
 
     @Test

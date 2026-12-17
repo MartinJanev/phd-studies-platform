@@ -2,6 +2,7 @@ package mk.ukim.finki.phd.service.enrollment;
 
 import mk.ukim.finki.phd.model.enumerations.ActorRole;
 import mk.ukim.finki.phd.repository.enrollment.StudentRecordsRepository;
+import mk.ukim.finki.phd.repository.enrollment.StudentRecordsRepository.Activity;
 import mk.ukim.finki.phd.repository.enrollment.StudentRecordsRepository.Attempt;
 import mk.ukim.finki.phd.repository.enrollment.StudentRecordsRepository.Course;
 import mk.ukim.finki.phd.repository.enrollment.StudentRecordsRepository.NewPayment;
@@ -11,13 +12,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.StringUtils;
 
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 
 /**
  * What the служба records in a student file, and what a student reads back from their own:
- * payments (PSF-74) and course results (RC.17b).
+ * payments (PSF-74), course results (RC.17b) and the overview of their studies (PSF-72).
  * PostgreSQL decides who may record (V81 {@code student_record_keeper}); this class only tidies the
  * input and acts as the logged-in account.
  */
@@ -48,6 +50,25 @@ public class StudentRecordsService {
 
     public List<Payment> myPayments(String username) {
         return records.paymentsOf(username);
+    }
+
+    /**
+     * One student file as its student sees it. Earned credits come only from a passed course (with
+     * its grade) and a passed Art. 42 activity; enrolling, applying or a pending result earns nothing.
+     */
+    public record Studies(Student student, List<Course> courses, List<Activity> activities) {
+        public BigDecimal earned() {
+            BigDecimal courseEcts = courses.stream().filter(c -> "PASSED".equals(c.state()))
+                    .map(c -> c.last().ectsEarned()).reduce(BigDecimal.ZERO, BigDecimal::add);
+            return activities.stream().filter(a -> "DONE".equals(a.state()))
+                    .map(Activity::ects).reduce(courseEcts, BigDecimal::add);
+        }
+    }
+
+    public List<Studies> myStudies(String username) {
+        return records.studentsOf(username).stream()
+                .map(s -> new Studies(s, records.courses(s.id()), records.activities(s.id())))
+                .toList();
     }
 
     @Transactional
