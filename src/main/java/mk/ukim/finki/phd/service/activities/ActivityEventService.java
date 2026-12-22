@@ -37,7 +37,7 @@ public interface ActivityEventService {
     void step(Long eventId, ActivityEventStatus toStatus, StepInput input, ActorRole role, String actorUser);
 
     /**
-     * Extend the submission deadline of an OPEN event (V80): later than the current one and in the
+     * Extend the submission deadline of an OPEN event (V83): later than the current one and in the
      * future. Everyone the opening was announced to (the students and their mentors) is told the
      * new deadline, whether they have applied since or not. {@code note} is an optional reason, kept with the extension.
      */

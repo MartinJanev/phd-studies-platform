@@ -1,4 +1,4 @@
--- V80__activity_event_deadline_extension.sql
+-- V83__activity_event_deadline_extension.sql
 --
 -- The organiser may extend the submission deadline of a seminar or conference while it is OPEN.
 --
@@ -37,7 +37,7 @@ CREATE TABLE activity_event_deadline_change (
 CREATE INDEX activity_event_deadline_change_event_ix ON activity_event_deadline_change (event_id);
 
 COMMENT ON TABLE activity_event_deadline_change IS
-    'An extension of an OPEN event''s submission deadline (V80): who, when, from and to which deadline, and why.';
+    'An extension of an OPEN event''s submission deadline (V83): who, when, from and to which deadline, and why.';
 
 
 CREATE FUNCTION enforce_activity_event_deadline() RETURNS TRIGGER LANGUAGE plpgsql AS $$

@@ -40,6 +40,9 @@
             <div class="nav-menu">
                 <a sec:authorize="hasAnyRole('CANDIDATE','COORDINATOR','DEAN','ADMIN_OFFICE','SYSTEM_ADMIN')" th:href="@{/enrollment}" th:text="#{nav.enrollment}">Enrollment</a>
                 <a sec:authorize="hasAnyRole('COORDINATOR','SP_COUNCIL','SYSTEM_ADMIN')" th:href="@{/students}" th:text="#{nav.students}">Students</a>
+                <a sec:authorize="hasAnyRole('ADMIN_OFFICE','SYSTEM_ADMIN')" th:href="@{/records}" th:text="#{nav.records}">Student records</a>
+                <a sec:authorize="hasRole('CANDIDATE')" th:href="@{/my/studies}" th:text="#{nav.myStudies}">My studies</a>
+                <a sec:authorize="hasRole('CANDIDATE')" th:href="@{/my/payments}" th:text="#{nav.myPayments}">Payments</a>
                 <a sec:authorize="hasRole('CANDIDATE')" th:href="@{/my/subject-changes}" th:text="#{nav.mySubjectChanges}">Change of subjects</a>
                 <a sec:authorize="hasRole('SP_COUNCIL')" th:href="@{/council/subject-changes}" th:text="#{nav.councilSubjectChanges}">Subject changes</a>
                 <a sec:authorize="hasRole('SP_COUNCIL')" th:href="@{/council/cross-programme}" th:text="#{nav.councilCrossProgramme}">Subjects from another programme</a>
@@ -55,6 +58,8 @@
             <div class="nav-menu" th:with="commissionRole=${actingRoleNow == 'MENTOR' or actingRoleNow == 'COORDINATOR' or actingRoleNow == 'SP_COUNCIL'}">
                 <a th:href="@{/conferences}" th:text="#{nav.agenda}"></a>
                 <a th:href="@{/#seminars}" th:text="#{home.seminars}"></a>
+                <a th:if="${actingRoleNow == 'CANDIDATE'}" th:href="@{/my/preparation}" th:text="#{prep.nav}"></a>
+                <a th:if="${actingRoleNow == 'MENTOR'}" th:href="@{/mentor/preparation}" th:text="#{prep.nav}"></a>
                 <a sec:authorize="hasRole('CANDIDATE')" th:href="@{/my/activities}" th:text="#{nav.myActivities}">Seminars and conferences</a>
                 <a sec:authorize="hasAnyRole('COORDINATOR','SP_COUNCIL')" th:href="@{/activities}" th:text="#{nav.activities}">Seminars and conferences</a>
                 <a th:if="${commissionRole}" th:href="@{/commissions}" th:text="#{nav.commissions}">Commissions</a>

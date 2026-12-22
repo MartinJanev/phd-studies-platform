@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="mk" th:lang="${#locale.language}">
+<head th:replace="~{fragments :: head}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container">
+    <h1 th:text="#{records.heading}">Student records</h1>
+    <p class="lead" th:text="#{records.intro}">Confirmed payments and course results.</p>
+    <p class="hint" th:if="${students.isEmpty()}" th:text="#{students.empty}">No students yet.</p>
+    <table th:unless="${students.isEmpty()}">
+        <thead>
+        <tr>
+            <th th:text="#{students.matriculation}">Matriculation no.</th>
+            <th th:text="#{students.student}">Student</th>
+            <th th:text="#{students.programme}">Programme</th>
+            <th th:text="#{students.semester}"></th>
+            <th th:text="#{students.status}">Status</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="s : ${students}">
+            <td th:text="${s.matriculation}"></td>
+            <td><a th:href="@{/records/{id}(id=${s.id})}" th:text="${s.name}"></a></td>
+            <td th:text="${s.programme}"></td>
+            <td th:text="${s.semester}"></td>
+            <td th:text="#{'studentStatus.' + ${s.status}}"></td>
+        </tr>
+        </tbody>
+    </table>
+</main>
+</body>
+</html>

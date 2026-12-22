@@ -89,7 +89,7 @@ public class ActivityEventServiceImpl implements ActivityEventService {
             String gate = events.gate(eventId, to.name());
             if (gate != null) gates.put(to, gate);
         }
-        // V80: an organiser extends the deadline while the event is open.
+        // V83: an organiser extends the deadline while the event is open.
         boolean mayExtend = ActivityEventStatus.OPEN.name().equals(event.getStatus()) && events.organises(role.name());
         return new Detail(event, next, history.findByEventIdOrderByChangedAtAscIdAsc(eventId), gates,
                 extensions.findByEventIdOrderByChangedAtAscIdAsc(eventId), mayExtend);
@@ -148,7 +148,7 @@ public class ActivityEventServiceImpl implements ActivityEventService {
     @Transactional
     public void extendDeadline(Long eventId, Instant newDeadline, String note, ActorRole role, String actorUser) {
         ActivityEvent event = scoped(eventId, role, actorUser);
-        // The database checks all of this again (V80, activity_event_deadline_tg); here each gets its own message.
+        // The database checks all of this again (V83, activity_event_deadline_tg); here each gets its own message.
         if (!ActivityEventStatus.OPEN.name().equals(event.getStatus())) {
             throw new IllegalStateException("activities.error.extend.notOpen");
         }
@@ -167,7 +167,7 @@ public class ActivityEventServiceImpl implements ActivityEventService {
     }
 
     /**
-     * V80: the extension is announced to everyone the opening was announced to — the students who
+     * V83: the extension is announced to everyone the opening was announced to — the students who
      * had the obligation then and their mentors, whether they have applied since or not. Read from
      * the opening's notices (one per account told), so it is exactly that audience. In the
      * extension's transaction, so a refused extension tells no one.

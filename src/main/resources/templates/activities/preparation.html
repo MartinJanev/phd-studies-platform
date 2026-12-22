@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="mk" th:lang="${#locale.language}">
+<head th:replace="~{fragments :: head}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container">
+    <h1 th:text="#{prep.title}"></h1>
+    <p class="notice" th:if="${noticeKey}" th:text="#{${noticeKey}}"></p>
+    <p class="error" th:if="${errorKey}" th:text="#{${errorKey}}"></p>
+    <th:block th:if="${studentView}">
+        <p class="lead" th:text="#{prep.intro}"></p>
+        <section class="panel" th:each="r : ${recipients}">
+            <h2 th:text="|${r.programme} · ${r.mentorName}|"></h2>
+            <form method="post" enctype="multipart/form-data" th:action="@{/my/preparation}">
+                <input type="hidden" name="studentId" th:value="${r.studentId}">
+                <input type="hidden" name="mentorId" th:value="${r.mentorId}">
+                <label th:for="|file-${r.studentId}|" th:text="#{prep.file}"></label>
+                <input type="file" th:id="|file-${r.studentId}|" name="file" accept="application/pdf,image/jpeg,image/png" required>
+                <button class="btn" type="submit" th:text="#{prep.share}"></button>
+            </form>
+        </section>
+        <p class="hint" th:if="${recipients.isEmpty()}" th:text="#{prep.unavailable}"></p>
+        <p><a th:href="@{/my/activities}" th:text="#{nav.myActivities}"></a></p>
+    </th:block>
+    <p th:unless="${studentView}" class="lead" th:text="#{prep.mentorIntro}"></p>
+    <h2 th:text="#{prep.history}"></h2>
+    <p th:if="${materials.isEmpty()}" class="hint" th:text="#{prep.empty}"></p>
+    <table th:unless="${materials.isEmpty()}">
+        <thead><tr>
+            <th th:text="#{prep.when}"></th>
+            <th th:text="#{activities.programme}"></th>
+            <th th:text="${studentView} ? #{role.MENTOR} : #{students.student}"></th>
+            <th th:text="#{activities.my.file}"></th>
+        </tr></thead>
+        <tbody><tr th:each="m : ${materials}">
+            <td th:text="${#temporals.format(m.sharedAt,'dd.MM.yyyy HH:mm')}"></td>
+            <td th:text="${m.programme}"></td>
+            <td th:text="${studentView} ? ${m.mentor} : ${m.student}"></td>
+            <td><a th:href="${studentView} ? @{/my/preparation/{id}(id=${m.id})} : @{/mentor/preparation/{id}(id=${m.id})}"
+                   th:text="${m.fileName}"></a></td>
+        </tr></tbody>
+    </table>
+</main>
+</body>
+</html>

@@ -65,7 +65,7 @@ VALUES (741, 'Марија', 'С', 'm74@e.mk', DATE '1997-09-03', 'MK', 'NATIONA
 INSERT INTO application (id, candidate_id, call_study_program_id, application_code, status, submitted_at, proposed_mentor_id)
 VALUES (741, 741, 741, 'T74-001', 'ENROLLED', TIMESTAMPTZ '2097-04-20 10:00+02', 741),
        (742, 742, 741, 'T74-002', 'ENROLLED', TIMESTAMPTZ '2097-04-20 10:00+02', 742);
-INSERT INTO doctoral_student (id, application_id, matriculation_number) VALUES (741, 741, 'M-T74-1'), (742, 742, 'M-T74-2');
+INSERT INTO doctoral_student (id, application_id, matriculation_number, current_semester) VALUES (741, 741, 'M-T74-1', 2), (742, 742, 'M-T74-2', 2);
 RESET session_replication_role;
 
 INSERT INTO app_user (id, username, password_hash, full_name, email, role, candidate_id, active) VALUES

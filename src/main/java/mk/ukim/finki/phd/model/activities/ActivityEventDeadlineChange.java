@@ -16,7 +16,7 @@ import java.time.Instant;
 
 /**
  * One extension of an OPEN event's submission deadline. Maps {@code activity_event_deadline_change}
- * (V80). Read-only: the only writer is the database guard ({@code activity_event_deadline_tg}).
+ * (V83). Read-only: the only writer is the database guard ({@code activity_event_deadline_tg}).
  */
 @Entity
 @Immutable

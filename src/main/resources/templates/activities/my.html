@@ -14,6 +14,11 @@
     <th:block th:if="${mine != null}">
         <p th:with="s=${mine.student()}" th:if="${mine.student() != null}"
            th:text="${s.currentSemester == null} ? #{students.semester.unknown} : #{students.semester.value(${s.currentSemester},${s.currentStudyYear})}"></p>
+        <section class="panel" th:if="${mine.student != null and mine.student.currentSemester == 1}">
+            <h2 th:text="#{prep.title}"></h2>
+            <p th:text="#{prep.intro}"></p>
+            <a class="btn" th:href="@{/my/preparation}" th:text="#{prep.nav}"></a>
+        </section>
         <p class="lead" th:text="#{activities.my.earned(${mine.ectsEarned()})}">ECTS earned: 4 of 18</p>
         <table>
             <thead>

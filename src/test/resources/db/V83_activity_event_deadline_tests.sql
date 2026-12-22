@@ -1,4 +1,4 @@
--- Tests for V80__activity_event_deadline_extension.sql. Run by SqlScriptTest on a fresh, fully
+-- Tests for V83__activity_event_deadline_extension.sql. Run by SqlScriptTest on a fresh, fully
 -- migrated database. Dates are in 2098 so that "a future deadline" never rots.
 --
 -- The organiser extends an OPEN event's deadline, only later and into the future; each extension is kept.

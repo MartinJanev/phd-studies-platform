@@ -1,0 +1,110 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="mk" th:lang="${#locale.language}">
+<head th:replace="~{fragments :: head}"></head>
+<body>
+<nav th:replace="~{fragments :: nav}"></nav>
+<main class="container" th:with="s=${student}">
+    <p class="backlink"><a th:href="@{/records}" th:text="#{records.back}">All students</a></p>
+    <h1 th:text="${s.name}">Марко Николов</h1>
+    <p><span th:text="|${s.matriculation} · ${s.programme} · |"></span><span th:text="#{'studentStatus.' + ${s.status}}"></span></p>
+
+    <p class="notice" th:if="${noticeKey}" th:text="#{${noticeKey}}"></p>
+    <p class="error"  th:if="${errorKey}" th:text="#{${errorKey}}"></p>
+
+    <section id="payments">
+        <h2 th:text="#{payments.heading}">Payments</h2>
+        <p class="hint" th:if="${payments.isEmpty()}" th:text="#{payments.empty}"></p>
+        <table th:replace="~{candidate/payments :: paymentTable(${payments})}"></table>
+
+        <p class="hint" th:unless="${kept.contains('PAYMENT')}" th:text="#{records.notKeeper}"></p>
+        <details class="publication" th:if="${kept.contains('PAYMENT')}">
+            <summary th:text="#{records.payment.add}">Record a confirmed payment</summary>
+            <p class="hint" th:text="#{records.payment.hint}"></p>
+            <form method="post" th:action="@{/records/{id}/payments(id=${s.id})}">
+                <label for="purpose" th:text="#{payments.what}"></label>
+                <select id="purpose" name="purpose" required>
+                    <option value="SEMESTER_FEE" th:text="#{payments.purpose.fee}"></option>
+                    <option value="OTHER" th:text="#{payments.purpose.other}"></option>
+                </select>
+                <label for="semester" th:text="#{students.semester}"></label>
+                <select id="semester" name="semester">
+                    <option value="" th:text="#{records.payment.noSemester}"></option>
+                    <option th:each="n : ${#numbers.sequence(1,6)}" th:value="${n}" th:text="${n}"
+                            th:selected="${s.semester == n}"></option>
+                </select>
+                <label for="description" th:text="#{records.payment.description}"></label>
+                <input id="description" name="description" maxlength="255">
+                <label for="amount" th:text="#{payments.amount}"></label>
+                <input id="amount" name="amount" type="number" min="0.01" step="0.01" required>
+                <label for="currency" th:text="#{records.payment.currency}"></label>
+                <input id="currency" name="currency" value="MKD" maxlength="3" pattern="[A-Za-z]{3}" required>
+                <label for="paidOn" th:text="#{payments.paidOn}"></label>
+                <input id="paidOn" name="paidOn" type="date" th:max="${today}" required>
+                <label for="reference" th:text="#{payments.reference}"></label>
+                <input id="reference" name="reference" maxlength="64" required>
+                <button type="submit" th:text="#{records.payment.save}">Save</button>
+            </form>
+        </details>
+    </section>
+
+    <section id="courses">
+        <h2 th:text="#{records.courses.heading}">Courses and grades</h2>
+        <p class="hint" th:text="#{records.courses.intro}"></p>
+        <p class="hint" th:if="${courses.isEmpty()}" th:text="#{records.courses.empty}"></p>
+        <p class="hint" th:unless="${courses.isEmpty() or kept.contains('COURSE_RESULT')}" th:text="#{records.courses.notKeeper}"></p>
+        <table th:unless="${courses.isEmpty()}">
+            <thead>
+            <tr>
+                <th th:text="#{records.courses.course}">Course</th>
+                <th th:text="#{students.semester}"></th>
+                <th>ECTS</th>
+                <th th:text="#{records.courses.attempts}">Attempts</th>
+                <th th:if="${kept.contains('COURSE_RESULT')}"></th>
+            </tr>
+            </thead>
+            <tbody>
+            <tr th:each="c : ${courses}">
+                <td th:text="${c.code == null} ? ${c.name} : |${c.code} ${c.name}|"></td>
+                <td th:text="${c.semester}"></td>
+                <td th:text="${#numbers.formatDecimal(c.ects, 1, 'DEFAULT', 0, 'DEFAULT')}"></td>
+                <td>
+                    <span class="hint" th:if="${c.attempts.isEmpty()}" th:text="#{records.courses.noAttempt}"></span>
+                    <div th:each="a : ${c.attempts}">
+                        <span th:text="#{records.attempt(${a.attemptNo}, ${a.studySemester})}"></span>
+                        <strong th:text="#{'courseOutcome.' + ${a.outcome}}"></strong>
+                        <span th:if="${a.grade != null}" th:text="#{records.attempt.grade(${a.grade})}"></span>
+                        <span class="hint" th:if="${a.decidedAt != null}"
+                              th:text="|${a.recordRef} · ${a.decidedBy} · ${#temporals.format(a.decidedAt, 'dd.MM.yyyy')}|"></span>
+                    </div>
+                </td>
+                <td th:if="${kept.contains('COURSE_RESULT')}">
+                    <form method="post" th:if="${c.state == 'NOT_COMPLETED'}"
+                          th:action="@{/records/{id}/courses/{e}/reenrol(id=${s.id},e=${c.enrolmentId})}">
+                        <button type="submit" class="btn small" th:text="#{records.reenrol(${s.semester})}">Re-enrol</button>
+                    </form>
+                    <details th:if="${c.state != 'PASSED'}">
+                        <summary th:text="#{records.result.add}">Record a result</summary>
+                        <form method="post" th:action="@{/records/{id}/courses/{e}/result(id=${s.id},e=${c.enrolmentId})}">
+                            <label th:for="|outcome-${c.enrolmentId}|" th:text="#{records.result.outcome}"></label>
+                            <select th:id="|outcome-${c.enrolmentId}|" name="outcome" required>
+                                <option value="PASSED" th:text="#{courseOutcome.PASSED}"></option>
+                                <option value="NOT_COMPLETED" th:text="#{courseOutcome.NOT_COMPLETED}"></option>
+                            </select>
+                            <label th:for="|grade-${c.enrolmentId}|" th:text="#{records.result.grade}"></label>
+                            <select th:id="|grade-${c.enrolmentId}|" name="grade">
+                                <option value="" th:text="#{records.result.noGrade}"></option>
+                                <option th:each="g : ${#numbers.sequence(10,6,-1)}" th:value="${g}" th:text="${g}"></option>
+                            </select>
+                            <label th:for="|ref-${c.enrolmentId}|" th:text="#{records.result.recordRef}"></label>
+                            <input th:id="|ref-${c.enrolmentId}|" name="recordRef" maxlength="255" required>
+                            <button type="submit" th:text="#{records.result.save}">Save</button>
+                        </form>
+                    </details>
+                </td>
+            </tr>
+            </tbody>
+        </table>
+    </section>
+</main>
+</body>
+</html>

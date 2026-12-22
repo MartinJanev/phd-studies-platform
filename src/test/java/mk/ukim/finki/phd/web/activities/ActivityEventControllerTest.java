@@ -173,7 +173,7 @@ class ActivityEventControllerTest {
                 .andExpect(content().string(not(containsString("/activities/mentors-without-account"))));
     }
 
-    // ---- V80: extending the deadline --------------------------------------------------
+    // ---- V83: extending the deadline --------------------------------------------------
 
     @Test
     void an_open_event_offers_to_extend_its_deadline_and_lists_the_extensions() throws Exception {

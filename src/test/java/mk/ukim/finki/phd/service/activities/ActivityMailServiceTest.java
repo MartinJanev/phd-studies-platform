@@ -200,7 +200,7 @@ class ActivityMailServiceTest {
         assertThat(jdbc.queryForObject("SELECT count(*) FROM in_app_notice", Long.class)).isZero();
     }
 
-    // ---- Extending the deadline of an open event (V80) ------------------------------------
+    // ---- Extending the deadline of an open event (V83) ------------------------------------
 
     private List<String> mailedExtension(long event) {
         return jdbc.queryForList("""

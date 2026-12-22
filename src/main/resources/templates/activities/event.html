@@ -43,7 +43,7 @@
         </form>
     </section>
 
-    <!-- V80: while open, the deadline may only move later; the students and mentors it concerns are e-mailed. -->
+    <!-- V83: while open, the deadline may only move later; the students and mentors it concerns are e-mailed. -->
     <section th:if="${detail.mayExtendDeadline()}">
         <h2 th:text="#{activities.extend.heading}">Extend the deadline</h2>
         <p class="hint" th:text="#{activities.extend.hint}">Later than the current deadline.</p>

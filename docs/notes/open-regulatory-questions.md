@@ -729,6 +729,78 @@ reading: the table below.**
   list and enter the date and its претставник. Both steps are additive: the event keeps its statuses.
 - If the date and the претставник should not be recorded at all, SCHEDULED stops requiring them.
 
+
+## 28. How is a payment proven, and who records it?
+
+**Status: open. Encoded reading (V81): the служба records a payment once it has confirmed it,
+and nothing else counts as paid.**
+
+Art. 88(1) says doctoral students pay школарина, and Art. 74(3) and 76(6) name reduced fees for
+re-enrolment. Nothing says how a payment is proven or who keeps the record. The служба keeps the
+матична книга (Art. 89), so V81 gives it the record: it enters the amount, the date and the
+number of the уплатница or bank statement, and the database stamps who did. A recorded payment
+is never edited; a mistake is corrected through `app.admin_override`. The fee schedule on the
+конкурс (`call_study_program.tuition_amount`) is not a payment, and the system collects no money.
+
+Possible answers:
+- **A.** As encoded: the служба confirms and enters each payment.
+- **B.** The faculty's finance office exports confirmed payments, and the system imports them,
+  matched by матичен број.
+- **C.** Instalments: a semester's fee is paid in parts, so "paid" means the sum reaches the
+  amount owed, which then has to be recorded per student.
+
+**What breaks if wrong:** B adds an import screen that writes the same table; who may record is
+a row in `student_record_keeper`. C needs the amount owed per student and semester, and changes
+when the homepage stops reminding (PSF-75): today one confirmed semester fee clears it.
+
+
+## 29. Course grades: who records them, on what scale, and what a drop does to them
+
+**Status: open. Encoded reading (V82, RC.17b): the proposal's assumptions for Q1 and Q2, and the
+cheapest option for Q15 and Q18 (`notes/rc17-credits-design.md` §9).**
+
+| Question | Encoded |
+|---|---|
+| Q1 Who records a grade? | The служба (`ADMIN_OFFICE`), from the signed записник or индекс, whose reference is required. A row in `student_record_keeper` |
+| Q2 The scale? | 6–10 for a pass. A fail is `NOT_COMPLETED`, without a grade |
+| Q15 A молба drops a subject that has attempts? | Refused: `course_attempt_enrolment_fk` restricts the delete, so the approved молба fails with its own message. The attempts are the student's record |
+| Q18 Who creates the first attempt? | The служба, when it records the first result. Nothing is back-filled; a subject with no attempt shows "no result recorded" |
+
+Two further readings, not in the proposal:
+- **Art. 78(2):** a student on hold may sit exams, so an attempt is accepted for a student who is
+  `ENROLLED_DOCTORAL` or `ON_HOLD`, never `INTERRUPTED` or `ENDED`.
+- **Art. 74(2) "в наредниот семестар":** read as "a later semester", not exactly the next one.
+  The re-enrolment runs in the student's current semester (A42.0d), which must be later than the
+  failed attempt's.
+
+**What breaks if wrong:** Q1 is a row. A 5-to-10 scale with a recorded 5 changes
+`course_attempt_grade_ck` and `course_attempt_passed_ck`. Q15 option (b), mark a dropped subject
+instead of deleting it, changes how V63/V67 carry out a drop. Q18 (a) needs a back-fill and a
+trigger on enrolment.
+
+
+## 30. What must a student be reminded of, and by when?
+
+**Status: open. Encoded reading (PSF-75): remind only of what the records can prove is still
+open, with no deadline, and no exam registration.**
+
+The homepage reminds a studying student of a semester's tuition with no confirmed payment
+(#28) and of a course not completed and not enrolled again (Art. 74(2), #29). Three things the
+ticket asks for have no source:
+
+- **Due dates.** Neither the Правилник nor the конкурс gives a date by which a semester's
+  tuition is paid, or by which a course is enrolled again, so no reminder shows one and none
+  says "overdue".
+- **Exam registration.** The Правилник says only that the student „ги положи сите испити“
+  (Art. 76(1)); exam periods and registration are the faculty's, outside the system. Nothing is
+  shown.
+- **Enrolling a semester.** Who records a new semester is A42.0d (V71). The tuition reminder
+  follows the semester recorded there.
+
+**What breaks if wrong:** a due date is a column on the конкурс or a calendar table, read by the
+reminder query. Exam registration needs exam periods and a registration per attempt: a table
+next to `course_attempt` (V82), and one more `UNION` branch in the reminders.
+
 ---
 
 ## 15. The doctoral student's status: what RC.15 had to assume

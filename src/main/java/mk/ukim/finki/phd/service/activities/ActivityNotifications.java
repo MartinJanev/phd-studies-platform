@@ -45,7 +45,7 @@ public final class ActivityNotifications {
 
     /**
      * The organiser extended an open event's deadline from {@code oldDeadline} to {@code newDeadline},
-     * local time (V80). For everyone {@link #eventOpen} went to: the students and their mentors.
+     * local time (V83). For everyone {@link #eventOpen} went to: the students and their mentors.
      */
     public static Notification deadlineExtended(long eventId, ActivityKind kind, int ordinal, String academicYear,
                                                 LocalDateTime oldDeadline, LocalDateTime newDeadline) {
