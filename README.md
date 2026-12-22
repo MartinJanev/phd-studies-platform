@@ -36,10 +36,8 @@ export JAVA_HOME="$(/usr/libexec/java_home -v 17)"          # macOS
 # export JAVA_HOME=/usr/lib/jvm/java-17-openjdk             # Linux
 # $env:JAVA_HOME = "C:\...\jdk-17"                          # Windows PowerShell
 
-# 2. A database matching the defaults in application.properties
-docker run -d --name phd-db \
-  -e POSTGRES_USER=phd -e POSTGRES_PASSWORD=phd -e POSTGRES_DB=phd \
-  -p 5432:5432 postgres:17-alpine
+# 2. The database (and Mailpit, for e-mail) from compose.yaml
+docker compose up -d
 
 # 3. The app, with demo data
 ./mvnw spring-boot:run -Dspring-boot.run.profiles=dev
@@ -47,8 +45,10 @@ docker run -d --name phd-db \
 
 Then open **http://localhost:8080** — Flyway builds the schema on start.
 
-Already using port 5432? Map `-p 5544:5432` instead and append
-`-Dspring-boot.run.arguments="--spring.datasource.url=jdbc:postgresql://localhost:5544/phd"`.
+The data is kept between runs. `docker compose down -v` throws it away for a clean start.
+
+Already using port 5432? Put `PHD_DB_PORT=5544` in `.env` (see `.env.example`). Compose maps
+that port and the app connects to it.
 
 The `dev` profile is what seeds the demo data. Without it there are no accounts, and every
 screen is behind a login.

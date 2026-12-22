@@ -1,0 +1,45 @@
+# Local services for running the app: the database and a mail catcher.
+#
+#   docker compose up -d        start both (the data is kept between runs)
+#   docker compose stop         stop them, keep the data
+#   docker compose down         remove the containers, keep the data
+#   docker compose down -v      remove the containers AND the data: a clean start
+#
+# The defaults match src/main/resources/application.properties (database phd, user phd,
+# password phd, port 5432). If port 5432 is taken, set PHD_DB_PORT in .env (see .env.example):
+# Compose maps that port, and the app connects to it too.
+#
+# Not for production. The tests don't use this: they start their own database (Testcontainers).
+
+name: phd
+
+services:
+  db:
+    image: postgres:17-alpine
+    container_name: phd-db
+    environment:
+      POSTGRES_USER: phd
+      POSTGRES_PASSWORD: phd
+      POSTGRES_DB: phd
+    ports:
+      - "${PHD_DB_PORT:-5432}:5432"
+    volumes:
+      - phd-db-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U phd -d phd"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    restart: unless-stopped
+
+  # Catches every mail the app sends with the mailpit profile; read them at http://localhost:8025.
+  mail:
+    image: axllent/mailpit
+    container_name: phd-mail
+    ports:
+      - "1025:1025"   # SMTP, used by application-mailpit.properties
+      - "8025:8025"   # web inbox
+    restart: unless-stopped
+
+volumes:
+  phd-db-data:

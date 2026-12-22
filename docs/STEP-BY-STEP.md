@@ -86,33 +86,42 @@ Green? Java is set up correctly. If not, it's almost always `JAVA_HOME` — go b
 ## 5. Start a database
 
 The app's defaults in `src/main/resources/application.properties` expect a database called
-`phd`, user `phd`, password `phd`, on the standard port **5432**. This command creates
-exactly that, so you won't have to pass any overrides:
+`phd`, user `phd`, password `phd`, on the standard port **5432**. `compose.yaml` in the
+project root creates exactly that, so you won't have to pass any overrides. From the project
+root:
 
 ```sh
-docker run -d --name phd-db \
-  -e POSTGRES_USER=phd -e POSTGRES_PASSWORD=phd -e POSTGRES_DB=phd \
-  -p 5432:5432 postgres:17-alpine
+docker compose up -d
+docker compose ps       # want phd-db "healthy" and phd-mail "running"
 ```
 
-**If port 5432 is already taken** (you have another Postgres), map a different port and
-tell the app about it:
+This starts two containers: **`phd-db`** (PostgreSQL 17) and **`phd-mail`** (Mailpit, which
+catches the app's e-mails; see §6). The database keeps its data in a Docker volume
+(`phd-db-data`), so stopping or restarting it loses nothing. Both come back on their own when
+Docker Desktop starts.
+
+**If port 5432 is already taken** (you have another Postgres), copy `.env.example` to `.env`
+if you haven't yet, and set a different port in it:
 
 ```sh
-docker run -d --name phd-db \
-  -e POSTGRES_USER=phd -e POSTGRES_PASSWORD=phd -e POSTGRES_DB=phd \
-  -p 5544:5432 postgres:17-alpine
-
-# then add this to the run command in §6:
-#   -Dspring-boot.run.arguments="--spring.datasource.url=jdbc:postgresql://localhost:5544/phd"
+PHD_DB_PORT=5544
 ```
+
+Then run `docker compose up -d` again. Compose maps the database to that port, and the app
+reads the same setting from `.env`, so the run command in §6 doesn't change.
 
 Useful later:
 
 ```sh
-docker start phd-db     # after a reboot — your data is still there
-docker rm -f phd-db     # throw the database away and start clean
+docker compose stop      # stop both; your data is still there
+docker compose up -d     # start them again
+docker compose down -v   # throw the database away and start clean (-v deletes the volume)
 ```
+
+**Upgrading from a database you started with `docker run`?** Its container is also named
+`phd-db`, so Compose can't create its own until the old one is gone. Remove the old
+containers once (this deletes their data; the dev profile seeds it again):
+`docker rm -f phd-db phd-mail`, then `docker compose up -d`.
 
 ## 6. Run the app
 
@@ -240,11 +249,11 @@ delivers it to the inbox. Until a mail server is configured, the default
 never the body) instead of sending it. So you need nothing extra to run the app, and a
 test copy with demo data can never e-mail a real person.
 
-To see the mails the app sends, run **Mailpit**. It is a mail server for development: it
-catches everything and shows it in a browser, and nothing reaches a real inbox:
+To see the mails the app sends, use **Mailpit**. It is a mail server for development: it
+catches everything and shows it in a browser, and nothing reaches a real inbox. `docker
+compose up -d` (§5) already started it as `phd-mail`; run the app with the `mailpit` profile:
 
 ```sh
-docker run -d --name phd-mail -p 1025:1025 -p 8025:8025 axllent/mailpit
 ./mvnw spring-boot:run "-Dspring-boot.run.profiles=dev,mailpit"   # quoted: PowerShell splits it otherwise
 ```
 
@@ -531,7 +540,7 @@ disagree. Fix the **entity**. Do not edit the migration.
 
 **`Migration checksum mismatch`** — someone edited a migration that had already run. Restore
 the file to what it was and put the change in a new `V15__…` instead. To recover locally:
-`docker rm -f phd-db` and go back to §5.
+`docker compose down -v` and go back to §5.
 
 **Port 8080 already in use** — another copy of the app is still running.
 `./mvnw spring-boot:run -Dspring-boot.run.arguments="--server.port=8081"`.
