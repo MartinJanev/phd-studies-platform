@@ -3,8 +3,12 @@ package mk.ukim.finki.phd.web.common;
 import mk.ukim.finki.phd.model.common.AppUser;
 import mk.ukim.finki.phd.model.common.Candidate;
 import mk.ukim.finki.phd.model.common.Mentor;
+import mk.ukim.finki.phd.model.enumerations.ActorRole;
 import mk.ukim.finki.phd.repository.common.HomeRepository;
+import mk.ukim.finki.phd.repository.enrollment.StudentRecordsRepository;
 import mk.ukim.finki.phd.repository.enrollment.StudentRecordsRepository.Reminder;
+import mk.ukim.finki.phd.service.enrollment.StudentRecordsService.Studies;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -75,6 +79,26 @@ class HomeControllerTest {
                 .andExpect(content()
                         .string(not(containsString("Tuition for semester"))));
         then(records).should(never()).reminders("mentor");
+    }
+
+    @Test
+    void only_a_student_sees_their_earned_credits_in_the_navigation() throws Exception {
+        var file = new StudentRecordsRepository.Student(
+                5, "Марко Николов", "M-1", "INF", (short) 2, "ENROLLED_DOCTORAL", new BigDecimal("180.00"));
+        var passed = new StudentRecordsRepository.Activity(
+                "CONFERENCE", "КОНФ-1", (short) 2, new BigDecimal("4.0"), 1L, "PASSED");
+        given(currentUser.username()).willReturn(Optional.of("student"));
+        given(records.myStudies("student")).willReturn(List.of(new Studies(file, List.of(), List.of(passed))));
+
+        given(currentUser.role()).willReturn(Optional.of(ActorRole.CANDIDATE));
+        mvc.perform(get("/").param("lang", "en"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(containsString("4 of 180 ECTS earned")));
+
+        given(currentUser.role()).willReturn(Optional.of(ActorRole.MENTOR));
+        mvc.perform(get("/").param("lang", "en"))
+                .andExpect(status().isOk())
+                .andExpect(content().string(not(containsString("ECTS earned"))));
     }
 
     @Test

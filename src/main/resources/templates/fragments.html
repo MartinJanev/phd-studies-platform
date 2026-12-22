@@ -93,6 +93,7 @@
             <a th:href="@{''(lang=en)}" lang="en">EN</a>
         </span>
         <a sec:authorize="isAnonymous()" th:href="@{/login}" th:text="#{nav.login}">Sign in</a>
+        <a class="nav-credits" th:each="st : ${navStudies}" th:href="@{/my/studies}"><span th:if="${navStudies.size() > 1}" th:text="|${st.student.programme}: |"></span><span th:text="#{studies.earned(${#numbers.formatDecimal(st.earned, 1, 'DEFAULT', 0, 'DEFAULT')}, ${#numbers.formatDecimal(st.student.totalEcts, 1, 'DEFAULT', 0, 'DEFAULT')})}">7 of 180 ECTS earned</span></a>
         <span sec:authorize="isAuthenticated()" class="whoami">
             <span sec:authentication="name">user</span>
             <form method="post" th:action="@{/logout}" class="inline logout-form">

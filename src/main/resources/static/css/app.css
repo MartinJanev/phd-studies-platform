@@ -103,6 +103,7 @@ form .btn { border: 0; cursor: pointer; font-size: 1rem; margin-top: 1.1rem; }
 .error  { color: #b00020; background: #fdecef; padding: 0.6rem 0.8rem; border-radius: 6px; }
 .notice { color: #14532d; background: #e8f5ec; padding: 0.6rem 0.8rem; border-radius: 6px; }
 .nav .whoami { display: inline-flex; align-items: center; gap: 0.6rem; overflow-wrap: anywhere; padding: 0.25rem 0.35rem 0.25rem 0.7rem; border: 1px solid rgba(255,255,255,0.3); border-radius: 7px; font-size: 0.9rem; }
+.nav .nav-credits { white-space: nowrap; padding: 0.25rem 0.7rem; border-radius: 7px; background: rgba(255,255,255,0.15); font-size: 0.9rem; font-weight: 700; }
 .nav form.inline { display: inline; margin: 0; }
 .nav form.inline button {
     background: rgba(255,255,255,0.15); color: #fff; border: 1px solid rgba(255,255,255,0.35);
