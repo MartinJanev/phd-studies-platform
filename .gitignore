@@ -17,3 +17,6 @@ docs/DOKUMENTACIJA.md
 /.claude/
 !.claude/settings.json
 CLAUDE.md
+
+# Local secrets (Gmail app password, ...). .env.example is the committed template.
+.env
